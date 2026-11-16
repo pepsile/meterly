@@ -2842,6 +2842,12 @@ struct PanelView: View {
             }
             .foregroundStyle(Theme.tTertiary)
             .help(L("来自 Claude Code CLI 或 Desktop"))
+        } else if claudeCLIQuotaEnabled && ClaudeCLIQuotaBridge.isWaitingForClaudeCodeLogin {
+            // Tokei never renews Claude Code's token, so say why the reading is frozen.
+            staleQuotaFootnote(
+                updated: stat.q_updated,
+                suffix: L("Claude Code 登录已过期"),
+                help: L("Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复"))
         } else {
             staleQuotaFootnote(
                 updated: stat.q_updated,
@@ -2851,11 +2857,12 @@ struct PanelView: View {
 
     /// 读数过期时的落款。照常展示最后一次读数，这里只轻轻标一下是什么时候读到的——
     /// 应用退出一晚、工具久没用都会这样，不是故障，不用警告框。
-    func staleQuotaFootnote(updated: Int?, help: String) -> some View {
+    func staleQuotaFootnote(updated: Int?, suffix: String? = nil, help: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: Theme.fontSize(9)))
-            Text(L("上次读到 · %@", updated.map { Fmt.reset($0) } ?? L("更新时间未知")))
+            Text(([L("上次读到 · %@", updated.map { Fmt.reset($0) } ?? L("更新时间未知"))] +
+                  (suffix.map { [$0] } ?? [])).joined(separator: " · "))
                 .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
             Spacer()
         }
@@ -2874,7 +2881,10 @@ struct PanelView: View {
             ) {
                 copyUsageImage()
             }
-            IconButton(icon: "arrow.clockwise", label: L("刷新")) { store.refresh() }
+            IconButton(icon: "arrow.clockwise", label: L("刷新")) {
+                DataLoader.requestClaudeQuotaRefresh()
+                store.refresh()
+            }
             IconButton(icon: "power", label: L("退出")) { NSApp.terminate(nil) }
         }
     }

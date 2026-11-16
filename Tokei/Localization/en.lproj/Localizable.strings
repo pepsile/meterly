@@ -736,3 +736,6 @@
 "远端持续更新，三次同步重试均失败" = "The remote kept changing; all three sync retries failed";
 "检测到其他设备同时更新，正在重试 %@/3" = "Another device updated at the same time; retrying %@/3";
 "push 失败" = "Push failed";
+"Claude Code 登录已过期" = "Claude Code login expired";
+"Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Tokei never renews Claude Code's login; readings resume after you next use Claude Code";
+"不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Cycles under 7 days ended early: the quota refilled early or the plan changed, so their length and quota differ and can't be compared directly.";

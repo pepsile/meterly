@@ -18,6 +18,10 @@ struct ClaudeCLIQuotaBridgeCheck {
         try testFailureKeepsSnapshotAndBacksOff(root: root)
         try testRateLimitHonorsRetryAfter(root: root)
         try testExpiredCredentialIsRejected(root: root)
+        try testRenewedCredentialRetriesImmediately(root: root)
+        try testUnauthorizedWaitsForRenewedCredential(root: root)
+        try testNetworkFailureKeepsBackoff(root: root)
+        try testForcedRefresh(root: root)
         try testRequestHeaders()
         print("claude cli quota bridge checks passed")
     }
@@ -276,6 +280,124 @@ struct ClaudeCLIQuotaBridgeCheck {
         )
         try expect(result == nil, "expired credentials should not produce quota")
         try expect(requests == 0, "expired credentials should not reach the network")
+    }
+
+    private static func testRenewedCredentialRetriesImmediately(root: URL) throws {
+        let cache = root.appendingPathComponent("renewed.json")
+        let now = 1_800_400_000
+        let expired = ClaudeCLIQuotaBridge.Credential(
+            accessToken: "expired", expiresAtMilliseconds: Int64(now - 60) * 1000
+        )
+        var requests = 0
+        var reads = 0
+        let succeed: (String) -> ClaudeCLIQuotaBridge.RequestResult = { _ in
+            requests += 1
+            return .success(payload(now: now, q5: 4, q7: 0, qf: nil))
+        }
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now, cacheURL: cache,
+            credentialLoader: { reads += 1; return expired }, requester: succeed
+        )
+        try expect(ClaudeCLIQuotaBridge.isWaitingForClaudeCodeLogin(cacheURL: cache),
+                   "an expired token should be reported as waiting for Claude Code")
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 60, cacheURL: cache,
+            credentialLoader: { reads += 1; return expired }, requester: succeed
+        )
+        try expect(reads == 2, "auth failures should keep checking for a renewed token")
+        try expect(requests == 0, "the same expired token must not reach the network")
+
+        let renewed = validCredential(now: now + 120)
+        let result = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 120, cacheURL: cache,
+            credentialLoader: { renewed }, requester: succeed
+        )
+        try expect(requests == 1, "a renewed token should be used inside the failure backoff")
+        try expect(number(result?["q7"]) == 0, "the renewed reading should be returned")
+        try expect(!ClaudeCLIQuotaBridge.isWaitingForClaudeCodeLogin(cacheURL: cache),
+                   "a successful read should clear the login wait")
+    }
+
+    private static func testUnauthorizedWaitsForRenewedCredential(root: URL) throws {
+        let cache = root.appendingPathComponent("unauthorized.json")
+        let now = 1_800_500_000
+        let revoked = validCredential(now: now)
+        var requests = 0
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now, cacheURL: cache,
+            credentialLoader: { revoked },
+            requester: { _ in requests += 1; return .unauthorized }
+        )
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 60, cacheURL: cache,
+            credentialLoader: { revoked },
+            requester: { _ in requests += 1; return .unauthorized }
+        )
+        try expect(requests == 1, "a rejected token must not be retried before backoff")
+        let renewed = ClaudeCLIQuotaBridge.Credential(
+            accessToken: "renewed", expiresAtMilliseconds: Int64(now + 7200) * 1000
+        )
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 90, cacheURL: cache,
+            credentialLoader: { renewed },
+            requester: { _ in requests += 1; return .success(payload(now: now, q5: 1, q7: 1, qf: nil)) }
+        )
+        try expect(requests == 2, "a renewed token should retry after a 401 immediately")
+    }
+
+    private static func testNetworkFailureKeepsBackoff(root: URL) throws {
+        let cache = root.appendingPathComponent("network.json")
+        let now = 1_800_600_000
+        var reads = 0
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now, cacheURL: cache,
+            credentialLoader: { reads += 1; return validCredential(now: now) },
+            requester: { _ in .failure }
+        )
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 60, cacheURL: cache,
+            credentialLoader: { reads += 1; return validCredential(now: now + 60) },
+            requester: { _ in .failure }
+        )
+        try expect(reads == 1, "network failures should not re-read the Keychain during backoff")
+        try expect(!ClaudeCLIQuotaBridge.isWaitingForClaudeCodeLogin(cacheURL: cache),
+                   "network failures are not login problems")
+    }
+
+    private static func testForcedRefresh(root: URL) throws {
+        let cache = root.appendingPathComponent("forced.json")
+        let now = 1_800_700_000
+        let credential = validCredential(now: now)
+        var requests = 0
+        let request: (Double) -> (String) -> ClaudeCLIQuotaBridge.RequestResult = { q7 in
+            { _ in requests += 1; return .success(payload(now: now, q5: 1, q7: q7, qf: nil)) }
+        }
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now, cacheURL: cache,
+            credentialLoader: { credential }, requester: request(97)
+        )
+        let upgraded = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 60, cacheURL: cache, force: true,
+            credentialLoader: { credential }, requester: request(0)
+        )
+        try expect(requests == 2, "a forced refresh should skip the fresh cache")
+        try expect(number(upgraded?["q7"]) == 0, "a forced refresh should return the new reading")
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 70, cacheURL: cache, force: true,
+            credentialLoader: { credential }, requester: request(0)
+        )
+        try expect(requests == 2, "forced refreshes should be spaced out")
+
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 400, cacheURL: cache,
+            credentialLoader: { credential },
+            requester: { _ in requests += 1; return .rateLimited(retryAfter: now + 3000) }
+        )
+        _ = ClaudeCLIQuotaBridge.fetchQuota(
+            nowEpoch: now + 500, cacheURL: cache, force: true,
+            credentialLoader: { credential }, requester: request(0)
+        )
+        try expect(requests == 3, "a forced refresh must still honour Retry-After")
     }
 
     private static func testRequestHeaders() throws {

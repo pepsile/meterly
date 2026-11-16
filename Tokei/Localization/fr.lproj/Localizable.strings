@@ -584,3 +584,6 @@
 "Gemini / Antigravity 的今日用量包含 Gemini CLI；本周期为 Antigravity 各周额度池的本机用量合计。" = "La journée inclut Gemini CLI. Le cycle en cours additionne l’utilisation locale des pools de quota hebdomadaires actifs d’Antigravity.";
 "托盘显示" = "Affichage de la zone de notification";
 "Windows 通过托盘悬停提示展示所选数据。" = "Windows affiche les données sélectionnées dans l’infobulle de la zone de notification.";
+"Claude Code 登录已过期" = "Connexion Claude Code expirée";
+"Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Tokei ne renouvelle jamais la connexion de Claude Code ; la lecture reprend à la prochaine utilisation de Claude Code";
+"不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Les cycles de moins de 7 jours se sont terminés plus tôt : quota rechargé en avance ou changement d'offre ; durée et quota diffèrent, comparaison directe impossible.";

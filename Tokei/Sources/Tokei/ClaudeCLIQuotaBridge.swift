@@ -21,6 +21,7 @@ enum ClaudeCLIQuotaBridge {
     enum RequestResult {
         case success([String: Any])
         case rateLimited(retryAfter: Int?)
+        case unauthorized
         case failure
     }
 
@@ -40,10 +41,18 @@ enum ClaudeCLIQuotaBridge {
         var failedAt = 0
         var blockedUntil: Int?
         var snapshot: Snapshot?
+        // Expiry of the Claude Code token that was missing, expired or rejected. Tokei never
+        // refreshes that token, so nothing changes until Claude Code writes a new one; keeping
+        // the old expiry lets us spot the new token and retry at once instead of after backoff.
+        var rejectedCredentialExpiry: Int64?
     }
 
     private static let lock = NSLock()
+    private static var immediateRefreshRequested = false
     private static let refreshInterval = 5 * 60
+    // A manual refresh skips the cache and failure backoff, but repeated clicks still must not
+    // hammer the endpoint.
+    private static let forcedRefreshMinInterval = 30
     // 额度耗尽、还没到重置时刻时放慢到每小时查一次。不一直睡到重置：
     // 提前重置和升级套餐要靠这次复查才看得到。
     private static let exhaustedRefreshInterval = 60 * 60
@@ -65,25 +74,49 @@ enum ClaudeCLIQuotaBridge {
     static func fetchQuota(now: Date = Date()) -> [String: Any]? {
         lock.lock()
         defer { lock.unlock() }
+        let force = immediateRefreshRequested
+        immediateRefreshRequested = false
         return fetchQuota(
             nowEpoch: Int(now.timeIntervalSince1970),
             cacheURL: cacheURL,
+            force: force,
             credentialLoader: loadCredential,
             requester: requestQuota
         )
     }
 
+    /// The next fetch skips the fresh-cache window and failure backoff (e.g. right after a
+    /// plan upgrade). A server-imposed Retry-After is still honoured.
+    static func requestImmediateRefresh() {
+        lock.lock()
+        immediateRefreshRequested = true
+        lock.unlock()
+    }
+
+    /// True while the readings are frozen because Claude Code's login token is expired or was
+    /// rejected; they resume once Claude Code renews it.
+    static var isWaitingForClaudeCodeLogin: Bool {
+        isWaitingForClaudeCodeLogin(cacheURL: cacheURL)
+    }
+
+    static func isWaitingForClaudeCodeLogin(cacheURL: URL) -> Bool {
+        loadState(from: cacheURL).rejectedCredentialExpiry != nil
+    }
+
     static func fetchQuota(
         nowEpoch: Int,
         cacheURL: URL,
+        force: Bool = false,
         credentialLoader: () -> Credential?,
         requester: (String) -> RequestResult
     ) -> [String: Any]? {
         var state = loadState(from: cacheURL)
-        if let snapshot = state.snapshot {
+        let cached = { state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) } }
+        let fetchedAge = nowEpoch - state.fetchedAt
+        let forced = force && !(-300..<forcedRefreshMinInterval ~= fetchedAge)
+        if let snapshot = state.snapshot, !forced {
             let interval = isExhausted(snapshot, nowEpoch: nowEpoch)
                 ? exhaustedRefreshInterval : refreshInterval
-            let fetchedAge = nowEpoch - state.fetchedAt
             if -300...interval ~= fetchedAge,
                !resetReached(snapshot, nowEpoch: nowEpoch) {
                 return dictionary(from: snapshot, nowEpoch: nowEpoch)
@@ -91,20 +124,28 @@ enum ClaudeCLIQuotaBridge {
         }
 
         if let blockedUntil = state.blockedUntil, blockedUntil > nowEpoch {
-            return state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) }
+            return cached()
         }
 
+        var credential: Credential?
         let failedAge = nowEpoch - state.failedAt
-        if state.failedAt > 0, -300...refreshInterval ~= failedAge {
-            return state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) }
+        if state.failedAt > 0, -300...refreshInterval ~= failedAge, !forced {
+            // Only a renewed token can change the outcome of an auth failure; network
+            // failures keep the normal backoff.
+            guard let rejected = state.rejectedCredentialExpiry,
+                  let renewed = credentialLoader(),
+                  credentialIsUsable(renewed, nowEpoch: nowEpoch),
+                  credentialFingerprint(renewed) != rejected else { return cached() }
+            credential = renewed
         }
 
-        guard let credential = credentialLoader(),
-              credentialIsUsable(credential, nowEpoch: nowEpoch) else {
+        let loaded = credential ?? credentialLoader()
+        guard let credential = loaded, credentialIsUsable(credential, nowEpoch: nowEpoch) else {
             state.failedAt = nowEpoch
             state.blockedUntil = nil
+            state.rejectedCredentialExpiry = loaded.map(credentialFingerprint) ?? 0
             saveState(state, to: cacheURL)
-            return state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) }
+            return cached()
         }
 
         let requestResult = requester(credential.accessToken)
@@ -115,25 +156,35 @@ enum ClaudeCLIQuotaBridge {
         case let .rateLimited(retryAfter):
             state.failedAt = nowEpoch
             state.blockedUntil = max(nowEpoch + refreshInterval, retryAfter ?? 0)
+            state.rejectedCredentialExpiry = nil
             saveState(state, to: cacheURL)
-            return state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) }
+            return cached()
+        case .unauthorized:
+            state.failedAt = nowEpoch
+            state.blockedUntil = nil
+            state.rejectedCredentialExpiry = credentialFingerprint(credential)
+            saveState(state, to: cacheURL)
+            return cached()
         case .failure:
             state.failedAt = nowEpoch
             state.blockedUntil = nil
+            state.rejectedCredentialExpiry = nil
             saveState(state, to: cacheURL)
-            return state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) }
+            return cached()
         }
 
         guard let snapshot = snapshot(from: payload, updated: nowEpoch) else {
             state.failedAt = nowEpoch
             state.blockedUntil = nil
+            state.rejectedCredentialExpiry = nil
             saveState(state, to: cacheURL)
-            return state.snapshot.map { dictionary(from: $0, nowEpoch: nowEpoch) }
+            return cached()
         }
 
         state.fetchedAt = nowEpoch
         state.failedAt = 0
         state.blockedUntil = nil
+        state.rejectedCredentialExpiry = nil
         state.snapshot = snapshot
         saveState(state, to: cacheURL)
         return dictionary(from: snapshot, nowEpoch: nowEpoch)
@@ -216,6 +267,9 @@ enum ClaudeCLIQuotaBridge {
               response.url?.scheme?.lowercased() == "https",
               response.url?.host?.lowercased() == "api.anthropic.com"
         else { return .failure }
+        if response.statusCode == 401 || response.statusCode == 403 {
+            return .unauthorized
+        }
         if response.statusCode == 429 {
             return .rateLimited(
                 retryAfter: retryAfterEpoch(
@@ -306,6 +360,10 @@ enum ClaudeCLIQuotaBridge {
               data.count <= 4096,
               let value = String(data: data, encoding: .utf8) else { return nil }
         return normalizedClaudeCodeVersion(value)
+    }
+
+    private static func credentialFingerprint(_ credential: Credential) -> Int64 {
+        credential.expiresAtMilliseconds ?? 0
     }
 
     private static func credentialIsUsable(_ credential: Credential, nowEpoch: Int) -> Bool {

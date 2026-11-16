@@ -491,6 +491,63 @@ class HistoryQuotaPeakTests(unittest.TestCase):
         self.assertEqual(anchors["codex"][0]["max_used"], 75)
 
 
+class QuotaPlanChangeTests(unittest.TestCase):
+    RESET = 10 * WEEK
+    START = 9 * WEEK
+
+    def _claude_points(self, used_by_hour):
+        return [{"timestamp": self.START + hour * 3600, "claudeWeekRemaining": 100 - used}
+                for hour, used in used_by_hour]
+
+    def test_drop_inside_one_reset_splits_the_cycle_at_the_upgrade(self):
+        upgrade = self.START + 60 * 3600
+        anchors = {"claude": [_anchor(self.RESET, 3, self.START + 70 * 3600)]}
+        anchors["claude"][0]["confirmed_reset"] = True
+        points = self._claude_points([(1, 1), (20, 3), (40, 3), (60, 0), (61, 0), (64, 2)])
+        now = self.START + 70 * 3600
+        self.assertTrue(USAGE._split_quota_plan_changes(anchors, now, points))
+        spans = USAGE._quota_anchor_spans(anchors, "claude", 8, now)
+        self.assertEqual([(s["start"], s["end"], s["used"], s["current"], s["plan_change"])
+                          for s in spans],
+                         [(upgrade, self.RESET, 2, True, False),
+                          (self.START, upgrade, 3, False, True)])
+        # 已经切过就不会再切；live 读数照常抬高后一段。
+        self.assertFalse(USAGE._split_quota_plan_changes(anchors, now, points))
+        USAGE._record_quota_anchor(anchors, "claude", self.RESET, 4, now + 60,
+                                   observed_at=now + 30)
+        self.assertEqual(USAGE._quota_anchor_spans(anchors, "claude", 8, now)[0]["used"], 4)
+
+    def test_single_dip_or_codex_drop_is_not_a_plan_change(self):
+        claude = {"claude": [_anchor(self.RESET, 5)]}
+        dip = self._claude_points([(1, 5), (2, 1), (3, 5)])
+        self.assertFalse(USAGE._split_quota_plan_changes(claude, self.START + 4 * 3600, dip))
+        codex = {"codex": [_anchor(self.RESET, 30)]}
+        points = [{"timestamp": self.START + h * 3600, "codexWeekRemaining": r}
+                  for h, r in ((1, 70), (2, 100), (3, 100))]
+        self.assertFalse(USAGE._split_quota_plan_changes(codex, self.START + 4 * 3600, points))
+        self.assertEqual(len(codex["codex"]), 1)
+
+    def test_old_readings_cannot_refill_the_new_segment(self):
+        upgrade = self.START + 60 * 3600
+        anchors = {"claude": [
+            {**_anchor(upgrade, 3), "start": self.START, "plan_change": True},
+            {**_anchor(self.RESET, 1, upgrade), "start": upgrade, "confirmed_reset": True},
+        ]}
+        now = upgrade + 3600
+        # peer 快照里旧套餐时读到的 3%（读数时间在变更前）
+        self.assertFalse(USAGE._record_quota_anchor(anchors, "claude", self.RESET, 3, now,
+                                                    observed_at=upgrade - 600))
+        # peer 锚点表里没有切开的同一 reset
+        USAGE._merge_quota_anchors(anchors, {"claude": [_anchor(self.RESET, 3, now)]})
+        self.assertEqual(anchors["claude"][1]["max_used"], 1)
+        with mock.patch.object(USAGE, "_load_quota_history_points", return_value=[
+            {"timestamp": upgrade - 600, "claudeWeekRemaining": 97},
+            {"timestamp": upgrade + 600, "claudeWeekRemaining": 99},
+        ]):
+            USAGE._reconcile_quota_anchor_peaks(anchors, anchors, now)
+        self.assertEqual([r["max_used"] for r in anchors["claude"]], [3, 1])
+
+
 class DeviceLedgerAnchorTests(unittest.TestCase):
     def test_peer_anchors_are_collected_even_when_the_snapshot_has_no_ledger(self):
         with tempfile.TemporaryDirectory() as tmp:

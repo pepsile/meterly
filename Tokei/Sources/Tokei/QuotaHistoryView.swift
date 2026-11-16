@@ -459,6 +459,7 @@ struct QuotaHistoryView: View {
     ) -> some View {
         let peak = max(cycles.map(\.tokens).max() ?? 1, 1)
         let uneven = cycles.contains { !$0.isMonthly && $0.durationDays < 6.5 }
+        let planChanged = cycles.contains { $0.plan_change == true }
         let expanded = expandedCycleHistory.contains(tool)
         let visibleCycles = expanded
             ? cycles
@@ -469,7 +470,9 @@ struct QuotaHistoryView: View {
                 .font(.system(size: Theme.fontSize(11), weight: .semibold))
                 .foregroundStyle(Theme.tSecondary)
             if uneven {
-                Text(L("不足 7 天的是重置时间被提前重锚，额度提前回满，长度不一样不能直接比。"))
+                Text(planChanged
+                     ? L("不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。")
+                     : L("不足 7 天的是重置时间被提前重锚，额度提前回满，长度不一样不能直接比。"))
                     .font(.system(size: Theme.fontSize(9)))
                     .foregroundStyle(Theme.tTertiary)
                     .fixedSize(horizontal: false, vertical: true)

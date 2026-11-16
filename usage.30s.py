@@ -20292,6 +20292,11 @@ _ANTIGRAVITY_QUOTA_USAGE_LOCK = threading.Lock()
 # resets_in_seconds 是整秒截断的,同一个锚点读出来会有几秒抖动。
 _QUOTA_ANCHOR_JITTER = 120
 _QUOTA_CYCLE_MIN_USED_PCT = 2
+# 同一个 reset 里用量百分比回落这么多（且下一个读数也没回去），只可能是额度上限变了
+# （升级套餐）或换了账号：旧百分比和新百分比不是一个分母，必须切成两段。
+_QUOTA_PLAN_CHANGE_DROP_PCT = 2
+# 只有读数单调可信的工具才认回落：Codex 的会话日志读数会乱序，回落不代表换套餐。
+_QUOTA_PLAN_CHANGE_TOOLS = {"claude": "claudeWeekRemaining"}
 # 有额度周期的三个工具 → 日表里的短键。
 _QUOTA_TOOLS = (("claude", "c"), ("codex", "x"), ("grok", "g"))
 
@@ -20825,7 +20830,8 @@ def _record_local_quota_readings(payload, now=None):
     for tool, _key in _QUOTA_TOOLS:
         reading = _quota_tool_reading(payload, tool)
         if reading:
-            dirty |= _record_quota_anchor(anchors, tool, reading[1], reading[0], now, window=reading[3])
+            dirty |= _record_quota_anchor(anchors, tool, reading[1], reading[0], now,
+                                          window=reading[3], observed_at=reading[2])
     for key, _title, window in _antigravity_cycle_windows():
         reading = _quota_antigravity_readings(payload, now).get(key)
         if reading:
@@ -20834,12 +20840,26 @@ def _record_local_quota_readings(payload, now=None):
         _save_quota_anchors(anchors)
 
 
-def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False, window="week"):
+def _quota_segment_accepts(row, observed_at, start):
+    """套餐变更切出来的后半段只认变更之后的证据，否则旧套餐的峰值会被重新灌回来。"""
+    row_start = row.get("start")
+    if not isinstance(row_start, (int, float)):
+        return True
+    if isinstance(start, (int, float)) and abs(int(start) - int(row_start)) <= _QUOTA_ANCHOR_JITTER:
+        return True
+    return isinstance(observed_at, (int, float)) and observed_at >= row_start
+
+
+def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False, window="week",
+                         observed_at=None, start=None):
     """记下一次额度读数。同一个锚点只留一条,used 取见过的最大值。
 
     额度从有消耗的旧窗口回到 0%,同时 reset 前移到新窗口,已经足以确认提前重置。
     后续空闲时 reset 继续漂移不会连开新周期:只有紧邻的上一锚点有真实消耗时
     才确认这次 0% 重置。
+
+    observed_at 是读数本身的时间，start 是对方锚点的段起点（合并 peer 时）；
+    两者用来挡住套餐变更之前的旧读数。
     """
     window = window if window in ("week", "month") else "week"
     used = float(used or 0)
@@ -20858,6 +20878,8 @@ def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False,
     for row in rows:
         if (row.get("window", "week") == window and
                 abs(int(row.get("reset", 0)) - reset) <= _QUOTA_ANCHOR_JITTER):
+            if not _quota_segment_accepts(row, observed_at, start):
+                return False
             changed = (
                 row.get("window") != window or
                 used > row.get("max_used", 0) or
@@ -20900,7 +20922,8 @@ def _merge_quota_anchors(anchors, incoming):
                 used if isinstance(used, (int, float)) else 0,
                 int(seen) if isinstance(seen, (int, float)) else 0,
                 confirmed_reset=row.get("confirmed_reset") is True,
-                window=row.get("window", "week") if row.get("window") in ("week", "month") else "week")
+                window=row.get("window", "week") if row.get("window") in ("week", "month") else "week",
+                start=row.get("start"))
     return anchors
 
 
@@ -20915,10 +20938,17 @@ def _quota_cycle_start(reset, window="week"):
 
 
 def _quota_anchor_cycles(anchors, tool, limit, now):
-    """→ [(start, end, max_used, 是否进行中, window)]，最新的排最前。
+    """→ [(start, end, max_used, 是否进行中, window)]，最新的排最前。"""
+    return [(span["start"], span["end"], span["used"], span["current"], span["window"])
+            for span in _quota_anchor_spans(anchors, tool, limit, now)]
+
+
+def _quota_anchor_spans(anchors, tool, limit, now):
+    """→ [{row, start, end, used, current, window, plan_change}]，最新的排最前。
 
     按 reset 排序而不是按观测顺序:陈旧的会话记录偶尔会抢赢新记录,
     照观测顺序切会切出负时长的区间。排序后每段时长天然为正。
+    套餐变更切出来的两段自带 start，不按窗口长度回推。
     """
     rows = sorted(anchors.get(tool) or [], key=lambda r: int(r.get("reset", 0)))
     # 窗口空着的时候 reset 会一直跟着当前时间往后漂,那不是真周期。真实消耗和
@@ -20932,6 +20962,9 @@ def _quota_anchor_cycles(anchors, tool, limit, now):
     # 月末账单日会被短月截到月底;相邻月锚点足够接近时,沿用实际重置边界。
     starts = []
     for index, row in enumerate(rows):
+        if isinstance(row.get("start"), (int, float)):
+            starts.append(int(row["start"]))
+            continue
         start = _quota_cycle_start(int(row["reset"]), row.get("window", "week"))
         if index > 0 and row.get("window") == "month":
             previous = rows[index - 1]
@@ -20953,7 +20986,11 @@ def _quota_anchor_cycles(anchors, tool, limit, now):
             # 读数断了就不会再有新锚点,最后一条也可能早已过期 —— 那是历史,不是进行中。
             # 但「进行中」仍只能是最后一条:多标一条会被前端当成当前卡片,另一条就没了。
             current = index + 1 == len(rows) and reset > now
-            cycles.append((start, end, row.get("max_used", 0), current, window))
+            cycles.append({
+                "row": row, "start": start, "end": end, "used": row.get("max_used", 0),
+                "current": current, "window": window,
+                "plan_change": row.get("plan_change") is True,
+            })
     return cycles[-limit:][::-1]
 
 
@@ -20968,30 +21005,101 @@ def _load_quota_history_points():
     return []
 
 
+def _quota_history_samples(points, field):
+    """分钟快照里某个周窗口的 [(时间, 已用%)]，按时间排序；缺失或越界的读数丢掉。"""
+    samples = []
+    for point in points:
+        if not isinstance(point, dict):
+            continue
+        timestamp, remaining = point.get("timestamp"), point.get(field)
+        if (type(timestamp) not in (int, float) or not math.isfinite(timestamp)
+                or type(remaining) not in (int, float) or not math.isfinite(remaining)
+                or not 0 <= remaining <= 100):
+            continue
+        samples.append((timestamp, 100 - remaining))
+    samples.sort(key=lambda sample: sample[0])
+    return samples
+
+
+def _quota_plan_change_at(observed):
+    """→ (变更时刻, 变更前峰值) 或 None。回落要连续两个读数都成立，单个毛刺不算。"""
+    peak = None
+    for index, (timestamp, used) in enumerate(observed):
+        if peak is not None and used <= peak - _QUOTA_PLAN_CHANGE_DROP_PCT:
+            following = observed[index + 1:index + 2]
+            if following and following[0][1] <= peak - _QUOTA_PLAN_CHANGE_DROP_PCT:
+                return int(timestamp), peak
+        peak = used if peak is None else max(peak, used)
+    return None
+
+
+def _split_quota_plan_changes(anchors, now, points=None):
+    """同一个 reset 里用量百分比明显回落 → 在回落处把周期切成两段。
+
+    升级套餐后额度上限变大，百分比跟着变小，但 reset 不变，按 reset 记的锚点会一直
+    留着旧套餐的峰值（升级前 3%，升级后实际 2%，卡片还写 3%），按百分比外推的整周期
+    用量也会把两个分母混在一起。前一段的 reset 改成变更时刻、标 plan_change，后一段
+    沿用原 reset、从变更时刻开始，峰值只按变更之后的读数重算。
+    """
+    points = _load_quota_history_points() if points is None else points
+    if not points:
+        return False
+    dirty = False
+    for tool, field in _QUOTA_PLAN_CHANGE_TOOLS.items():
+        samples = _quota_history_samples(points, field)
+        if not samples:
+            continue
+        # 一段里可能换过不止一次套餐；每切一刀重新排一遍区间，最多切到没得切。
+        for _attempt in range(8):
+            split = None
+            for span in _quota_anchor_spans(anchors, tool, _QUOTA_CYCLE_HISTORY, now):
+                row = span["row"]
+                if span["window"] != "week" or row not in anchors.get(tool, []):
+                    continue
+                start, end = span["start"], min(span["end"], now + 1)
+                observed = [sample for sample in samples if start <= sample[0] < end]
+                change = _quota_plan_change_at(observed)
+                if not change:
+                    continue
+                changed_at, peak = change
+                reset = int(row["reset"])
+                if (changed_at - start <= _QUOTA_ANCHOR_JITTER or
+                        reset - changed_at <= _QUOTA_ANCHOR_JITTER):
+                    continue
+                split = (row, start, changed_at, peak,
+                         max(used for timestamp, used in observed if timestamp >= changed_at))
+                break
+            if split is None:
+                break
+            row, start, changed_at, peak, after_peak = split
+            before = dict(row)
+            before.update({
+                "reset": changed_at, "start": start, "max_used": peak,
+                "last_seen": min(int(row.get("last_seen", changed_at)), changed_at),
+                "plan_change": True,
+            })
+            row.update({"start": changed_at, "first_seen": changed_at,
+                        "max_used": after_peak, "confirmed_reset": True})
+            row.pop("plan_change", None)
+            anchors[tool].append(before)
+            dirty = True
+    return dirty
+
+
 def _reconcile_quota_anchor_peaks(anchors, boundaries, now):
     """用已有分钟快照补齐漏采的历史峰值，只抬高已知周期，不推测缺失读数。"""
     points = _load_quota_history_points()
     if not points:
         return False
-    span = _QUOTA_WEEK_HOURS * 3600
     fields = {"claude": "claudeWeekRemaining", "codex": "codexWeekRemaining"}
     dirty = False
     for tool, field in fields.items():
-        samples = []
-        for point in points:
-            if not isinstance(point, dict):
+        samples = _quota_history_samples(points, field)
+        for span in _quota_anchor_spans(boundaries, tool, _QUOTA_CYCLE_HISTORY, now):
+            if span["window"] != "week":
                 continue
-            timestamp, remaining = point.get("timestamp"), point.get(field)
-            if (type(timestamp) not in (int, float) or not math.isfinite(timestamp)
-                    or type(remaining) not in (int, float) or not math.isfinite(remaining)
-                    or not 0 <= remaining <= 100):
-                continue
-            samples.append((timestamp, 100 - remaining))
-        for start, end, _used, _current, window in _quota_anchor_cycles(
-                boundaries, tool, _QUOTA_CYCLE_HISTORY, now):
-            if window != "week":
-                continue
-            reset = start + span
+            start, end = span["start"], span["end"]
+            reset = int(span["row"]["reset"])
             # peer 提供边界可避免跨周期归错；只补本机已有的锚点，不把 peer 的账回写。
             own = next((row for row in anchors.get(tool, [])
                         if abs(int(row["reset"]) - reset) <= _QUOTA_ANCHOR_JITTER), None)
@@ -21026,12 +21134,14 @@ def _quota_cycle_specs(payload, devices, peer_anchors, now):
             reading = _quota_tool_reading(snapshot if snapshot else payload, tool)
             if reading:
                 dirty |= _record_quota_anchor(anchors, tool, reading[1], reading[0], now,
-                                              window=reading[3])
+                                              window=reading[3], observed_at=reading[2])
     readings = _quota_antigravity_readings(payload, now)
     for key, _title, window in _antigravity_cycle_windows():
         if key in readings:
             used, reset = readings[key]
             dirty |= _record_quota_anchor(anchors, key, reset, used, now, window=window)
+    # 先切套餐变更，再拿去当边界：否则 peer 合并和峰值回补看到的还是没切开的旧锚点。
+    dirty |= _split_quota_plan_changes(anchors, now)
     boundaries = {tool: [dict(row) for row in rows] for tool, rows in anchors.items()}
     for incoming in peer_anchors:
         _merge_quota_anchors(boundaries, incoming)
@@ -21084,15 +21194,15 @@ def build_quota_detail():
 
     planned = []
     for tool in charted:
-        for start, end, used, current, window in _quota_anchor_cycles(
-                anchors, tool, _QUOTA_CYCLE_HISTORY, now):
-            planned.append((tool, start, end, used, current, window))
+        for span in _quota_anchor_spans(anchors, tool, _QUOTA_CYCLE_HISTORY, now):
+            planned.append((tool, span["start"], span["end"], span["used"], span["current"],
+                            span["window"], span["plan_change"]))
 
-    codex_spans = [(s, e) for tool, s, e, _u, _c, _w in planned if tool == "codex"]
+    codex_spans = [(s, e) for tool, s, e, _u, _c, _w, _p in planned if tool == "codex"]
     keys = dict(_QUOTA_TOOLS)
     events = {}
     cycles = []
-    for tool, start, end, used, current, window in planned:
+    for tool, start, end, used, current, window, plan_change in planned:
         if tool not in events:
             # Grok 没有带时间戳的事件缓存,只能靠账本的 hours。
             events[tool] = (_quota_claude_events(cache) if tool == "claude"
@@ -21111,6 +21221,7 @@ def build_quota_detail():
             "devices": per_device,
             "approx": approx,
             "current": current,
+            "plan_change": plan_change,
         })
 
     cycles.extend(_quota_antigravity_cycles(payload, cache, anchors, now))

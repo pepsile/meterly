@@ -229,6 +229,14 @@ final class DataLoader {
     private static let claudeQuotaScanReuse: TimeInterval = 60
     private static var lastClaudeQuotaScan: (at: Date, result: [String: Any]?)?
 
+    /// Manual refresh: drop the 60s reuse and let the CLI bridge bypass its own cache once.
+    static func requestClaudeQuotaRefresh() {
+        claudeQuotaScanLock.lock()
+        lastClaudeQuotaScan = nil
+        claudeQuotaScanLock.unlock()
+        ClaudeCLIQuotaBridge.requestImmediateRefresh()
+    }
+
     static func scanClaudeQuota(now: Date = Date()) -> [String: Any]? {
         claudeQuotaScanLock.lock()
         defer { claudeQuotaScanLock.unlock() }
