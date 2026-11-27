@@ -668,17 +668,6 @@ final class DataLoader {
         return String(data: data, encoding: .utf8)
     }
 
-    static func writeSyncSnapshot(_ completion: @escaping (Bool) -> Void) {
-        DispatchQueue.global(qos: .utility).async {
-            let result = runScriptRaw(args: ["--write-sync"], timeout: 120)
-            let ok = !result.timedOut && result.exitCode == 0
-            if !ok {
-                fputs("Tokei sync snapshot failed: exit=\(result.exitCode) timeout=\(result.timedOut)\n\(result.stderr)\n", stderr)
-            }
-            DispatchQueue.main.async { completion(ok) }
-        }
-    }
-
     private static let pythonPath: String = {
         for p in ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"] {
             if FileManager.default.fileExists(atPath: p) { return p }
@@ -709,54 +698,6 @@ final class DataLoader {
     sys.modules["__main__"] = module
     spec.loader.exec_module(module)
     """
-
-    /// 这段脚本以模块方式导入 App 包里的采集器。不关掉字节码缓存的话，Python 会把
-    /// __pycache__ 写进 Contents/Resources，App 签名随即失效
-    /// （codesign: a sealed resource is missing or invalid）。
-    private static let syncSnapshotPython = """
-    import importlib.util
-    import os
-    import sys
-
-    sys.dont_write_bytecode = True
-    script_path, device_id, sync_dir, claude_quota = sys.argv[1:5]
-    if claude_quota:
-        os.environ["TOKEI_CLAUDE_QUOTA_JSON"] = claude_quota
-    spec = importlib.util.spec_from_file_location("tokei_usage_sync", script_path)
-    if spec is None or spec.loader is None:
-        raise SystemExit(1)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    module._load_tokei_config = lambda: {
-        "device_id": device_id,
-        "sync_dir": sync_dir,
-    }
-    raise SystemExit(module.write_sync_snapshot())
-    """
-
-    static func syncSnapshotCommand(deviceID: String, syncDir: String) -> SyncCommand {
-        let claudeQuota = nativeClaudeQuotaJSON() ?? ""
-        if pythonPath == "/usr/bin/env" {
-            return SyncCommand(
-                executable: "/usr/bin/env",
-                arguments: [
-                    "python3", "-c", syncSnapshotPython,
-                    scriptPath, deviceID, syncDir, claudeQuota,
-                ],
-                supervisorExecutable: "/usr/bin/env",
-                supervisorArguments: ["python3"]
-            )
-        }
-        return SyncCommand(
-            executable: pythonPath,
-            arguments: [
-                "-c", syncSnapshotPython,
-                scriptPath, deviceID, syncDir, claudeQuota,
-            ],
-            supervisorExecutable: pythonPath
-        )
-    }
 
     static func runScriptRaw(args: [String] = ["--json", "--no-sync-snapshot"], timeout: TimeInterval = 8) -> ScriptResult {
         let deepSeekSessions = prepareDeepSeekHarnessSessions()
@@ -807,5 +748,16 @@ final class DataLoader {
                             exitCode: proc.terminationStatus,
                             elapsed: Date().timeIntervalSince(started),
                             timedOut: timedOut)
+    }
+}
+
+extension SyncManager {
+    func synchronize(completion: @escaping (SyncResult) -> Void) {
+        DispatchQueue.global(qos: .utility).async {
+            let script = DataLoader.runScriptRaw(args: ["--sync"], timeout: 120)
+            let result = Self.result(exitCode: script.exitCode, timedOut: script.timedOut,
+                                     output: script.exitCode == 0 ? script.stdout : script.stderr)
+            DispatchQueue.main.async { completion(result) }
+        }
     }
 }

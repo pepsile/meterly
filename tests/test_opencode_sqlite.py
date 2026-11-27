@@ -267,15 +267,6 @@ class OpenCodeV2Tests(unittest.TestCase):
 
 
 class SyncSnapshotBytecodeTests(unittest.TestCase):
-    def test_the_sync_helper_never_writes_pycache_into_the_app_bundle(self):
-        """它以模块方式导入 App 包里的采集器；写出 __pycache__ 会让 App 签名失效。"""
-        source = (Path(__file__).resolve().parents[1]
-                  / "Tokei/Sources/Tokei/DataLoader.swift").read_text(encoding="utf-8")
-        helper = source[source.index("private static let syncSnapshotPython"):]
-        helper = helper[:helper.index('"""', helper.index('"""') + 3)]
-        self.assertLess(helper.index("sys.dont_write_bytecode = True"),
-                        helper.index("spec.loader.exec_module"))
-
     def test_the_collector_launcher_caches_bytecode_outside_the_app_bundle(self):
         """每轮刷新都跑的采集器：字节码缓存要有（省掉每轮重新编译），但不能写进 App 包。"""
         import os

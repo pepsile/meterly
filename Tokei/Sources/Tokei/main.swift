@@ -233,7 +233,7 @@ final class Store: ObservableObject {
     func doSync() {
         guard !offline else { return }
         guard syncEnabled, !syncing else { return }
-        guard let cfg = syncManager.config else {
+        guard let address = syncManager.config?.sync_url, SyncManager.serverHost(address) != nil else {
             syncStatus = L("同步配置不可用")
             syncSucceeded = false
             syncDetail = L("请先完成多设备同步配置")
@@ -243,13 +243,10 @@ final class Store: ObservableObject {
         syncStatus = L("正在同步")
         syncSucceeded = nil
         syncDetail = ""
-        let deviceID = SyncManager.normalizedDeviceID(cfg.device_id)
-        let syncDir = SyncManager.resolvedSyncDir(cfg)
-        let snapshotCommand = DataLoader.syncSnapshotCommand(deviceID: deviceID, syncDir: syncDir)
-        syncManager.synchronize(snapshotCommand: snapshotCommand) { [weak self] result in
+        syncManager.synchronize { [weak self] result in
             guard let self else { return }
             self.syncing = false
-            self.syncDetail = L10n.syncOutput(result.output)
+            self.syncDetail = L10n.dataLines(result.output)
             if result.succeeded {
                 self.syncSucceeded = true
                 self.syncFailStreak = 0
@@ -257,7 +254,7 @@ final class Store: ObservableObject {
                 formatter.dateFormat = "HH:mm"
                 self.syncStatus = L("已同步 %@", formatter.string(from: Date()))
                 self.refresh()
-            } else if result.code == .busy {
+            } else if result.status == .busy {
                 self.syncSucceeded = nil
                 self.syncStatus = L("同步任务已在运行")
             } else {
@@ -265,7 +262,7 @@ final class Store: ObservableObject {
                 self.syncFailStreak += 1
                 self.syncStatus = self.syncFailStreak > 1
                     ? L("同步失败（连续 %@ 次）", self.syncFailStreak)
-                    : L("同步失败")
+                    : (self.syncDetail.isEmpty ? L("同步失败") : self.syncDetail)
             }
             (NSApp.delegate as? AppDelegate)?.updateStatusTitle()
         }
@@ -274,7 +271,8 @@ final class Store: ObservableObject {
     func startAutoSync(minutes: Int) {
         guard !offline else { return }
         stopAutoSync()
-        guard syncEnabled else { return }
+        guard syncEnabled, let address = syncManager.config?.sync_url,
+              SyncManager.serverHost(address) != nil else { return }
         autoSyncTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(minutes * 60),
                                              repeats: true) { [weak self] _ in self?.doSync() }
         let startupWorkItem = DispatchWorkItem { [weak self] in
