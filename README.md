@@ -92,39 +92,22 @@ Tokei 是一款 **macOS 菜单栏应用**，实时追踪 7 款 AI 编程工具�
 
 ### 隐私优先
 - 核心 Token、成本和项目统计均在本机完成，不向 Tokei 服务上传这些用量数据
-- 应用活跃统计默认开启，可在「设置 → 隐私与额度 → 应用活跃统计」关闭；升级保留已明确关闭的选择，重新开启于下次启动生效。启用期间，每次应用启动仅尝试上报一次随机安装 ID、Tokei 版本、系统名称和主次版本；服务端记录首次/最近活跃时间及最近一次来源 IP。关闭后停止发送，已发送的数据不会自动删除。安装 ID 独立保存在本机，不进入多设备同步。详情见 [应用活跃统计说明](docs/activity-statistics.md)
 - Codex 额度使用本机 Codex 登录态读取官方接口；重置卡每天最多自动查询一次
 - Antigravity 额度只连接已运行客户端的 `127.0.0.1` language server，不会自动启动客户端；CSRF 凭据取自进程环境或 IDE 的 `daemon/ls_*.json`、`daemon/hub_*.json`，端口已失效的旧凭据会被丢弃；接口提供 Gemini 4 Argon 独立周额度时单独展示，与原有 Gemini 共享额度分开
 - Antigravity 的额度与账号标签只保存在本机缓存，不写入多设备 Git 同步快照
-- 其他联网操作包括检查/下载更新，以及手动更新模型价格表
+- 模型价格表可自动或手动更新。
 
 ## 快速开始
 
-1. 从 [GitHub Releases](https://github.com/cclank/tokei/releases/latest) 下载最新 DMG
-2. 打开 DMG，将 Tokei.app 拖入 Applications 文件夹
-3. 首次打开如被 macOS 拦截，在终端运行：`sudo xattr -rd com.apple.quarantine /Applications/Tokei.app`
-4. 打开 Tokei 即可
-
-<details>
-<summary>从源码构建</summary>
+在本仓库构建 macOS 应用：
 
 ```bash
-git clone https://github.com/cclank/tokei.git
-cd tokei/Tokei
-TOKEI_LOCAL_BUILD=1 bash package.sh
-open Tokei.app
+cd Tokei
+TOKEI_LOCAL_BUILD=1 TOKEI_ARCHS=arm64 bash package.sh
+open Meterly.app
 ```
 
-本地验证包在设置中显示“本地验证版”，不检查线上更新，避免尚未发布的改动被发布包覆盖。
-正式发布由 `release.sh` 使用 `TOKEI_LOCAL_BUILD=0` 打包，保留正常的更新功能。
-
-`package.sh` 会优先使用本机可用的 Developer ID / Apple Development
-证书，让 Keychain 中的 Provider 密钥在重复构建后仍可访问；没有证书时会回退到
-ad-hoc 签名。可用 `TOKEI_CODESIGN_IDENTITY=- bash package.sh` 强制 ad-hoc，或用
-`TOKEI_CODESIGN_IDENTITY="证书名称" bash package.sh` 指定签名身份。
-这套自动探测只作用于本地源码构建；官方发布的 DMG 一律是 ad-hoc 签名。
-
-</details>
+`package.sh` 默认构建 Apple Silicon 和 Intel 通用包。它会优先使用本机的 Developer ID 或 Apple Development 证书，也可用 `TOKEI_CODESIGN_IDENTITY=-` 使用 ad-hoc 签名。Meterly 沿用 `com.tokei.app` 和 `~/.tokei` 中的本地历史。
 
 ## 多设备同步配置
 

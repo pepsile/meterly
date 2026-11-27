@@ -299,6 +299,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// 每次右键现建，跟随当前界面语言。
     var statusMenu: NSMenu {
         let menu = NSMenu()
+        let aboutItem = NSMenuItem(title: L("关于 Meterly"), action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+        menu.addItem(.separator())
         let quitItem = NSMenuItem(title: L("退出"), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -385,8 +389,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         store.primeCachedUsage()
         store.refresh()
         store.sitReminder.updateRunning()
-        Updater.shared.checkForUpdate()
-        ActivityReporter.shared.reportLaunchIfNeeded(appVersion: Updater.releaseTag)
         autoFetchPricing()
         // 用 .common 模式而不是 Timer.scheduledTimer 的默认 .default：
         // 后者在你滚动或拖动面板时 runloop 进入 .eventTracking，定时器直接停摆——
@@ -403,9 +405,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         RunLoop.main.add(tick, forMode: .common)
         timer = tick
-        Timer.scheduledTimer(withTimeInterval: Updater.automaticCheckInterval, repeats: true) { _ in
-            Updater.shared.checkForUpdate()
-        }
 
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self = self, self.popover.isShown else { return }
@@ -464,7 +463,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             summaryParts.insert(L("多设备同步已连续失败 %@ 次，请打开设置查看", store.syncFailStreak), at: 0)
         }
         let summary = summaryParts.joined(separator: " · ")
-        let accessibility = summary.isEmpty ? "Tokei" : "Tokei · \(summary)"
+        let accessibility = summary.isEmpty ? "Meterly" : "Meterly · \(summary)"
         b.toolTip = accessibility
         b.setAccessibilityLabel(accessibility)
     }
@@ -587,6 +586,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         popoverAnchorButton = sender
         togglePopover(anchorButton: sender)
+    }
+
+    @objc func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Meterly"])
     }
 
     @objc func quitApp() {

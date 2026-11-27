@@ -3,9 +3,9 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION="$(sed -nE 's/.*releaseTag = "v([^"]+)".*/\1/p' Sources/Tokei/Updater.swift | head -n 1)"
+VERSION="$(sed -nE 's/.*releaseTag = "v([^"]+)".*/\1/p' Sources/Tokei/AppVersion.swift | head -n 1)"
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "无法从 Updater.swift 读取版本号" >&2
+    echo "无法从 AppVersion.swift 读取版本号" >&2
     exit 1
 fi
 
@@ -16,13 +16,6 @@ if [[ ! "$BUILD_DATE" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]]; then
     echo "构建日期格式无效，应为 YYYY.MM.DD: $BUILD_DATE" >&2
     exit 1
 fi
-
-# 本地验证时显式设置 TOKEI_LOCAL_BUILD=1，避免更新到尚未包含本地修复的线上包。
-case "${TOKEI_LOCAL_BUILD:-0}" in
-    0) LOCAL_BUILD=false ;;
-    1) LOCAL_BUILD=true ;;
-    *) echo "TOKEI_LOCAL_BUILD 必须是 0 或 1" >&2; exit 1 ;;
-esac
 
 # Command Line Tools 27 的 SwiftUI SDK 会引用 SwiftUIMacros.StateMacro，
 # 但部分 CLT 安装并未包含对应插件。此时使用同一工具链自带的 26.x SDK。
@@ -60,7 +53,7 @@ for arch in $ARCHS; do
     swift build -c release --arch "$arch" --jobs "$BUILD_JOBS"
 done
 
-APP="Tokei.app"
+APP="Meterly.app"
 PROJ_DIR="$(dirname "$(pwd)")"
 
 rm -rf "$APP"
@@ -86,7 +79,6 @@ cp "$PROJ_DIR/usage.30s.py" "$APP/Contents/Resources/"
 [ -f "$PROJ_DIR/pricing_overrides.json" ] && cp "$PROJ_DIR/pricing_overrides.json" "$APP/Contents/Resources/"
 [ -f "AppIcon.icns" ] && cp "AppIcon.icns" "$APP/Contents/Resources/"
 [ -d "Sources/Tokei/Resources/sit" ] && cp -R "Sources/Tokei/Resources/sit" "$APP/Contents/Resources/"
-[ -f "Sources/Tokei/Resources/github-mark.png" ] && cp "Sources/Tokei/Resources/github-mark.png" "$APP/Contents/Resources/"
 # 界面词表：中文是源语言（代码里的原文就是 key），其他语言各一份 <lang>.lproj
 for lproj in Localization/*.lproj; do
     [ -d "$lproj" ] && cp -R "$lproj" "$APP/Contents/Resources/"
@@ -98,13 +90,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Tokei</string>
-    <key>CFBundleDisplayName</key><string>Tokei</string>
+    <key>CFBundleName</key><string>Meterly</string>
+    <key>CFBundleDisplayName</key><string>Meterly</string>
     <key>CFBundleIdentifier</key><string>com.tokei.app</string>
     <key>CFBundleVersion</key><string>${VERSION}</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>TokeiBuildDate</key><string>${BUILD_DATE}</string>
-    <key>TokeiLocalBuild</key><${LOCAL_BUILD}/>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>Tokei</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -151,8 +142,8 @@ xattr -cr "$APP" 2>/dev/null || true
 echo "Built: $(pwd)/$APP"
 
 # 打包 DMG（含自定义背景 + 图标布局）
-if command -v hdiutil &>/dev/null; then
-    DMG="Tokei.dmg"
+if [[ "${TOKEI_LOCAL_BUILD:-0}" != "1" ]] && command -v hdiutil &>/dev/null; then
+    DMG="Meterly.dmg"
     rm -f "$DMG"
 
     # 生成背景图
@@ -171,16 +162,16 @@ if command -v hdiutil &>/dev/null; then
 
     # 安装说明（可复制的 xattr 命令）
     cat > "$MOUNT_DIR/安装说明.txt" <<'INSTALL'
-Tokei 安装说明
+Meterly 安装说明
 ==============
 
-1. 将 Tokei.app 拖入 Applications 文件夹
+1. 将 Meterly.app 拖入 Applications 文件夹
 
 2. 首次打开如被 macOS 拦截，请在终端运行:
 
-   sudo xattr -rd com.apple.quarantine /Applications/Tokei.app
+   sudo xattr -rd com.apple.quarantine /Applications/Meterly.app
 
-3. 重新打开 Tokei.app 即可
+3. 重新打开 Meterly.app 即可
 
 更多信息: https://tokei.lanshuagent.com
 INSTALL
@@ -191,7 +182,7 @@ INSTALL
         cp "$BG_IMG" "$MOUNT_DIR/.background/bg.png"
     fi
 
-    hdiutil create -volname "Tokei" -srcfolder "$MOUNT_DIR" -ov -format UDRW "$TMP_DMG" 2>/dev/null
+    hdiutil create -volname "Meterly" -srcfolder "$MOUNT_DIR" -ov -format UDRW "$TMP_DMG" 2>/dev/null
     rm -rf "$MOUNT_DIR"
 
     # 挂载并用 AppleScript 设置窗口样式
@@ -215,7 +206,7 @@ INSTALL
     if [ "${TOKEI_SKIP_DMG_STYLE:-0}" != 1 ] && [ -n "$VOLUME_PATH" ] && [ -f "$VOLUME_PATH/.background/bg.png" ]; then
         osascript <<'APPLE' || true
 tell application "Finder"
-    tell disk "Tokei"
+    tell disk "Meterly"
         open
         set current view of container window to icon view
         set toolbar visible of container window to false
@@ -225,7 +216,7 @@ tell application "Finder"
         set arrangement of theViewOptions to not arranged
         set icon size of theViewOptions to 80
         set background picture of theViewOptions to file ".background:bg.png"
-        set position of item "Tokei.app" of container window to {150, 175}
+        set position of item "Meterly.app" of container window to {150, 175}
         set position of item "Applications" of container window to {510, 175}
         set position of item "安装说明.txt" of container window to {150, 310}
         close

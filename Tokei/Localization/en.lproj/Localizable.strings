@@ -96,7 +96,6 @@
 "上次更新 %@" = "Last updated %@";
 "上次读到 · %@" = "Last read · %@";
 "上次读到的额度，尚未刷新" = "Last known quota, not refreshed yet";
-"下载中 %@%%" = "Downloading %@%%";
 "不是有效 JSON 对象" = "Not a valid JSON object";
 "不足 7 天的是重置时间被提前重锚，额度提前回满，长度不一样不能直接比。" = "Cycles shorter than 7 days had their reset time re-anchored early, so quota reset early; lengths differ and cannot be compared directly.";
 "专一" = "Focused";
@@ -141,9 +140,6 @@
 "其中推理" = "of which Reasoning";
 "其中缓存写" = "of which Cache Write";
 "其中缓存读" = "of which Cache Read";
-"准备安装脚本失败" = "Failed to prepare install script";
-"准备更新文件失败" = "Failed to prepare update files";
-"创建更新目录失败" = "Failed to create update directory";
 "到期" = "Expires";
 "到期时间" = "Expiry";
 "刷新" = "Refresh";
@@ -164,8 +160,6 @@
 "千亿先生" = "100B Club";
 "千问办公" = "QwenWork";
 "千问办公额度查询" = "QwenWork quota lookup";
-"升级 %@" = "Upgrade %@";
-"升级到 %@" = "Upgrade to %@";
 "单日 %@ token" = "%@ tokens in one day";
 "单日 %@ 个项目" = "%@ projects in one day";
 "单日 %@ 亿 token" = "%@ × 100M tokens in one day";
@@ -192,8 +186,6 @@
 "同步配置不可用" = "Sync config unavailable";
 "同步配置保存失败" = "Failed to save sync config";
 "同步配置缺失或无法解析" = "Sync config missing or unparsable";
-"启动安装程序失败" = "Failed to launch installer";
-"启动时自动检查，也可在这里手动检查" = "Auto-checks on launch; you can also check manually here";
 "启用" = "Enable";
 "周 · Fable 剩余" = "Week · Fable remaining";
 "周 · Fable" = "Week · Fable";
@@ -256,7 +248,6 @@
 "已复制" = "Copied";
 "已复制图片" = "Image copied";
 "已开启 Grok 实时额度查询。Grok Build / API 等为同一周额度池内的占用拆分，共享上方重置时间。" = "Grok live quota lookup is on. Grok Build / API etc. are splits within the same weekly pool, sharing the reset time above.";
-"已是最新版本" = "Already up to date";
 "已清除" = "Cleared";
 "已用 %@ / 总量 %@" = "Used %@ / %@ total";
 "已用 %@%%" = "Used %@%%";
@@ -272,7 +263,6 @@
 "开放 API（api.x.ai）" = "Public API (api.x.ai)";
 "当前展示最近一次成功结果；登录态或网络恢复后会自动刷新。" = "Showing the last successful result; refreshes automatically once login or network recovers.";
 "当前时间范围内还没有检测到明显额度变化" = "No significant quota change detected in this range yet";
-"当前版本 %@" = "Current version %@";
 "当前范围无可分享的用量" = "No shareable usage in this range";
 "彩色" = "Colorful";
 "总成本" = "Total cost";
@@ -282,8 +272,6 @@
 "所有模型已匹配 ✓" = "All models matched ✓";
 "所有订阅的额度重置时间都拿不到，定位不了周期" = "Cannot get reset times for any subscription, so cycles cannot be located";
 "打开设置" = "Open Settings";
-"找不到 Tokei.app，请将应用移到“应用程序”后重试" = "Tokei.app not found; move the app to “Applications” and retry";
-"找不到可注册的 Tokei.app，请将应用移到“应用程序”后重试" = "No registrable Tokei.app found; move the app to “Applications” and retry";
 "按分钟聚合 · 剩余额度" = "Per-minute aggregation · remaining quota";
 "按天聚合 · 真实 token 消耗" = "Per-day aggregation · actual token usage";
 "按模型 (%@)" = "By model (%@)";
@@ -319,10 +307,6 @@
 "暂未获取到额度数据" = "No quota data yet";
 "更新 %@" = "Updated %@";
 "更新于 %@" = "Updated %@";
-"更新信息不完整" = "Update info incomplete";
-"更新包校验失败" = "Update package verification failed";
-"更新包缺少校验信息" = "Update package missing verification info";
-"更新地址不受信任" = "Update URL is untrusted";
 "更新时间未知" = "Update time unknown";
 "更早" = "Earlier";
 "最大区间下降" = "Largest range drop";
@@ -353,7 +337,6 @@
 "本地活动 · 该时段用量明细暂不可用" = "Local activity · Usage details are temporarily unavailable";
 "本地缓存" = "Local cache";
 "本地记录 · %@ 条消息 · %@ 次响应" = "Local log · %@ messages · %@ responses";
-"本地验证版不自动检查，可手动检查" = "Local dev builds don't check automatically; you can check manually";
 "本年" = "This Year";
 "本月" = "This Month";
 "本机 QwenWork 接口" = "Local QwenWork endpoint";
@@ -367,16 +350,13 @@
 "查看重置卡到期时间" = "See reset-card expiry";
 "样式" = "Style";
 "检查中…" = "Checking…";
-"检查更新" = "Check for Updates";
 "模型活动标记" = "Model activity markers";
 "模型用量" = "Model usage";
 "模型调用" = "Model calls";
 "模式" = "Mode";
 "正在刷新%@用量…" = "Refreshing %@ usage…";
 "正在同步" = "Syncing";
-"正在安装" = "Installing";
 "正在开始记录额度轨迹" = "Starting quota history recording";
-"正在检查" = "Checking";
 "每天用了多少额度" = "Daily quota usage";
 "每百万 token 的输入 / 输出单价，读 = 缓存读" = "Input / output price per 1M tokens; cache = cache read";
 "永动机" = "Perpetual Motion";
@@ -396,7 +376,6 @@
 "清除失败" = "Clear failed";
 "照这个用法，整个周期约" = "At this pace, the full cycle ≈";
 "爆肝日" = "Marathon Day";
-"版本与更新" = "Version & updates";
 "用 VS Code 打开" = "Open in VS Code";
 "用于了解应用的活跃安装数量，默认开启，可随时关闭。每次启动仅尝试上报一次随机安装 ID、Tokei 版本及系统名称和主次版本。服务端记录首次和最近活跃时间，并保存最近一次来源 IP。不会上传账号、项目、对话、Token、费用或额度。关闭后停止发送，重新开启于下次启动生效；安装 ID 不参与多设备同步。" = "Used to count active installs. On by default; can be turned off anytime. On each launch it attempts a single report of a random install ID, Tokei version, and OS name plus major/minor version. The server records first- and last-seen times plus the most recent source IP. No accounts, projects, chats, tokens, costs, or quotas are uploaded. Turning it off stops reporting immediately. Turning it back on takes effect on the next launch; the install ID is not multi-device synced.";
 "用到%@%%" = "%@%% used";
@@ -433,7 +412,6 @@
 "缓存读 %@" = "Cache Read %@";
 "缓存读" = "Cache Read";
 "缺少 _ts" = "Missing _ts";
-"网络不可用" = "Network unavailable";
 "置顶" = "Pin";
 "耗时" = "Elapsed";
 "自 %@" = "Since %@";
@@ -484,7 +462,6 @@
 "配置" = "Configure";
 "采样点" = "Samples";
 "重置卡" = "Reset cards";
-"重试" = "Retry";
 "铁人" = "Iron Streak";
 "错误" = "Error";
 "长跨度画的是每日真实 token 消耗，已合并所有设备的账本（CLI 清理旧日志也不缩水）；额度百分比快照只保留 7 天，画不了这么长。" = "Long ranges show daily actual token usage, merged across all devices' ledgers (pruning old CLI logs will not shrink it); quota-percentage snapshots are kept 7 days only, too short to draw this long.";
@@ -586,7 +563,6 @@
 "托盘显示" = "Tray display";
 "Windows 通过托盘悬停提示展示所选数据。" = "Windows shows the selected data in the tray tooltip.";
 "Claude Code 登录已过期" = "Claude Code login expired";
-"Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Tokei never renews Claude Code's login; readings resume after you next use Claude Code";
 "不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Cycles under 7 days ended early: the quota refilled early or the plan changed, so their length and quota differ and can't be compared directly.";
 "双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Dual mode shows the first two windows in order. Single mode shows the lowest remaining quota. Hover to see the window name. Stale readings dim and reset windows show “—”.";
 "白色" = "White";
@@ -613,3 +589,11 @@
 "自动同步" = "Auto-sync";
 "访问密钥" = "Access key";
 "请填写有效的同步服务器地址" = "Enter a valid sync server URL.";
+"AI 用量" = "AI Usage";
+"Meterly 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Meterly never renews Claude Code's login; readings resume after you next use Claude Code";
+"Meterly 久坐提醒" = "Meterly Stand Reminder";
+"Meterly 设置" = "Meterly Settings";
+"找不到 Meterly.app，请将应用移到“应用程序”后重试" = "Meterly.app not found; move the app to “Applications” and retry";
+"找不到可注册的 Meterly.app，请将应用移到“应用程序”后重试" = "No registrable Meterly.app found; move the app to “Applications” and retry";
+"默认关闭。开启后仅在 Claude Desktop 缓存不可用时，使用 Claude Code CLI 已有登录态向 Anthropic 查询 5h、周及模型额度，并缓存 5 分钟。登录 Token 只在内存中使用，不写入 Meterly 文件。" = "Off by default. When on, only if Claude Desktop cache is unavailable, Meterly uses Claude Code CLI's existing login session to query Anthropic for 5h, weekly and model quotas, cached for 5 min. Login tokens stay in memory and are never written to Meterly files.";
+"关于 Meterly" = "About Meterly";

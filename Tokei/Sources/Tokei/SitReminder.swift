@@ -55,7 +55,7 @@ final class SitReminder: ObservableObject {
             if let url = Bundle.main.url(forResource: "tip_\(i)", withExtension: "mp3", subdirectory: "sit") {
                 NSSound(contentsOf: url, byReference: true)?.play()
             }
-            ReminderHUD.show(title: L("久坐提醒"), body: body)
+            ReminderHUD.show(title: L("Meterly 久坐提醒"), body: body)
         }
     }
 

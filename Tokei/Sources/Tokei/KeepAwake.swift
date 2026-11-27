@@ -35,7 +35,7 @@ final class KeepAwake: ObservableObject {
     func start(minutes: Int?) {
         clear()
         // 系统电源断言的名字（pmset -g assertions 里看得到），不是界面文案。
-        let name = "Tokei 防休眠" as CFString // l10n-ignore
+        let name = "Meterly 防休眠" as CFString // l10n-ignore
         let level = IOPMAssertionLevel(kIOPMAssertionLevelOn)
         // 保持亮屏 = 防关屏 + 防系统睡眠;允许关屏 = 仅防系统睡眠
         if !allowDisplaySleep {

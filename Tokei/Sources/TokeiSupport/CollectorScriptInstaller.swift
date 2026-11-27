@@ -34,7 +34,7 @@ public enum CollectorScriptInstaller {
                 return installedRevision > bundledRevision
             }
         }
-        return UpdateSecurity.isNewerVersion(recordedRelease, than: bundledRelease)
+        return isNewerVersion(recordedRelease, than: bundledRelease)
     }
 
     public static func sync(resourceDir: String, userDir: URL, bundledRelease: String) {
@@ -72,5 +72,27 @@ public enum CollectorScriptInstaller {
                 try? fileManager.copyItem(atPath: source, toPath: destination)
             }
         }
+    }
+
+    private static func isNewerVersion(_ remote: String, than local: String) -> Bool {
+        guard let remoteParts = versionParts(remote),
+              let localParts = versionParts(local) else {
+            return false
+        }
+        for index in 0..<max(remoteParts.count, localParts.count) {
+            let remotePart = index < remoteParts.count ? remoteParts[index] : 0
+            let localPart = index < localParts.count ? localParts[index] : 0
+            if remotePart != localPart { return remotePart > localPart }
+        }
+        return false
+    }
+
+    private static func versionParts(_ raw: String) -> [Int]? {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.lowercased().hasPrefix("v") { value.removeFirst() }
+        let components = value.split(separator: ".", omittingEmptySubsequences: false)
+        guard !components.isEmpty else { return nil }
+        let numbers = components.compactMap { Int($0) }
+        return numbers.count == components.count ? numbers : nil
     }
 }

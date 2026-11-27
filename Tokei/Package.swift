@@ -15,12 +15,12 @@ let package = Package(
             ]
         ),
         .target(
-            name: "TokeiUpdateSecurity",
-            path: "Sources/TokeiUpdateSecurity"
+            name: "TokeiSupport",
+            path: "Sources/TokeiSupport"
         ),
         .executableTarget(
             name: "Tokei",
-            dependencies: ["CZstd", "TokeiUpdateSecurity"],
+            dependencies: ["CZstd", "TokeiSupport"],
             path: "Sources/Tokei"
         )
     ]

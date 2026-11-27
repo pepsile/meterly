@@ -7,8 +7,8 @@ cd "$(dirname "$0")"
 NOTES="${2:-}"
 [ "${1:-}" = "--notes" ] || NOTES=""
 
-VERSION="$(sed -nE 's/.*releaseTag = "v([^"]+)".*/\1/p' Tokei/Sources/Tokei/Updater.swift | head -n 1)"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "❌ 无法从 Updater.swift 读取版本号"; exit 1; }
+VERSION="$(sed -nE 's/.*releaseTag = "v([^"]+)".*/\1/p' Tokei/Sources/Tokei/AppVersion.swift | head -n 1)"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "❌ 无法从 AppVersion.swift 读取版本号"; exit 1; }
 TAG="v$VERSION"
 echo "==> 目标版本: $TAG"
 
@@ -30,7 +30,7 @@ echo "==> 打包"
 # 公开发布固定 ad-hoc 签名：package.sh 的自动探测是给本地开发保 Keychain ACL 的,
 # 发布产物不能取决于构建机上恰好装了哪张个人证书。
 ( cd Tokei && TOKEI_LOCAL_BUILD=0 TOKEI_CODESIGN_IDENTITY=- ./package.sh ) | grep -E 'Built|DMG|metadata' || true
-DMG="Tokei/Tokei.dmg"
+DMG="Tokei/Meterly.dmg"
 [ -f "$DMG" ] || { echo "❌ DMG 未生成"; exit 1; }
 SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
 echo "==> 本地 DMG sha256: $SHA"

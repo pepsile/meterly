@@ -76,7 +76,6 @@
 "上周" = "Sem. passée";
 "上次更新 %@" = "Dernière mise à jour %@";
 "上次读到 · %@" = "Dernière lecture · %@";
-"下载中 %@%%" = "Téléchargement en cours %@%%";
 "不是有效 JSON 对象" = "N'est pas un objet JSON valide";
 "不足 7 天的是重置时间被提前重锚，额度提前回满，长度不一样不能直接比。" = "Les cycles de moins de 7 jours ont vu leur heure de réinitialisation devancée ; les durées diffèrent et ne peuvent être comparées directement.";
 "个人可用积分" = "Crédits personnels disponibles";
@@ -113,9 +112,6 @@
 "其中推理" = "dont Raisonnement";
 "其中缓存写" = "dont Écriture cache";
 "其中缓存读" = "dont Lecture cache";
-"准备安装脚本失败" = "Échec de préparation du script d'installation";
-"准备更新文件失败" = "Échec de préparation des fichiers de mise à jour";
-"创建更新目录失败" = "Échec de création du répertoire de mise à jour";
 "到期" = "Expire";
 "到期时间" = "Date d'expiration";
 "刷新" = "Actualiser";
@@ -133,8 +129,6 @@
 "区域" = "Région";
 "千问办公" = "QwenWork";
 "千问办公额度查询" = "Consultation du quota QwenWork";
-"升级 %@" = "Mettre à jour %@";
-"升级到 %@" = "Passer à %@";
 "单额度" = "Quota unique";
 "占用 %@%%" = "Utilisation %@%%";
 "即将重置" = "Réinitialisation imminente";
@@ -157,8 +151,6 @@
 "同步配置不可用" = "Configuration de synchronisation indisponible";
 "同步配置保存失败" = "Échec de l'enregistrement de la configuration de synchronisation";
 "同步配置缺失或无法解析" = "Configuration de synchronisation manquante ou illisible";
-"启动安装程序失败" = "Échec du lancement du programme d'installation";
-"启动时自动检查，也可在这里手动检查" = "Vérification automatique au démarrage ; vous pouvez aussi vérifier manuellement ici";
 "启用" = "Activer";
 "周" = "Semaine";
 "周 · Fable" = "Semaine · Fable";
@@ -212,7 +204,6 @@
 "已复制" = "Copié";
 "已复制图片" = "Image copiée";
 "已开启 Grok 实时额度查询。Grok Build / API 等为同一周额度池内的占用拆分，共享上方重置时间。" = "La consultation en direct du quota Grok est activée. Grok Build / API partagent le même pool hebdomadaire et la même heure de réinitialisation ci-dessus.";
-"已是最新版本" = "Déjà à jour";
 "已清除" = "Effacé";
 "已用 %@ / 总量 %@" = "Utilisé %@ / %@ au total";
 "已用 %@%%" = "Utilisé %@%%";
@@ -227,7 +218,6 @@
 "开放 API（api.x.ai）" = "API publique (api.x.ai)";
 "当前展示最近一次成功结果；登录态或网络恢复后会自动刷新。" = "Affichage du dernier résultat réussi ; s'actualise automatiquement dès que la connexion ou le réseau est rétabli.";
 "当前时间范围内还没有检测到明显额度变化" = "Aucun changement significatif de quota détecté dans cette plage";
-"当前版本 %@" = "Version actuelle %@";
 "当前范围无可分享的用量" = "Aucune consommation partageable dans cette plage";
 "彩色" = "Coloré";
 "总成本" = "Coût total";
@@ -237,8 +227,6 @@
 "所有模型已匹配 ✓" = "Tous les modèles associés ✓";
 "所有订阅的额度重置时间都拿不到，定位不了周期" = "Impossible d'obtenir les heures de réinitialisation pour les abonnements, cycles introuvables";
 "打开设置" = "Ouvrir les Réglages";
-"找不到 Tokei.app，请将应用移到“应用程序”后重试" = "Tokei.app introuvable ; déplacez l'application dans « Applications » et réessayez";
-"找不到可注册的 Tokei.app，请将应用移到“应用程序”后重试" = "Aucun Tokei.app enregistrable trouvé ; déplacez l'application dans « Applications » et réessayez";
 "按分钟聚合 · 剩余额度" = "Agrégation par minute · quota restant";
 "按天聚合 · 真实 token 消耗" = "Agrégation par jour · consommation réelle de tokens";
 "按模型 (%@)" = "Par modèle (%@)";
@@ -271,10 +259,6 @@
 "暂无数据" = "Aucune donnée";
 "暂未获取到额度数据" = "Aucune donnée de quota pour l'instant";
 "更新于 %@" = "Mis à jour à %@";
-"更新信息不完整" = "Informations de mise à jour incomplètes";
-"更新包校验失败" = "Échec de vérification du paquet de mise à jour";
-"更新包缺少校验信息" = "Le paquet de mise à jour manque d'informations de vérification";
-"更新地址不受信任" = "L'URL de mise à jour n'est pas fiable";
 "更新时间未知" = "Heure de mise à jour inconnue";
 "更早" = "Plus tôt";
 "最大区间下降" = "Plus grande baisse sur la plage";
@@ -303,7 +287,6 @@
 "本地活动 · 该时段用量明细暂不可用" = "Activité locale · Détails d’utilisation temporairement indisponibles";
 "本地缓存" = "Cache local";
 "本地记录 · %@ 条消息 · %@ 次响应" = "Journal local · %@ messages · %@ réponses";
-"本地验证版不自动检查，可手动检查" = "Les versions de dév local ne vérifient pas automatiquement ; vérification manuelle possible";
 "本年" = "Cette année";
 "本月" = "Ce mois";
 "本机" = "Ce Mac";
@@ -317,16 +300,13 @@
 "查看重置卡到期时间" = "Voir l'expiration de la carte de réinit.";
 "样式" = "Style";
 "检查中…" = "Vérification en cours…";
-"检查更新" = "Rechercher des mises à jour";
 "模型活动标记" = "Marqueurs d'activité du modèle";
 "模型用量" = "Utilisation du modèle";
 "模型调用" = "Appels du modèle";
 "模式" = "Mode";
 "正在刷新%@用量…" = "Actualisation de l'utilisation de %@…";
 "正在同步" = "Synchronisation";
-"正在安装" = "Installation en cours";
 "正在开始记录额度轨迹" = "Début de l'enregistrement de l'historique des quotas";
-"正在检查" = "Vérification en cours";
 "每天用了多少额度" = "Quota utilisé par jour";
 "每百万 token 的输入 / 输出单价，读 = 缓存读" = "Prix entrée / sortie par million de tokens ; cache = lecture du cache";
 "沉睡" = "En veille";
@@ -343,7 +323,6 @@
 "清除 z.ai 密钥" = "Effacer la clé z.ai";
 "清除失败" = "Échec de l'effacement";
 "照这个用法，整个周期约" = "À ce rythme, le cycle complet ≈";
-"版本与更新" = "Version et mises à jour";
 "用 VS Code 打开" = "Ouvrir dans VS Code";
 "用于了解应用的活跃安装数量，默认开启，可随时关闭。每次启动仅尝试上报一次随机安装 ID、Tokei 版本及系统名称和主次版本。服务端记录首次和最近活跃时间，并保存最近一次来源 IP。不会上传账号、项目、对话、Token、费用或额度。关闭后停止发送，重新开启于下次启动生效；安装 ID 不参与多设备同步。" = "Utilisé pour évaluer le nombre d'installations actives. Activé par défaut, désactivable à tout moment. Envoie un ID aléatoire, version de Tokei et OS. Aucun compte, projet, jeton ou quota n'est téléversé.";
 "用到%@%%" = "%@%% utilisé";
@@ -376,7 +355,6 @@
 "缓存读" = "Lecture cache";
 "缓存读 %@" = "Lecture cache %@";
 "缺少 _ts" = "_ts manquant";
-"网络不可用" = "Réseau indisponible";
 "置顶" = "Épingler";
 "耗时" = "Écoulé";
 "自 %@" = "Depuis %@";
@@ -424,7 +402,6 @@
 "配置" = "Configurer";
 "采样点" = "Échantillons";
 "重置卡" = "Cartes de réinit.";
-"重试" = "Réessayer";
 "错误" = "Erreur";
 "长跨度画的是每日真实 token 消耗，已合并所有设备的账本（CLI 清理旧日志也不缩水）；额度百分比快照只保留 7 天，画不了这么长。" = "Les plages longues tracent la consommation réelle quotidienne de tokens, fusionnée sur tous les appareils ; les instantanés de pourcentage ne sont gardés que 7 jours.";
 "间隔" = "Intervalle";
@@ -524,7 +501,6 @@
 "托盘显示" = "Affichage de la zone de notification";
 "Windows 通过托盘悬停提示展示所选数据。" = "Windows affiche les données sélectionnées dans l’infobulle de la zone de notification.";
 "Claude Code 登录已过期" = "Connexion Claude Code expirée";
-"Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Tokei ne renouvelle jamais la connexion de Claude Code ; la lecture reprend à la prochaine utilisation de Claude Code";
 "不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Les cycles de moins de 7 jours se sont terminés plus tôt : quota rechargé en avance ou changement d'offre ; durée et quota diffèrent, comparaison directe impossible.";
 "双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Le mode double affiche les deux premières fenêtres dans l’ordre. Le mode simple affiche le quota le plus bas. Survolez l’icône pour voir le nom de la fenêtre. Les valeurs expirées sont atténuées et les fenêtres réinitialisées affichent « — ».";
 "白色" = "Blanc";
@@ -548,3 +524,11 @@
 "请填写有效的同步服务器地址" = "Saisissez une adresse de serveur valide.";
 "请设置同步访问密钥" = "Configurez la clé d’accès.";
 "请设置有效的同步服务器地址和设备名" = "Configurez une adresse de serveur et un nom d’appareil valides.";
+"AI 用量" = "Utilisation de l’IA";
+"Meterly 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Meterly ne renouvelle jamais la connexion de Claude Code ; la lecture reprend à la prochaine utilisation de Claude Code";
+"Meterly 久坐提醒" = "Rappel de pause Meterly";
+"Meterly 设置" = "Réglages de Meterly";
+"找不到 Meterly.app，请将应用移到“应用程序”后重试" = "Meterly.app introuvable ; déplacez l'application dans « Applications » et réessayez";
+"找不到可注册的 Meterly.app，请将应用移到“应用程序”后重试" = "Aucun Meterly.app enregistrable trouvé ; déplacez l'application dans « Applications » et réessayez";
+"默认关闭。开启后仅在 Claude Desktop 缓存不可用时，使用 Claude Code CLI 已有登录态向 Anthropic 查询 5h、周及模型额度，并缓存 5 分钟。登录 Token 只在内存中使用，不写入 Meterly 文件。" = "Désactivé par défaut. Si activé, seulement si le cache Claude Desktop est indisponible, Meterly utilise la session Claude Code CLI pour interroger Anthropic pour 5h, hebdo et modèles (en cache 5 min). Les identifiants restent en mémoire.";
+"关于 Meterly" = "À propos de Meterly";

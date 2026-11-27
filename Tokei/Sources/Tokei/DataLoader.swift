@@ -1,6 +1,6 @@
 import Foundation
 import CZstd
-import TokeiUpdateSecurity
+import TokeiSupport
 
 final class DataLoader {
     struct ScriptResult {
@@ -34,7 +34,7 @@ final class DataLoader {
         CollectorScriptInstaller.sync(
             resourceDir: resourceDir,
             userDir: dest,
-            bundledRelease: Updater.releaseTag
+            bundledRelease: AppVersion.releaseTag
         )
     }
 

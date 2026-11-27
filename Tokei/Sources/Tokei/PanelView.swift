@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-import TokeiUpdateSecurity
 
 struct PanelView: View {
     @ObservedObject var store: Store
@@ -54,7 +53,6 @@ struct PanelView: View {
     @AppStorage("showDeepSeekHarness") private var showDeepSeekHarness = true
     @AppStorage("showOpenCode") private var showOpenCode = true
     @AppStorage("claudeCLIQuotaEnabled") private var claudeCLIQuotaEnabled = false
-    @AppStorage(ActivityReporter.enabledKey) private var activityStatisticsEnabled = true
     /// 菜单栏额度来源（与显示卡片独立），每项是一个具体窗口。
     /// 只有历史上就默认开的 Claude 5h 与 Codex 周保持默认开，其余窗口默认关，避免抢占状态栏。
     @AppStorage(MenuBarQuotaSource.claude5h.defaultsKey) private var menuBarQuotaClaude5h = true
@@ -260,11 +258,11 @@ struct PanelView: View {
                             }
                         }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Tokei")
+                        Text("Meterly")
                             .font(.system(size: Theme.fontSize(15), weight: .bold, design: .rounded))
                             .tracking(0.5)
                             .lineLimit(1)
-                        Text(L("知度 · AI 用量"))
+                        Text(L("AI 用量"))
                             .font(.system(size: Theme.fontSize(9)))
                             .foregroundStyle(Theme.tTertiary)
                             .lineLimit(1)
@@ -275,7 +273,6 @@ struct PanelView: View {
             }
             .buttonStyle(.plain)
             .tip(L("主页"))
-            updatePill
             if store.syncFailStreak >= 3 {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: Theme.fontSize(11)))
@@ -1599,7 +1596,7 @@ struct PanelView: View {
             staleQuotaFootnote(
                 updated: stat.q_updated,
                 suffix: L("Claude Code 登录已过期"),
-                help: L("Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复"))
+                help: L("Meterly 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复"))
         } else {
             staleQuotaFootnote(
                 updated: stat.q_updated,
@@ -1676,87 +1673,6 @@ struct PanelView: View {
         }
     }
 
-    @State private var updateSpin = false
-
-    private var updateRing: some View {
-        Circle()
-            .strokeBorder(
-                AngularGradient(colors: [.cyan, .blue, .purple, .cyan],
-                               center: .center),
-                lineWidth: 2
-            )
-            .frame(width: 26, height: 26)
-    }
-
-    @ViewBuilder
-    private var updatePill: some View {
-        switch updater.state {
-        case .available(let tag, _, _):
-            Button { updater.performUpdate() } label: {
-                ZStack {
-                    // 面板关着时退化成静态圆环。这棵视图树永不释放,
-                    // repeatForever 会一直驱动 CoreAnimation 显示周期空烧 CPU。
-                    if store.popoverVisible {
-                        updateRing
-                            .rotationEffect(.degrees(updateSpin ? 360 : 0))
-                            .onAppear {
-                                withAnimation(.linear(duration: 2.5).repeatForever(autoreverses: false)) {
-                                    updateSpin = true
-                                }
-                            }
-                            .onDisappear { updateSpin = false }
-                    } else {
-                        updateRing
-                    }
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: Theme.fontSize(10), weight: .bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .buttonStyle(.plain)
-            .tip(L("升级 %@", tag))
-        case .downloading(let p):
-            ZStack {
-                Circle()
-                    .stroke(Color.primary.opacity(0.1), lineWidth: 2)
-                    .frame(width: 26, height: 26)
-                Circle()
-                    .trim(from: 0, to: p)
-                    .stroke(Color.cyan, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .frame(width: 26, height: 26)
-                    .rotationEffect(.degrees(-90))
-                Text("\(Int(p * 100))")
-                    .font(.system(size: Theme.fontSize(7), weight: .bold, design: .monospaced))
-                    .foregroundStyle(Theme.tSecondary)
-            }
-        case .installing:
-            ZStack {
-                Circle()
-                    .strokeBorder(
-                        AngularGradient(colors: [.clear, Theme.claude], center: .center),
-                        lineWidth: 2
-                    )
-                    .frame(width: 26, height: 26)
-                    .rotationEffect(.degrees(updateSpin ? 360 : 0))
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: Theme.fontSize(9), weight: .bold))
-                    .foregroundStyle(Theme.claude)
-            }
-        case .failed:
-            Button { updater.checkForUpdate(userInitiated: true) } label: {
-                Image(systemName: "exclamationmark.circle")
-                    .font(.system(size: Theme.fontSize(11), weight: .medium))
-                    .foregroundStyle(.red)
-                    .frame(width: 26, height: 26)
-            }
-            .buttonStyle(.plain)
-            .tip(L("重试"))
-        default:
-            EmptyView()
-        }
-    }
-
-    @ObservedObject private var updater = Updater.shared
     @ObservedObject private var loginItem = Shot.isOffline ? Shot.offlineLoginItem : LoginItemManager.shared
     @State private var priceUpdating = false
     @State private var priceResult = ""
@@ -1798,7 +1714,6 @@ struct PanelView: View {
                 VStack(alignment: .leading, spacing: 11) {
                     settingsAppearanceSection
                     settingsMenuBarSection
-                    settingsUpdateSection
                     settingsPrivacySection
                     settingsSystemSection
                     settingsReminderSection
@@ -2015,70 +1930,6 @@ struct PanelView: View {
         }
     }
 
-    var settingsUpdateSection: some View {
-        settingsSection("arrow.triangle.2.circlepath", L("版本与更新")) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("当前版本 %@", Updater.releaseTag))
-                        .font(.system(size: Theme.fontSize(10), weight: .medium))
-                        .foregroundStyle(Theme.tPrimary)
-                    Text(Updater.isLocalBuild ? L("本地验证版不自动检查，可手动检查") : L("启动时自动检查，也可在这里手动检查"))
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                }
-                Spacer()
-                Group {
-                    switch updater.state {
-                    case .idle:
-                        settingsActionButton(icon: "arrow.triangle.2.circlepath", title: L("检查更新")) {
-                            updater.checkForUpdate(userInitiated: true)
-                        }
-                    case .checking:
-                        HStack(spacing: 5) {
-                            ProgressView().controlSize(.small)
-                            Text(L("正在检查"))
-                        }
-                        .font(.system(size: Theme.fontSize(9), weight: .medium))
-                        .foregroundStyle(Theme.tTertiary)
-                    case .upToDate:
-                        Label(L("已是最新版本"), systemImage: "checkmark.circle.fill")
-                            .font(.system(size: Theme.fontSize(9), weight: .medium))
-                            .foregroundStyle(.green)
-                    case .available(let tag, _, _):
-                        settingsActionButton(icon: "arrow.down.circle.fill", title: L("升级到 %@", tag)) {
-                            updater.performUpdate()
-                        }
-                    case .downloading(let progress):
-                        Text(L("下载中 %@%%", Int(progress * 100)))
-                            .font(.system(size: Theme.fontSize(9), weight: .medium, design: .monospaced))
-                            .foregroundStyle(Theme.tSecondary)
-                    case .installing:
-                        HStack(spacing: 5) {
-                            ProgressView().controlSize(.small)
-                            Text(L("正在安装"))
-                        }
-                        .font(.system(size: Theme.fontSize(9), weight: .medium))
-                        .foregroundStyle(Theme.tSecondary)
-                    case .failed(let message):
-                        VStack(alignment: .trailing, spacing: 3) {
-                            settingsActionButton(icon: "arrow.clockwise", title: L("重试")) {
-                                updater.checkForUpdate(userInitiated: true)
-                            }
-                            Text(message)
-                                .font(.system(size: Theme.fontSize(8)))
-                                .foregroundStyle(.red.opacity(0.85))
-                                .lineLimit(2)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.primary.opacity(0.04)))
-        }
-    }
-
     var settingsSystemSection: some View {
         settingsSection("gearshape.2", L("系统")) {
             settingsToggleRow(
@@ -2129,23 +1980,12 @@ struct PanelView: View {
 
     var settingsPrivacySection: some View {
         settingsSection("lock.shield", L("隐私与额度")) {
-            settingsToggleRow(L("应用活跃统计"), isOn: $activityStatisticsEnabled)
-            Text(L("用于了解应用的活跃安装数量，默认开启，可随时关闭。每次启动仅尝试上报一次随机安装 ID、Tokei 版本及系统名称和主次版本。服务端记录首次和最近活跃时间，并保存最近一次来源 IP。不会上传账号、项目、对话、Token、费用或额度。关闭后停止发送，重新开启于下次启动生效；安装 ID 不参与多设备同步。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            thinDivider
-
             settingsToggleRow(L("Claude Code CLI 额度查询"), isOn: $claudeCLIQuotaEnabled)
-            Text(L("默认关闭。开启后仅在 Claude Desktop 缓存不可用时，使用 Claude Code CLI 已有登录态向 Anthropic 查询 5h、周及模型额度，并缓存 5 分钟。登录 Token 只在内存中使用，不写入 Tokei 文件。"))
+            Text(L("默认关闭。开启后仅在 Claude Desktop 缓存不可用时，使用 Claude Code CLI 已有登录态向 Anthropic 查询 5h、周及模型额度，并缓存 5 分钟。登录 Token 只在内存中使用，不写入 Meterly 文件。"))
                 .font(.system(size: Theme.fontSize(8.5)))
                 .foregroundStyle(Theme.tTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
-        }
-        .onChange(of: activityStatisticsEnabled) { _ in
-            ActivityReporter.shared.preferencesChanged()
         }
         .onChange(of: claudeCLIQuotaEnabled) { _ in
             store.refresh()
@@ -2420,29 +2260,18 @@ struct PanelView: View {
             .frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(L("设置"))
+                    Text(L("Meterly 设置"))
                         .font(.system(size: Theme.fontSize(15), weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.tPrimary)
-                    Text("\(Updater.releaseTag) · \(Self.buildVersion)")
+                    Text("\(AppVersion.releaseTag) · \(Self.buildVersion)")
                         .font(.system(size: Theme.fontSize(9), design: .monospaced))
                         .foregroundStyle(Theme.tTertiary)
-                    headerUpdateControl
                 }
                 Text(L("显示、同步和诊断"))
                     .font(.system(size: Theme.fontSize(9.5)))
                     .foregroundStyle(Theme.tTertiary)
             }
             Spacer()
-            Button {
-                NSWorkspace.shared.open(URL(string: "https://github.com/cclank/tokei")!)
-            } label: {
-                GitHubIcon(size: 13)
-                    .foregroundStyle(Theme.tTertiary)
-                    .frame(width: 24, height: 24)
-                    .background(Circle().fill(Color.primary.opacity(0.06)))
-            }
-            .buttonStyle(.plain)
-            .tip("GitHub")
             Button {
                 withAnimation(.easeInOut(duration: 0.25)) { mode = .cards }
             } label: {
@@ -2456,70 +2285,6 @@ struct PanelView: View {
             .tip(L("关闭设置"))
         }
         .padding(.bottom, 2)
-    }
-
-    /// 版本号旁边的「检查更新」：检查、升级、下载进度都在这一个按钮上，不用翻到页面底部。
-    /// 本地验证版不会自动检查，但用户手动点了照样查、照样能升级。
-    @ViewBuilder
-    private var headerUpdateControl: some View {
-        let font = Font.system(size: Theme.fontSize(9), weight: .semibold)
-        switch updater.state {
-        case .idle:
-            headerUpdateButton(L("检查更新"), icon: "arrow.triangle.2.circlepath", tint: Theme.tSecondary) {
-                updater.checkForUpdate(userInitiated: true)
-            }
-            .tip(Updater.isLocalBuild ? L("本地验证版不自动检查，可手动检查") : L("启动时自动检查，也可在这里手动检查"))
-        case .checking:
-            HStack(spacing: 4) {
-                ProgressView().controlSize(.mini)
-                Text(L("正在检查"))
-            }
-            .font(font)
-            .foregroundStyle(Theme.tTertiary)
-        case .upToDate:
-            Label(L("已是最新版本"), systemImage: "checkmark.circle.fill")
-                .font(font)
-                .foregroundStyle(.green)
-        case .available(let tag, _, _):
-            headerUpdateButton(L("升级到 %@", tag), icon: "arrow.down.circle.fill", tint: .cyan) {
-                updater.performUpdate()
-            }
-        case .downloading(let progress):
-            Text(L("下载中 %@%%", Int(progress * 100)))
-                .font(.system(size: Theme.fontSize(9), weight: .semibold, design: .monospaced))
-                .foregroundStyle(Theme.tSecondary)
-        case .installing:
-            HStack(spacing: 4) {
-                ProgressView().controlSize(.mini)
-                Text(L("正在安装"))
-            }
-            .font(font)
-            .foregroundStyle(Theme.tSecondary)
-        case .failed(let message):
-            headerUpdateButton(L("重试"), icon: "exclamationmark.triangle.fill", tint: .orange) {
-                updater.checkForUpdate(userInitiated: true)
-            }
-            .tip(message)
-        }
-    }
-
-    private func headerUpdateButton(_ title: String, icon: String, tint: Color,
-                                    action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: Theme.fontSize(8), weight: .bold))
-                Text(title)
-                    .font(.system(size: Theme.fontSize(9), weight: .semibold))
-            }
-            .foregroundStyle(tint)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2.5)
-            .background(Capsule().fill(Color.primary.opacity(0.08)))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     func settingsSection<C: View>(_ icon: String, _ title: String, @ViewBuilder content: () -> C) -> some View {
@@ -2842,26 +2607,5 @@ struct PanelView: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         )
-    }
-}
-
-struct GitHubIcon: View {
-    var size: CGFloat = 16
-    private static let icon: NSImage? = {
-        guard let url = Bundle.main.url(forResource: "github-mark", withExtension: "png"),
-              let img = NSImage(contentsOf: url) else { return nil }
-        img.isTemplate = true
-        return img
-    }()
-    var body: some View {
-        if let img = Self.icon {
-            Image(nsImage: img)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: size, height: size)
-        } else {
-            Image(systemName: "link")
-                .font(.system(size: size * 0.7, weight: .bold))
-        }
     }
 }

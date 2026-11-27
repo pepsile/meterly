@@ -14,8 +14,7 @@ class CollectorScriptInstallerTests(unittest.TestCase):
         self.assertIsNotNone(swiftc, "swiftc is required")
 
         root = Path(__file__).resolve().parents[1]
-        security = root / "Tokei/Sources/TokeiUpdateSecurity/UpdateSecurity.swift"
-        installer = root / "Tokei/Sources/TokeiUpdateSecurity/CollectorScriptInstaller.swift"
+        installer = root / "Tokei/Sources/TokeiSupport/CollectorScriptInstaller.swift"
         harness = root / "tests/swift/CollectorScriptInstallerCheck.swift"
 
         with tempfile.TemporaryDirectory(prefix="tokei-collector-installer-test-") as temp_dir:
@@ -24,7 +23,7 @@ class CollectorScriptInstallerTests(unittest.TestCase):
             environment["CLANG_MODULE_CACHE_PATH"] = str(Path(temp_dir) / "clang-cache")
             environment["SWIFT_MODULECACHE_PATH"] = str(Path(temp_dir) / "swift-cache")
             compile_result = subprocess.run(
-                [swiftc, str(security), str(installer), str(harness), "-o", str(binary)],
+                [swiftc, str(installer), str(harness), "-o", str(binary)],
                 capture_output=True,
                 text=True,
                 # 模块缓存指向空的临时目录，每次都要从头构建系统框架的缓存：

@@ -1,6 +1,6 @@
 import SwiftUI
 import AppKit
-import TokeiUpdateSecurity
+import TokeiSupport
 
 struct TrailProject: Codable, Identifiable {
     var path: String
