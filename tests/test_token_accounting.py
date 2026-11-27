@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest import mock
 
 from test_codex_limits import USAGE as U
-from test_qwencode import request_record, summary_record
 
 
 class TokenAccountingTests(unittest.TestCase):
@@ -272,15 +271,3 @@ class TokenAccountingTests(unittest.TestCase):
         U.ledger_flush()
         old.unlink()
         self.assertEqual(self.scan(cache)['in'], 100)
-
-    def test_qwen_partial_request_history_is_filled_from_summary(self):
-        request = self.root / 'requests.jsonl'
-        summary = self.root / 'summary.jsonl'
-        request.write_text(json.dumps(request_record('r2', 's', 60)) + '\n')
-        summary.write_text(json.dumps(summary_record('s', 160)) + '\n')
-        entries = U._qwen_entries([str(request)], str(summary))
-        self.assertEqual(sum(U.token_total(e) for e in entries), 160)
-        self.assertEqual(sum(sum(U.token_total(v) for v in e['models'].values()) for e in entries), 160)
-        request.write_text('\n'.join(json.dumps(request_record(rid, 's', n))
-                                      for rid, n in [('r1', 100), ('r2', 60), ('r3', 20)]) + '\n')
-        self.assertEqual(sum(U.token_total(e) for e in U._qwen_entries([str(request)], str(summary))), 180)

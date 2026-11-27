@@ -24,8 +24,8 @@ struct LocalizationCheck {
 
         // 法文缺的词条回退英文，而不是中文
         L10n.forcedLanguage = .fr
-        expect(L("Grok 登录已过期") == "Grok login expired",
-               "French falls back to English: \(L("Grok 登录已过期"))")
+        expect(L("上次读到的额度，尚未刷新") == "Last known quota, not refreshed yet",
+               "French falls back to English: \(L("上次读到的额度，尚未刷新"))")
         expect(L("设置") != "设置" && L("设置") != "Settings", "French has its own entry for 设置")
 
         // 按位置的占位符让译文可以调换语序

@@ -56,21 +56,13 @@ class ProviderQuotaModelTests(unittest.TestCase):
     def test_gemini_card_requires_selected_range_usage(self):
         source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
         start = source.index('ToolCardItem(id: "gemini"')
-        end = source.index('ToolCardItem(id: "cursor"', start)
+        end = source.index('ToolCardItem(id: "zcode"', start)
         gemini_card = source[start:end]
 
         self.assertIn("active: geminiRange.hasUsage", gemini_card)
         self.assertNotIn("antigravity.available", gemini_card)
         self.assertNotIn("displayRange", source)
 
-    def test_cursor_card_requires_selected_range_usage(self):
-        source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
-        start = source.index('ToolCardItem(id: "cursor"')
-        end = source.index('ToolCardItem(id: "zed"', start)
-        cursor_card = source[start:end]
-
-        self.assertIn("active: cursorUsage.totalTokens > 0 || cursorUsage.requests > 0", cursor_card)
-        self.assertNotIn("u.cursor.available", cursor_card)
 
     @unittest.skipUnless(sys.platform == "darwin", "Native Swift app tests require macOS")
     def test_sync_manager_provider_config_typechecks(self):

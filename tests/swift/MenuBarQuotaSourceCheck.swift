@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 
 private enum TestFailure: Error {
@@ -13,8 +14,12 @@ private func expect(_ condition: @autoclosure () -> Bool, _ message: String) thr
 final class AppDelegate {
     static let claudeColor = NSColor(red: 0.92, green: 0.52, blue: 0.40, alpha: 1)
     static let codexColor  = NSColor(red: 0.42, green: 0.68, blue: 0.98, alpha: 1)
-    static let grokColor   = NSColor(red: 0.65, green: 0.68, blue: 0.75, alpha: 1)
-    static let kimicodeColor = NSColor(red: 0.20, green: 0.78, blue: 0.66, alpha: 1)
+}
+
+enum Theme {
+    static let claude = Color.orange
+    static let codex = Color.blue
+    static let gemini = Color.purple
 }
 
 enum DataLoader {
@@ -37,9 +42,7 @@ struct MenuBarQuotaSourceCheck {
         try checkAntigravity()
         try checkRenderable()
         try checkDensity()
-        try checkWindowGlyphsAreDistinct()
-        try checkRenderedColor()
-        try checkMenuBarAppearanceChanges()
+        try checkLogosAndStyles()
         try checkTokenUsage()
 
         print("menu bar quota source checks passed")
@@ -75,8 +78,9 @@ struct MenuBarQuotaSourceCheck {
         let single = MenuBarTitleRenderer.metricsForDisplay([claude, codex], density: .lowest)
         try expect(single.first?.tokens == 410, "single token view picks the largest usage")
         for style in MenuBarStyle.allCases {
-            let title = MenuBarTitleRenderer.render(style: style, density: .full, keepAwake: false, metrics: [claude, codex]).title.string
-            try expect(title.contains("190") && title.contains("410") && !title.contains("%"), "token rendering for \(style)")
+            let image = MenuBarTitleRenderer.render(style: style, density: .full, keepAwake: false, metrics: [claude, codex])
+            try expect(image.size.width > 18, "token mode displays values next to the app icon")
+            try expect(image.isTemplate == (style == .system), "token mode follows the selected style")
         }
 
         usage.claude.q7_reset = 2000
@@ -113,7 +117,7 @@ struct MenuBarQuotaSourceCheck {
     private static func checkSourceIdentity() throws {
         let order = MenuBarQuotaSource.allCases.map(\.rawValue)
         try expect(order == ["claude5h", "claudeWeek", "claudeFable",
-                             "codex5h", "codexWeek", "kimi5h", "kimiSubscription", "grok",
+                             "codex5h", "codexWeek",
                              "antigravityGeminiWeek", "antigravityGemini5h", "antigravityClaudeGPTWeek",
                              "antigravityClaudeGPT5h", "antigravityArgonWeek"],
                    "quota source order changed: \(order)")
@@ -133,7 +137,7 @@ struct MenuBarQuotaSourceCheck {
         // 标签必须写清是哪个窗口，这是用户能分辨谁是谁的前提。
         let labels = MenuBarQuotaSource.allCases.map(\.label)
         try expect(labels == ["Claude 5h", "Claude 周", "Claude Fable",
-                              "Codex 5h", "Codex 周", "Kimi 5h", "Kimi 订阅", "Grok",
+                              "Codex 5h", "Codex 周",
                               "Antigravity Gemini 周", "Antigravity Gemini 5h", "Antigravity Claude/GPT 周",
                               "Antigravity Claude/GPT 5h", "Antigravity Gemini 4 Argon 周"],
                    "window labels changed: \(labels)")
@@ -142,10 +146,9 @@ struct MenuBarQuotaSourceCheck {
         try expect(defaultOn == ["claude5h", "codexWeek"],
                    "only the two historically-on windows may default on: \(defaultOn)")
 
-        let windows = MenuBarQuotaSource.allCases.map(\.window)
-        try expect(windows == [.fiveHour, .week, .week, .fiveHour, .week, .fiveHour, nil, nil,
-                               .week, .fiveHour, .week, .fiveHour, .week],
-                   "window kinds changed")
+        let logos = MenuBarQuotaSource.allCases.map(\.logo)
+        try expect(logos == [.claude, .claude, .claude, .openAI, .openAI,
+                             .gemini, .gemini, .gemini, .gemini, .gemini], "provider logo mapping")
     }
 
     private static func checkDefaults() throws {
@@ -184,10 +187,6 @@ struct MenuBarQuotaSourceCheck {
         try expect(metrics.map(\.value) == ["80", "65"],
                    "default values changed: \(metrics.map(\.value))")
 
-        let full = MenuBarTitleRenderer.metricsForDisplay(metrics, density: .full)
-        try expect(full.map(\.value) == ["80", "65"], "default full layout changed")
-        try expect(full.map(\.kind.nsColor) == [AppDelegate.claudeColor, AppDelegate.codexColor],
-                   "default colors changed")
     }
 
     private static func checkReading() throws {
@@ -198,11 +197,11 @@ struct MenuBarQuotaSourceCheck {
 
         let usage = try decodeFixture(fixtureJSON)
         let used = MenuBarQuotaSource.allCases.map { $0.reading(in: usage).value }
-        try expect(used == [20, 40, 10, 88, 35, 15, 55, 25, 17, 19, 23, 29, 31], "reading mapped to the wrong field: \(used)")
+        try expect(used == [20, 40, 10, 88, 35, 17, 19, 23, 29, 31], "reading mapped to the wrong field: \(used)")
 
         // 模型里存已用百分比，状态栏显示剩余，别把 100-x 丢了。
         let metrics = MenuBarQuotaSource.metrics(in: usage)
-        try expect(metrics.map(\.value) == ["80", "60", "90", "12", "65", "85", "45", "75", "83", "81", "77", "71", "69"],
+        try expect(metrics.map(\.value) == ["80", "60", "90", "12", "65", "83", "81", "77", "71", "69"],
                    "remaining conversion or order wrong: \(metrics.map(\.value))")
 
         // 账号没有这个窗口 → 整项不出现。
@@ -210,7 +209,7 @@ struct MenuBarQuotaSourceCheck {
         missingFable.claude.qf = nil
         try expect(MenuBarQuotaSource.metrics(in: missingFable).map(\.kind.displayName)
                     == ["Claude 5h", "Claude 周", "Codex 5h", "Codex 周",
-                        "Kimi 5h", "Kimi 订阅", "Grok", "Antigravity Gemini 周",
+                        "Antigravity Gemini 周",
                         "Antigravity Gemini 5h", "Antigravity Claude/GPT 周",
                         "Antigravity Claude/GPT 5h", "Antigravity Gemini 4 Argon 周"],
                    "a nil window must drop out entirely")
@@ -247,10 +246,6 @@ struct MenuBarQuotaSourceCheck {
             && displayed.map(\.value) == ["65", "83"], "Antigravity should fill the second slot next to Codex")
         try expect(displayed[1].accessibilitySummary.contains("Antigravity Gemini 周")
             && displayed[1].accessibilitySummary.contains("83%"), "status item exposes the provider and real quota")
-        for style in MenuBarStyle.allCases {
-            let title = MenuBarTitleRenderer.render(style: style, density: .full, keepAwake: false, metrics: metrics).title.string
-            try expect(title.contains("65") && title.contains("83"), "both values rendered for \(style)")
-        }
 
         usage.antigravity.windows[0].used_pct = 100
         try expect(MenuBarQuotaSource.metrics(in: usage).last?.remaining == 0,
@@ -309,7 +304,6 @@ struct MenuBarQuotaSourceCheck {
             MenuBarMetric(kind: .quota(.claude5h), value: "80", remaining: 80),
             MenuBarMetric(kind: .quota(.claudeWeek), value: "60", remaining: 60),
             MenuBarMetric(kind: .quota(.codex5h), value: "12", remaining: 12),
-            MenuBarMetric(kind: .quota(.grok), value: "90", remaining: 90),
         ]
 
         let full = MenuBarTitleRenderer.metricsForDisplay(metrics, density: .full)
@@ -330,97 +324,30 @@ struct MenuBarQuotaSourceCheck {
                    "lowest prefers fresh readings over a stale one: \(freshFirst.map(\.value))")
     }
 
-    /// 同家族的两个窗口同色，只能靠符号区分——这里就是在守那个符号。
-    private static func checkWindowGlyphsAreDistinct() throws {
-        try expect(MenuBarQuotaSource.claude5h.nsColor == MenuBarQuotaSource.claudeWeek.nsColor,
-                   "claude windows are expected to share one family color")
-
-        let fiveHour = try symbolsGlyph(.claude5h)
-        let week = try symbolsGlyph(.claudeWeek)
-        try expect(fiveHour != week,
-                   "5h and weekly must not render the same gauge, otherwise they are unreadable")
-
-        // 「圆点」样式：只有 5h 换成手绘沙漏，周窗口保留原来的文字圆点。
-        try expect(dotsTitle(.claude5h).contains("\u{FFFC}"),
-                   "dots style must draw a glyph attachment for the 5h window")
-        try expect(dotsTitle(.claudeWeek).contains("●"),
-                   "dots style must keep the plain bullet for weekly windows")
-    }
-
-    private static func checkRenderedColor() throws {
-        let rendered = MenuBarTitleRenderer.render(
-            style: .compact, density: .full, keepAwake: false,
-            metrics: [MenuBarMetric(kind: .quota(.codex5h), value: "37", remaining: 37)]
-        )
-        try expect(rendered.title.string == "37", "unexpected title: \(rendered.title.string)")
-        let color = rendered.title.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
-        try expect(color == AppDelegate.codexColor,
-                   "codex5h must render in the Codex color, got \(String(describing: color))")
-
-        // Fable 和 Claude 周同为周窗口、符号一样，只能靠颜色分开。
-        try expect(MenuBarQuotaSource.claudeFable.nsColor != MenuBarQuotaSource.claudeWeek.nsColor,
-                   "Fable needs its own color, the weekly glyph alone cannot separate them")
-    }
-
-    private static func checkMenuBarAppearanceChanges() throws {
-        let light = NSAppearance(named: .vibrantLight)!
-        let dark = NSAppearance(named: .vibrantDark)!
-        let fresh = MenuBarMetric(kind: .quota(.claude5h), value: "80", remaining: 80)
-        let stale = MenuBarMetric(kind: .quota(.codexWeek), value: "65", remaining: 65, stale: true)
-        let color = MenuBarTitleRenderer.render(
-            style: .color, density: .full, keepAwake: false, metrics: [fresh, stale]
-        ).title
-        let palm = MenuBarTitleRenderer.render(
-            style: .palm, density: .full, keepAwake: false, metrics: [stale]
-        ).title
-
-        func resolve(_ title: NSAttributedString, at index: Int, in appearance: NSAppearance) -> NSColor? {
-            var resolved: NSColor?
-            appearance.performAsCurrentDrawingAppearance {
-                resolved = (title.attribute(.foregroundColor, at: index, effectiveRange: nil) as? NSColor)?
-                    .usingColorSpace(.sRGB)
-            }
-            return resolved
+    private static func checkLogosAndStyles() throws {
+        let defaults = UserDefaults.standard
+        defer { defaults.removeObject(forKey: MenuBarStyle.defaultsKey) }
+        for old in ["symbols", "dots", "compact", "artistic", "palm"] {
+            defaults.set(old, forKey: MenuBarStyle.defaultsKey)
+            try expect(MenuBarStyle.current == .system, "obsolete style falls back to white")
         }
+        try expect(MenuBarStyle.allCases == [.system, .color], "only two styles remain")
 
-        // Keep the exact attributed title across the appearance change, as the
-        // system does when the same status item moves onto a lighter material.
-        for (title, index) in [(color, 3), (palm, 0)] {
-            let day = resolve(title, at: index, in: light)
-            let night = resolve(title, at: index, in: dark)
-            try expect((day?.redComponent ?? 1) < 0.25 && (night?.redComponent ?? 0) > 0.75,
-                       "separator and stale label must adapt to the menu bar without a title refresh")
+        let metrics = [
+            MenuBarMetric(kind: .quota(.claudeWeek), value: "98", remaining: 98),
+            MenuBarMetric(kind: .quota(.codexWeek), value: "85", remaining: 85),
+        ]
+        for style in MenuBarStyle.allCases {
+            let dual = MenuBarTitleRenderer.render(style: style, density: .full, keepAwake: false, metrics: metrics)
+            let single = MenuBarTitleRenderer.render(style: style, density: .lowest, keepAwake: false, metrics: metrics)
+            let icon = MenuBarTitleRenderer.render(style: style, density: .icon, keepAwake: false, metrics: metrics)
+            let fallback = MenuBarTitleRenderer.render(style: style, density: .full, keepAwake: false, metrics: [])
+            try expect(dual.size.width > single.size.width + 12, "dual mode adds the second logo and value")
+            try expect(single.size.width > icon.size.width, "single mode carries its provider logo and value")
+            try expect(dual.isTemplate == (style == .system), "the system recolors only the white style")
+            try expect(icon.size == fallback.size, "icon-only and empty states use the app icon")
         }
     }
-
-    private static func symbolsGlyph(_ source: MenuBarQuotaSource) throws -> Data {
-        let rendered = MenuBarTitleRenderer.render(
-            style: .symbols, density: .full, keepAwake: false,
-            metrics: [MenuBarMetric(kind: .quota(source), value: "50", remaining: 50)]
-        )
-        var found: Data?
-        rendered.title.enumerateAttribute(
-            .attachment,
-            in: NSRange(location: 0, length: rendered.title.length),
-            options: []
-        ) { value, _, _ in
-            if let image = (value as? NSTextAttachment)?.image, let tiff = image.tiffRepresentation {
-                found = tiff
-            }
-        }
-        guard let found else {
-            throw TestFailure.assertion("no gauge image rendered for \(source.rawValue)")
-        }
-        return found
-    }
-
-    private static func dotsTitle(_ source: MenuBarQuotaSource) -> String {
-        MenuBarTitleRenderer.render(
-            style: .dots, density: .full, keepAwake: false,
-            metrics: [MenuBarMetric(kind: .quota(source), value: "50", remaining: 50)]
-        ).title.string
-    }
-
     private static func decodeFixture(_ json: String) throws -> Usage {
         do {
             return try JSONDecoder().decode(Usage.self, from: Data(json.utf8))

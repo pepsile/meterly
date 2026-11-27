@@ -36,10 +36,7 @@ class ProjectSourceRegistryTests(unittest.TestCase):
                       | {tool for tool, *_ in USAGE._PROJECT_RECORD_SOURCES})
         # 有项目路径可取的工具都应在册；没有 cwd 的工具（gemini/qwencode/zcode 等）
         # 不在此列，是因为它们的日志里根本不记工作目录。
-        for tool in ("claude", "codex", "devin", "minimax", "hermes", "opencode",
-                     "kimicode", "pi", "prime_agent", "workbuddy",
-                     "workbuddy_ai", "deepseek_harness", "mimocode",
-                     "musecode", "cmdcode", "copilot", "codebuddy"):
+        for tool in ("claude", "codex", "opencode", "pi", "deepseek_harness"):
             self.assertIn(tool, registered, f"{tool} 应参与项目维度")
 
 
@@ -56,7 +53,7 @@ class ProjectAggregationTests(unittest.TestCase):
                                    "cost": 2.0, "models": {}}}},
             },
             # 单库多项目：项目挂在天上
-            "devin": {
+            "opencode": {
                 "db:/x": {"days": {"2026-09-21": {"projects": {
                     "/work/beta": {"tokens": 100, "cost": 0.5,
                                    "models": {"swe-1": 100}, "sessions": ["s1"]}}}}},
@@ -75,8 +72,8 @@ class ProjectAggregationTests(unittest.TestCase):
                 if h["path"] == "/work/beta"]
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]["tokens"], 100)
-        self.assertEqual(hits[0]["tool"], "devin")
-        self.assertIn("Swe 1 (Devin)", hits[0]["models"])
+        self.assertEqual(hits[0]["tool"], "opencode")
+        self.assertIn("Swe 1 (OpenCode)", hits[0]["models"])
 
     def test_model_labels_always_name_their_tool(self):
         """Claude 曾是唯一不带后缀的，项目卡片上只显示裸模型名，看不出是哪个工具。"""

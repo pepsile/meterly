@@ -252,23 +252,6 @@ class DurationFieldPerfTests(unittest.TestCase):
         perf = USAGE._perf_summary(next(iter(days.values()))["perf"])
         self.assertEqual(perf["tps"], 100.0, "输出 400（已含推理）/ 4 秒")
 
-    def test_qwen_request_carries_its_api_duration(self):
-        from test_qwencode import request_record
-        record = request_record("r1", "s1", 1000, output=300, thoughts=100)
-        record["apiDurationMs"] = 2000
-        entry = USAGE._qwen_request_entry(record)
-        self.assertEqual(entry["gen"], 2.0)
-
-    def test_muse_uses_the_model_call_duration(self):
-        import test_musecode as muse
-        case = muse.MuseCodeScanTests()
-        with tempfile.TemporaryDirectory() as tmp:
-            case.create_session(tmp)
-            result, _ = case.scan(tmp)
-        perf = USAGE._perf_summary(result["ranges"]["all"].get("perf"))
-        # 两次调用各 1 秒：(500+50) + (200+10) 个 token
-        self.assertEqual((perf["n"], perf["tps"]), (2, 380.0))
-
 
 class QoderCliPerfTests(unittest.TestCase):
     def test_a_reply_runs_from_the_user_row_to_its_last_line(self):
@@ -336,23 +319,6 @@ class DeepSeekHarnessPerfTests(unittest.TestCase):
 
 
 class LogAndDatabasePerfTests(unittest.TestCase):
-    def test_hermes_reads_api_call_latency_from_agent_log(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            logs = Path(tmp) / ".hermes" / "logs"
-            logs.mkdir(parents=True)
-            (logs / "agent.log").write_text(
-                "2026-06-04 18:03:59,497 INFO [s] agent.conversation_loop: API call #1: "
-                "model=grok-4.3 provider=xai-oauth in=17277 out=326 total=17603 latency=5.0s\n"
-                "2026-06-04 18:04:10,000 INFO [s] agent.conversation_loop: API call #2: "
-                "model=grok-4.3 provider=xai-oauth in=17300 out=5 total=17305 latency=1.0s\n",
-                encoding="utf-8")
-            cache = {}
-            with mock.patch.object(USAGE, "HOME", tmp):
-                days = USAGE._hermes_log_perf(cache)
-                with mock.patch.object(USAGE, "_perf_add", side_effect=AssertionError("reparsed")):
-                    USAGE._hermes_log_perf(cache)
-        perf = USAGE._perf_summary(days["2026-06-04"])
-        self.assertEqual((perf["n"], perf["tps"]), (1, 65.2), "太短的回复不算样本")
 
     def test_pi_stream_seconds_runs_from_request_to_persist(self):
         self.assertEqual(USAGE._pi_stream_seconds("2026-06-04T10:00:05.500Z",
@@ -408,7 +374,7 @@ class PerfStatMergeSwiftTests(unittest.TestCase):
         sync = (root / "Tokei/Sources/Tokei/SyncManager.swift").read_text(encoding="utf-8")
         with_perf = {match.group(1) for match in re.finditer(
             r"struct (\w+)Range: Codable \{(?:(?!\nstruct ).)*?var perf: PerfStat\?", model, re.S)}
-        self.assertTrue({"Claude", "Codex", "Hermes", "TokenUsage"} <= with_perf)
+        self.assertTrue({"Claude", "Codex", "Gemini", "TokenUsage"} <= with_perf)
         for name in with_perf:
             body = re.search(r"func mergeRanges\(_ dst: inout " + name + r"Ranges,.*?\n    \}\n",
                              sync, re.S)

@@ -18,8 +18,6 @@ class UniversalBuildTests(unittest.TestCase):
 
     def test_every_shipped_binary_is_merged_and_verified(self):
         self.assertIn('merge_arches Tokei "$APP/Contents/MacOS/Tokei"', self.script)
-        self.assertIn('merge_arches TokeiGrokBotHelper "$APP/Contents/Helpers/TokeiGrokBotHelper"',
-                      self.script)
         self.assertIn("lipo -create", self.script)
         self.assertIn('-verify_arch "$arch"', self.script)
         # 不能再有直接拷单架构产物的旧写法

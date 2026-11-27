@@ -36,34 +36,34 @@ class LedgerWriteTests(unittest.TestCase):
         return U._load_ledger()
 
     def test_a_change_to_today_only_waits_for_the_next_interval(self):
-        U.ledger_reconcile("grok", {self.today: {"in": 10}})
+        U.ledger_reconcile("pi", {self.today: {"in": 10}})
         U.ledger_flush()
         written = self.path.stat().st_mtime_ns
 
-        U.ledger_reconcile("grok", {self.today: {"in": 20}})
+        U.ledger_reconcile("pi", {self.today: {"in": 20}})
         U.ledger_flush()
         self.assertEqual(self.path.stat().st_mtime_ns, written, "只改了今天，十分钟内不重写")
 
         old = time.time() - U._LEDGER_TODAY_FLUSH_INTERVAL - 1
         os.utime(self.path, (old, old))
-        U.ledger_reconcile("grok", {self.today: {"in": 30}})
-        self.assertEqual(self.flush_and_reload()["tools"]["grok"][self.today]["in"], 30)
+        U.ledger_reconcile("pi", {self.today: {"in": 30}})
+        self.assertEqual(self.flush_and_reload()["tools"]["pi"][self.today]["in"], 30)
 
     def test_disabled_interval_flushes_even_if_file_time_is_ahead(self):
-        U.ledger_reconcile("grok", {self.today: {"in": 10}})
+        U.ledger_reconcile("pi", {self.today: {"in": 10}})
         U.ledger_flush()
         future = time.time() + 10
         os.utime(self.path, (future, future))
         with mock.patch.object(U, "_LEDGER_TODAY_FLUSH_INTERVAL", 0):
-            U.ledger_reconcile("grok", {self.today: {"in": 20}})
-            self.assertEqual(self.flush_and_reload()["tools"]["grok"][self.today]["in"], 20)
+            U.ledger_reconcile("pi", {self.today: {"in": 20}})
+            self.assertEqual(self.flush_and_reload()["tools"]["pi"][self.today]["in"], 20)
 
     def test_a_change_to_a_past_day_is_written_at_once(self):
         yesterday = (date.today() - timedelta(days=1)).isoformat()
-        U.ledger_reconcile("grok", {self.today: {"in": 10}})
+        U.ledger_reconcile("pi", {self.today: {"in": 10}})
         U.ledger_flush()
-        U.ledger_reconcile("grok", {self.today: {"in": 10}, yesterday: {"in": 5}})
-        self.assertEqual(self.flush_and_reload()["tools"]["grok"][yesterday]["in"], 5)
+        U.ledger_reconcile("pi", {self.today: {"in": 10}, yesterday: {"in": 5}})
+        self.assertEqual(self.flush_and_reload()["tools"]["pi"][yesterday]["in"], 5)
 
     def test_days_past_source_retention_settle_after_one_write(self):
         old_day = (date.today() - timedelta(days=U._LEDGER_SOURCES_RETAIN_DAYS + 5)).isoformat()
@@ -74,14 +74,14 @@ class LedgerWriteTests(unittest.TestCase):
         self.assertFalse(U._LEDGER_CACHE["dirty"], "只差来源明细或浮点末位，不算改动")
 
     def test_an_equal_total_update_is_persisted_so_it_stops_changing(self):
-        U.ledger_reconcile("hermes", {self.today: {"in": 10, "models": {"grok-4.3": {"in": 10}}}})
+        U.ledger_reconcile("zcode", {self.today: {"in": 10, "models": {"grok-4.3": {"in": 10}}}})
         self.flush_and_reload()
         renamed = {"in": 10, "models": {"x-ai/grok-4.3": {"in": 10}}}
-        U.ledger_reconcile("hermes", {self.today: renamed})
+        U.ledger_reconcile("zcode", {self.today: renamed})
         U._LEDGER_CACHE["urgent"] = True
-        stored = self.flush_and_reload()["tools"]["hermes"][self.today]
+        stored = self.flush_and_reload()["tools"]["zcode"][self.today]
         self.assertEqual(stored["models"], renamed["models"], "总量一样也要写进去")
-        U.ledger_reconcile("hermes", {self.today: renamed})
+        U.ledger_reconcile("zcode", {self.today: renamed})
         self.assertFalse(U._LEDGER_CACHE["dirty"])
 
     def test_floats_differing_in_the_last_bit_are_the_same_day(self):

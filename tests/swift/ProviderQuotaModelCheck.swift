@@ -13,16 +13,6 @@ struct ProviderQuotaModelCheck {
     static func main() throws {
         // 断言的是中文输出，不能随跑测试那台机器的系统语言变化。
         L10n.forcedLanguage = .zh
-        if CommandLine.arguments.contains("--usage-stdin") {
-            let data = FileHandle.standardInput.readDataToEndOfFile()
-            let usage = try JSONDecoder().decode(Usage.self, from: data)
-            try expect(!usage.cursor.available, "disabled Cursor should decode as unavailable")
-            try expect(!usage.zed.available, "disabled Zed should decode as unavailable")
-            try expect(!usage.sub2api.available, "disabled Sub2API should decode as unavailable")
-            try expect(!usage.zai.available, "disabled z.ai should decode as unavailable")
-            print("provider quota usage decode passed")
-            return
-        }
         let data = Data("""
         {
           "available": true,
@@ -60,33 +50,11 @@ struct ProviderQuotaModelCheck {
         try expect(quota.windows.first?.used_pct == 35.5, "window percent")
         try expect(quota.windows.first?.window_minutes == 10080, "window minutes")
         try expect(quota.details.first?.secondary == "USD", "detail secondary")
-        try expect(quota.usage?.ranges.today.totalTokens == 205, "provider token total")
-        try expect(quota.usage?.ranges.today.requests == 2, "provider request count")
-        try expect(quota.usage?.ranges.today.models.first?.tokens == 205, "provider model tokens")
-        try expect(quota.usage?.ranges.year.coverage == "近30天", "provider range coverage")
 
         let empty = try JSONDecoder().decode(ProviderQuotaStat.self, from: Data("{}".utf8))
         try expect(!empty.available, "empty availability")
         try expect(empty.windows.isEmpty, "empty windows")
         try expect(empty.details.isEmpty, "empty details")
-
-        let grokBot = try JSONDecoder().decode(GrokBotStat.self, from: Data("""
-        {
-          "ranges": {
-            "today": {"sessions": 1, "calls": 2, "turns": 2, "tools": 1, "duration": 4},
-            "yesterday": {}, "week": {}, "last_week": {},
-            "month": {}, "year": {}
-          },
-          "quota": {
-            "available": true,
-            "plan": "X Premium+",
-            "windows": [{"id": "grok-bot-period", "title": "本周期额度", "used_pct": 12.5}]
-          }
-        }
-        """.utf8))
-        try expect(grokBot.ranges.today.calls == 2, "Grok Bot response count")
-        try expect(grokBot.ranges.today.tools == 1, "Grok Bot tool count")
-        try expect(grokBot.quota.windows.first?.used_pct == 12.5, "Grok Bot quota")
 
         let geminiRanges = try JSONDecoder().decode(GeminiRanges.self, from: Data("""
         {

@@ -36,6 +36,11 @@ def normalized_fixture():
     usage["claude"].update(session_name="", session_total=0)
     for stat in usage.values():
         fill(stat)
+    retained = {"claude", "codex", "codex_reserve", "gemini", "zcode", "pi", "opencode", "deepseek_harness"}
+    fixture["cases"] = [case for case in fixture["cases"] if case["id"] in retained]
+    for order in fixture["orders"]:
+        order["ids"] = [item for item in order["ids"] if item in retained]
+        order["expected"] = [item for item in order["expected"] if item in retained]
     return fixture
 
 

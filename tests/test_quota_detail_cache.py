@@ -111,7 +111,7 @@ class QuotaDetailCacheTests(unittest.TestCase):
         anchors = {tool: [{'reset': now + 3600, 'max_used': 20}] for tool in ('claude', 'codex')}
         with mock.patch.object(USAGE, '_quota_detail_inputs', return_value=({}, cache)) as inputs, \
              mock.patch.object(USAGE, '_quota_device_ledgers', return_value=([], [])), \
-             mock.patch.object(USAGE, '_quota_cycle_specs', return_value=(['claude', 'codex'], ['grok'], anchors)):
+             mock.patch.object(USAGE, '_quota_cycle_specs', return_value=(['claude', 'codex'], [], anchors)):
             result = USAGE.build_quota_detail()
             self.assertEqual(len(result['cycles']), 2)
             self.assertEqual({c['tool'] for c in result['cycles']}, {'claude', 'codex'})

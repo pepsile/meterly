@@ -39,12 +39,6 @@ class WindowsPathDiscoveryTests(unittest.TestCase):
             opencode_messages.mkdir(parents=True)
             opencode_db.write_bytes(b"sqlite")
 
-            qoder_db = roaming / "QoderWork" / "data" / "agents.db"
-            qoder_ide_db = roaming / "Qoder" / "SharedClientCache" / "cache" / "db" / "local.db"
-            qoder_db.parent.mkdir(parents=True)
-            qoder_ide_db.parent.mkdir(parents=True)
-            qoder_db.write_bytes(b"sqlite")
-            qoder_ide_db.write_bytes(b"sqlite")
 
             claude_cache = roaming / "Claude" / "Cache" / "Cache_Data"
             claude_cache.mkdir(parents=True)
@@ -55,10 +49,7 @@ class WindowsPathDiscoveryTests(unittest.TestCase):
                 "TOKEI_GEMINI_DIR": "",
                 "TOKEI_OPENCODE_DATA_DIR": "",
                 "TOKEI_OPENCODE_DIR": "",
-                "TOKEI_QODER_DB": "",
-                "TOKEI_QODER_IDE_DB": "",
                 "TOKEI_CLAUDE_CACHE_DIR": "",
-                "MIMOCODE_HOME": "",
                 "XDG_DATA_HOME": "",
             }
             with mock.patch.dict(os.environ, env), \
@@ -68,10 +59,6 @@ class WindowsPathDiscoveryTests(unittest.TestCase):
                  mock.patch.object(USAGE, "OPENCODE_DATA_DIRS", [str(opencode_data)]), \
                  mock.patch.object(USAGE, "OPENCODE_DB", str(root / "missing.db")), \
                  mock.patch.object(USAGE, "OPENCODE_DIR", str(root / "missing-messages")), \
-                 mock.patch.object(USAGE, "_QODER_DB", str(root / "missing-qoder.db")), \
-                 mock.patch.object(USAGE, "QODER_DB_PATHS", [str(qoder_db)]), \
-                 mock.patch.object(USAGE, "QODER_IDE_DB", str(root / "missing-qoder-ide.db")), \
-                 mock.patch.object(USAGE, "QODER_IDE_DB_PATHS", [str(qoder_ide_db)]), \
                  mock.patch.object(USAGE, "CLAUDE_CACHE", str(root / "missing-cache")), \
                  mock.patch.object(USAGE, "CLAUDE_CACHE_DIRS", [str(claude_cache)]), \
                  mock.patch.object(USAGE, "APPDATA", str(roaming)), \
@@ -79,11 +66,7 @@ class WindowsPathDiscoveryTests(unittest.TestCase):
                 self.assertEqual(USAGE._gemini_session_files(), [str(gemini_file.resolve())])
                 self.assertEqual(USAGE._opencode_db_paths(), [str(opencode_db.resolve())])
                 self.assertEqual(USAGE._opencode_json_dirs(), [str(opencode_messages.resolve())])
-                self.assertEqual(USAGE._qoder_db_path(), str(qoder_db))
-                self.assertEqual(USAGE._qoder_ide_db_path(), str(qoder_ide_db))
                 self.assertEqual(USAGE._claude_cache_files(), [str(cache_file.resolve())])
-                with mock.patch.object(USAGE.os, "name", "nt"):
-                    self.assertEqual(USAGE._mimocode_data_dirs()[0], str(local / "mimocode"))
 
 
 if __name__ == "__main__":

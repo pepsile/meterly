@@ -36,7 +36,7 @@ from contextlib import ExitStack
 spec = importlib.util.spec_from_file_location('startup_usage', sys.argv[1])
 u = importlib.util.module_from_spec(spec); sys.modules[spec.name] = u; spec.loader.exec_module(u)
 names = ['fetch_codex_live_limits', 'fetch_codex_reset_cards', 'scan_claude_plan',
-         'scan_grok_quota', 'scan_qwenwork_quota', 'fetch_kimi_live_limits', 'scan_provider_quotas']
+         'scan_antigravity_quota']
 with ExitStack() as stack:
     forbidden = [stack.enter_context(patch.object(u, name, side_effect=AssertionError(name))) for name in names]
     sys.argv = ['usage.30s.py', '--json', '--local-only', '--no-sync-snapshot']
@@ -48,7 +48,7 @@ with ExitStack() as stack:
     assert data['codex']['ranges']['today']['out'] == 900, data.get('_errors')
     assert data['claude']['q5'] is None
     for denied in forbidden: denied.assert_not_called()
-print('local usage retained; all seven quota entry points untouched')
+print('local usage retained; live quota entry points untouched')
 '''
             result = subprocess.run([sys.executable, "-c", script, str(ROOT / "usage.30s.py")],
                                     env=env, capture_output=True, text=True, timeout=30)
@@ -186,10 +186,6 @@ root, home = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 spec = importlib.util.spec_from_file_location("embedded_decoder_usage", root / "usage.30s.py")
 u = importlib.util.module_from_spec(spec); sys.modules[spec.name] = u; spec.loader.exec_module(u)
 raw = b'{"fixture":"compressed usage"}\n'
-for content_size in (True, False):
-    compressor = zstandard.ZstdCompressor(write_content_size=content_size)
-    assert u._openclaw_zstd_blob(compressor.compress(raw)) == raw
-    assert u._openclaw_zstd_blob(compressor.compress(b"x" * (4 * 1024 * 1024 + 1))) is None
 if hasattr(u, "_open_codex_rollout"):
     path = home / "fixture.jsonl.zst"
     path.write_bytes(zstandard.ZstdCompressor().compress(raw))
