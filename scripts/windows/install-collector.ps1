@@ -169,6 +169,8 @@ $start.RedirectStandardOutput = $true
 $start.RedirectStandardError = $true
 $start.StandardOutputEncoding = $utf8
 $start.StandardErrorEncoding = $utf8
+# Python writes pipes in the ANSI code page unless told otherwise, which garbles Chinese results.
+$start.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
 $process = [System.Diagnostics.Process]::Start($start)
 try {
     $stdout = $process.StandardOutput.ReadToEndAsync()
