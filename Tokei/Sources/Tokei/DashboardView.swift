@@ -5,14 +5,8 @@ struct DailyCost: Codable, Identifiable {
     var claude: Double
     var codex: Double
     var codex_reserve: Double? = nil
-    var grok: Double?
     var pi: Double = 0
-    var prime_agent: Double?
-    var workbuddy: Double?
-    var workbuddy_ai: Double?
-    var codebuddy: Double?
     var deepseek_harness: Double?
-    var qwencode: Double?
     var cny_by_tool: [String: Double]? = nil
     var cost_cny: Double? = nil
     var total: Double
@@ -33,37 +27,11 @@ struct DailyCost: Codable, Identifiable {
     var p_cr: Int = 0
     var p_cw: Int = 0
     var p_reason: Int = 0
-    var pa_in: Int = 0
-    var pa_out: Int = 0
-    var pa_cr: Int = 0
-    var pa_cw: Int = 0
-    var pa_reason: Int = 0
-    var w_in: Int?
-    var w_out: Int?
-    var w_cr: Int?
-    var w_cw: Int?
-    var wa_in: Int?
-    var wa_out: Int?
-    var wa_cr: Int?
-    var wa_cw: Int?
-    var cb_in: Int?
-    var cb_out: Int?
-    var cb_cr: Int?
-    var cb_cw: Int?
-    var cb_credits: Double?
     var d_in: Int?
     var d_out: Int?
     var d_cr: Int?
     var d_cw: Int?
     var d_reason: Int?
-    var q_in: Int?
-    var q_out: Int?
-    var q_cr: Int?
-    var q_reason: Int?
-    var g_in: Int?
-    var g_out: Int?
-    var g_cr: Int?
-    var g_reason: Int?
     var tokens: Int = 0
     var id: String { date }
 }
@@ -97,23 +65,8 @@ struct HeatDetailCard: View {
     let day: DailyCost
     var onClose: () -> Void
 
-    private var waTokens: Int {
-        (day.wa_in ?? 0) + (day.wa_out ?? 0) + (day.wa_cr ?? 0) + (day.wa_cw ?? 0)
-    }
     private var dTokens: Int {
         (day.d_in ?? 0) + (day.d_out ?? 0) + (day.d_cr ?? 0) + (day.d_cw ?? 0) + (day.d_reason ?? 0)
-    }
-    private var gTokens: Int {
-        (day.g_in ?? 0) + (day.g_out ?? 0) + (day.g_cr ?? 0) + (day.g_reason ?? 0)
-    }
-    private var wTokens: Int {
-        (day.w_in ?? 0) + (day.w_out ?? 0) + (day.w_cr ?? 0) + (day.w_cw ?? 0)
-    }
-    private var qTokens: Int {
-        (day.q_in ?? 0) + (day.q_out ?? 0) + (day.q_cr ?? 0) + (day.q_reason ?? 0)
-    }
-    private var cbTokens: Int {
-        (day.cb_in ?? 0) + (day.cb_out ?? 0) + (day.cb_cr ?? 0) + (day.cb_cw ?? 0)
     }
 
     var body: some View {
@@ -145,43 +98,10 @@ struct HeatDetailCard: View {
                 HeatToolCell(name: "Pi", tint: Theme.pi,
                              tokens: day.p_in + day.p_out + day.p_cr + day.p_cw + day.p_reason,
                              cost: day.pi)
-                HeatToolCell(name: "Prime Agent", tint: Theme.primeAgent,
-                             tokens: day.pa_in + day.pa_out + day.pa_cr + day.pa_cw + day.pa_reason,
-                             cost: day.prime_agent ?? 0)
-                HeatToolCell(name: "WorkBuddy", tint: Theme.workbuddy,
-                             tokens: wTokens, cost: day.workbuddy ?? 0)
-                if waTokens > 0 {
-                    HeatToolCell(name: "WorkBuddy Intl.", tint: Theme.workbuddyAI,
-                                 tokens: waTokens, cost: day.workbuddy_ai ?? 0)
-                }
                 if dTokens > 0 {
                     HeatToolCell(name: "DeepSeek Harness", tint: Theme.deepseekHarness,
                                  tokens: dTokens, cost: day.deepseek_harness ?? 0,
                                  cny: day.cny_by_tool?["deepseek_harness"])
-                }
-                if cbTokens > 0 || (day.cb_credits ?? 0) > 0 {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 4) {
-                            Circle().fill(Theme.codebuddy).frame(width: 6, height: 6)
-                            Text("CodeBuddy")
-                                .font(.system(size: Theme.fontSize(11), weight: .medium))
-                                .foregroundStyle(Theme.codebuddy)
-                        }
-                        Text("\(Fmt.human(cbTokens)) tok")
-                            .font(.system(size: Theme.fontSize(11), design: .monospaced))
-                            .foregroundStyle(Theme.tTertiary)
-                        if (day.cb_credits ?? 0) > 0 {
-                            Text("\(Fmt.credits(day.cb_credits ?? 0)) Credits")
-                                .font(.system(size: Theme.fontSize(12), weight: .semibold, design: .monospaced))
-                                .foregroundStyle(Theme.tSecondary)
-                        }
-                    }
-                }
-                HeatToolCell(name: "Qwen Code", tint: Theme.qwencode,
-                             tokens: qTokens, cost: day.qwencode ?? 0)
-                if gTokens > 0 {
-                    HeatToolCell(name: "Grok Build", tint: Theme.grok,
-                                 tokens: gTokens, cost: day.grok ?? 0)
                 }
             }
         }
@@ -229,13 +149,11 @@ struct ModelCost: Codable, Identifiable {
 struct DashboardData: Codable {
     var daily: [DailyCost]
     var models: [ModelCost]
-    var provider_models: [ModelCost]? = nil
 }
 
 struct DashboardPayload: Codable {
     var daily: [DailyCost]
     var models: [ModelCost]
-    var provider_models: [ModelCost]? = nil
     var wrapped: WrappedData
 }
 
@@ -290,25 +208,13 @@ struct DashboardView: View {
     @ObservedObject private var dashboardRepository = DashboardRepository.shared
     @State private var daily: [DailyCost] = []
     @State private var models: [ModelCost] = []
-    @State private var providerModels: [ModelCost] = []
     @State private var wrapped: WrappedData? = nil
     @State private var baseDaily: [DailyCost] = []
     @State private var baseModels: [ModelCost] = []
-    @State private var baseProviderModels: [ModelCost] = []
     @State private var baseWrapped: WrappedData? = nil
     @State private var loading = true
     @State private var wrappedPeriod: WrappedPeriod = .all
     @AppStorage("hideProjects") private var hideProjects = false
-
-    private var providerRangeKey: RangeKey {
-        switch wrappedPeriod {
-        case .day: return .today
-        case .week: return .week
-        case .month: return .month
-        case .year: return .year
-        case .all: return .all
-        }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -322,10 +228,6 @@ struct DashboardView: View {
                 if !models.isEmpty {
                     Divider().opacity(0.15)
                     modelSection
-                }
-                if !providerModels.isEmpty {
-                    Divider().opacity(0.15)
-                    providerModelSection
                 }
                 if !daily.isEmpty {
                     if let w = wrapped, !w.projects.isEmpty {
@@ -342,10 +244,6 @@ struct DashboardView: View {
         .onChange(of: store.syncEnabled) { _ in applyCachedScope(animated: true) }
         .onReceive(store.$usage) { _ in
             applyCachedScope(animated: false)
-            // Provider model days are written by the main refresh. Reload the
-            // lightweight dashboard aggregation after that refresh completes so
-            // z.ai/Cursor model rows stay in sync with the quota cards.
-            dashboardRepository.load(wrappedPeriod, force: true)
         }
         .onReceive(dashboardRepository.$payloads) { payloads in
             guard let payload = payloads[wrappedPeriod.rawValue] else { return }
@@ -372,59 +270,15 @@ struct DashboardView: View {
         }
     }
 
-    var providerModelSection: some View {
-        let sorted = providerModels.sorted { ($0.tokens ?? 0) > ($1.tokens ?? 0) }
-        let top = Array(sorted.prefix(8))
-        let maxTokens = Double(top.first?.tokens ?? 1)
-        return VStack(alignment: .leading, spacing: 9) {
-            Text(L("账号 Provider 模型")).font(.system(size: Theme.fontSize(13), weight: .bold))
-            Text(L("账号级统计单独展示，不并入本地工具总计"))
-                .font(.system(size: Theme.fontSize(9)))
-                .foregroundStyle(Theme.tTertiary)
-            ForEach(top) { model in
-                StatBar(
-                    name: L10n.data(model.name),
-                    tokens: model.tokens ?? ((model.in ?? 0) + (model.out ?? 0)),
-                    cost: model.cost,
-                    maxTokens: maxTokens,
-                    tint: modelTint(model.tool)
-                )
-            }
-        }
-    }
-
     func modelTint(_ tool: String) -> Color {
         switch tool {
         case "codex": return Theme.codex
         case "codex_reserve": return Theme.codex
         case "gemini": return Theme.gemini
-        case "cursor": return Theme.cursor
-        case "zai": return Theme.zai
-        case "grok_bot": return Theme.grokBot
-        case "doubaowork": return Theme.doubaoWork
-        case "grok": return Theme.grok
-        case "qoder": return Theme.qoder
-        case "qoderwork": return Theme.qoderwork
-        case "qodercli": return Theme.qodercli
-        case "qodercli_cn": return Theme.qodercliCN
-        case "hermes": return Theme.hermes
         case "zcode": return Theme.zcode
-        case "mimocode": return Theme.mimocode
-        case "openclaw": return Theme.openclaw
         case "pi": return Theme.pi
-        case "prime_agent": return Theme.primeAgent
-        case "workbuddy": return Theme.workbuddy
-        case "workbuddy_ai": return Theme.workbuddyAI
-        case "codebuddy": return Theme.codebuddy
         case "deepseek_harness": return Theme.deepseekHarness
         case "opencode": return Theme.opencode
-        case "qwencode": return Theme.qwencode
-        case "kimicode": return Theme.kimicode
-        case "musecode": return Theme.musecode
-        case "cmdcode": return Theme.cmdcode
-        case "copilot": return Theme.copilot
-        case "devin": return Theme.devin
-        case "minimax": return Theme.minimax
         default: return Theme.claude
         }
     }
@@ -660,7 +514,7 @@ struct DashboardView: View {
     func loadData(showLoading: Bool = false) {
         if let cached = dashboardRepository.payload(for: wrappedPeriod) {
             apply(cached, animated: false)
-        } else if showLoading || (daily.isEmpty && models.isEmpty && providerModels.isEmpty && wrapped == nil) {
+        } else if showLoading || (daily.isEmpty && models.isEmpty && wrapped == nil) {
             loading = true
         }
         dashboardRepository.load(wrappedPeriod)
@@ -676,7 +530,6 @@ struct DashboardView: View {
     func apply(_ payload: DashboardPayload, animated: Bool) {
         baseDaily = payload.daily
         baseModels = payload.models
-        baseProviderModels = payload.provider_models ?? []
         baseWrapped = payload.wrapped
         applyCachedScope(animated: animated)
         loading = false
@@ -686,21 +539,18 @@ struct DashboardView: View {
         let update = {
             let fallback = DashboardData(daily: baseDaily, models: baseModels)
             let scoped = scopedUsage()
-            let providerUsage = scoped ?? store.localUsage ?? store.usage
-            let grokBotModels = grokBotModelsForCurrentScope(usage: providerUsage)
-            providerModels = baseProviderModels.filter { $0.tool != "grok_bot" }
             if let scoped {
                 let scopedDaily = allDeviceDaily(period: wrappedPeriod)
                 daily = scopedDaily
                 models = Self.dashboardData(from: scoped, period: wrappedPeriod, fallback: fallback)
-                    .models.filter { $0.tool != "grok_bot" } + grokBotModels
+                    .models
                 wrapped = allDeviceWrapped(from: scoped, period: wrappedPeriod, daily: scopedDaily)
             } else {
                 daily = baseDaily
-                models = baseModels.filter { $0.tool != "grok_bot" } + grokBotModels
+                models = baseModels
                 wrapped = baseWrapped
             }
-            if !daily.isEmpty || !models.isEmpty || !providerModels.isEmpty
+            if !daily.isEmpty || !models.isEmpty
                 || wrapped != nil {
                 loading = false
             }
@@ -709,29 +559,6 @@ struct DashboardView: View {
             withAnimation(.easeInOut(duration: 0.22), update)
         } else {
             update()
-        }
-    }
-
-    private func grokBotModelsForCurrentScope(usage: Usage?) -> [ModelCost] {
-        guard let range = usage?.grokBot.quota.usage?.ranges.get(providerRangeKey) else {
-            return baseModels.filter { $0.tool == "grok_bot" }
-        }
-        return range.models.map { model in
-            let tokens = model.tokens ?? (model.in + model.out + model.cr + model.cw + model.reason)
-            let outputThousands = Double(model.out) / 1_000
-            return ModelCost(
-                name: model.name,
-                cost: model.cost,
-                tool: "grok_bot",
-                input: model.in,
-                out: model.out,
-                cr: model.cr,
-                cw: model.cw,
-                reason: model.reason,
-                tokens: tokens,
-                cost_per_k: outputThousands > 0 ? model.cost / outputThousands : 0,
-                out_ratio: tokens > 0 ? Double(model.out) / Double(tokens) * 100 : 0
-            )
         }
     }
 
@@ -911,13 +738,8 @@ struct DashboardView: View {
                   claude: lhs.claude + rhs.claude,
                   codex: lhs.codex + rhs.codex,
                   codex_reserve: (lhs.codex_reserve ?? 0) + (rhs.codex_reserve ?? 0),
-                  grok: (lhs.grok ?? 0) + (rhs.grok ?? 0),
                   pi: lhs.pi + rhs.pi,
-                  workbuddy: (lhs.workbuddy ?? 0) + (rhs.workbuddy ?? 0),
-                  workbuddy_ai: (lhs.workbuddy_ai ?? 0) + (rhs.workbuddy_ai ?? 0),
-                  codebuddy: (lhs.codebuddy ?? 0) + (rhs.codebuddy ?? 0),
                   deepseek_harness: (lhs.deepseek_harness ?? 0) + (rhs.deepseek_harness ?? 0),
-                  qwencode: (lhs.qwencode ?? 0) + (rhs.qwencode ?? 0),
                   cny_by_tool: (lhs.cny_by_tool ?? [:]).merging(rhs.cny_by_tool ?? [:], uniquingKeysWith: +),
                   cost_cny: (lhs.cost_cny ?? 0) + (rhs.cost_cny ?? 0),
                   total: lhs.total + rhs.total,
@@ -938,37 +760,11 @@ struct DashboardView: View {
                   p_cr: lhs.p_cr + rhs.p_cr,
                   p_cw: lhs.p_cw + rhs.p_cw,
                   p_reason: lhs.p_reason + rhs.p_reason,
-                  pa_in: lhs.pa_in + rhs.pa_in,
-                  pa_out: lhs.pa_out + rhs.pa_out,
-                  pa_cr: lhs.pa_cr + rhs.pa_cr,
-                  pa_cw: lhs.pa_cw + rhs.pa_cw,
-                  pa_reason: lhs.pa_reason + rhs.pa_reason,
-                  w_in: (lhs.w_in ?? 0) + (rhs.w_in ?? 0),
-                  w_out: (lhs.w_out ?? 0) + (rhs.w_out ?? 0),
-                  w_cr: (lhs.w_cr ?? 0) + (rhs.w_cr ?? 0),
-                  w_cw: (lhs.w_cw ?? 0) + (rhs.w_cw ?? 0),
-                  wa_in: (lhs.wa_in ?? 0) + (rhs.wa_in ?? 0),
-                  wa_out: (lhs.wa_out ?? 0) + (rhs.wa_out ?? 0),
-                  wa_cr: (lhs.wa_cr ?? 0) + (rhs.wa_cr ?? 0),
-                  wa_cw: (lhs.wa_cw ?? 0) + (rhs.wa_cw ?? 0),
-                  cb_in: (lhs.cb_in ?? 0) + (rhs.cb_in ?? 0),
-                  cb_out: (lhs.cb_out ?? 0) + (rhs.cb_out ?? 0),
-                  cb_cr: (lhs.cb_cr ?? 0) + (rhs.cb_cr ?? 0),
-                  cb_cw: (lhs.cb_cw ?? 0) + (rhs.cb_cw ?? 0),
-                  cb_credits: (lhs.cb_credits ?? 0) + (rhs.cb_credits ?? 0),
                   d_in: (lhs.d_in ?? 0) + (rhs.d_in ?? 0),
                   d_out: (lhs.d_out ?? 0) + (rhs.d_out ?? 0),
                   d_cr: (lhs.d_cr ?? 0) + (rhs.d_cr ?? 0),
                   d_cw: (lhs.d_cw ?? 0) + (rhs.d_cw ?? 0),
                   d_reason: (lhs.d_reason ?? 0) + (rhs.d_reason ?? 0),
-                  q_in: (lhs.q_in ?? 0) + (rhs.q_in ?? 0),
-                  q_out: (lhs.q_out ?? 0) + (rhs.q_out ?? 0),
-                  q_cr: (lhs.q_cr ?? 0) + (rhs.q_cr ?? 0),
-                  q_reason: (lhs.q_reason ?? 0) + (rhs.q_reason ?? 0),
-                  g_in: (lhs.g_in ?? 0) + (rhs.g_in ?? 0),
-                  g_out: (lhs.g_out ?? 0) + (rhs.g_out ?? 0),
-                  g_cr: (lhs.g_cr ?? 0) + (rhs.g_cr ?? 0),
-                  g_reason: (lhs.g_reason ?? 0) + (rhs.g_reason ?? 0),
                   tokens: lhs.tokens + rhs.tokens)
     }
 
@@ -1089,65 +885,11 @@ struct DashboardView: View {
             }
         }
 
-        let grok = usage.grok.ranges.get(key)
-        if !grok.models.isEmpty {
-            appendTokenModels(grok.models, tool: "grok", suffix: "Grok Build", to: &out)
-        } else if grok.usage_available && grok.tokens > 0 {
-            out.append(modelCost(name: usage.grok.model ?? "Grok Build", cost: 0,
-                                 tool: "grok", tokens: grok.tokens))
-        }
-
-        let qoderwork = usage.qoderwork.ranges.get(key)
-        let qoderworkTokens = qoderwork.in + qoderwork.out
-        if qoderworkTokens > 0 {
-            let model = usage.qoderwork.model ?? "QoderWork"
-            out.append(modelCost(name: "\(model) (QoderWork)", cost: 0, tool: "qoderwork",
-                                 input: qoderwork.in, out: qoderwork.out, tokens: qoderworkTokens))
-        }
-
-        let qoder = usage.qoder.ranges.get(key)
-        let qoderTokens = qoder.in + qoder.cached + qoder.out
-        if qoderTokens > 0 {
-            out.append(modelCost(name: usage.qoder.model ?? "Qoder Desktop", cost: 0, tool: "qoder",
-                                 input: qoder.in + qoder.cached, out: qoder.out, tokens: qoderTokens))
-        }
-
-        for (tool, name, stat) in [("qodercli", "Qoder CLI", usage.qodercli),
-                                   ("qodercli_cn", "Qoder CN", usage.qodercliCN)] {
-            let r = stat.ranges.get(key)
-            if !r.models.isEmpty {
-                appendTokenModels(r.models, tool: tool, suffix: name, to: &out)
-            } else if r.totalTokens > 0 {
-                out.append(modelCost(name: stat.model ?? name, cost: 0,
-                                     tool: tool, input: r.in, out: r.out,
-                                     cr: r.cr, cw: r.cw,
-                                     tokens: r.totalTokens))
-            }
-        }
-
-        appendTokenModels(usage.hermes.ranges.get(key).models, tool: "hermes", suffix: "Hermes", to: &out)
         appendTokenModels(usage.zcode.ranges.get(key).models, tool: "zcode", suffix: "ZCode", to: &out)
-        appendTokenModels(usage.mimocode.ranges.get(key).models, tool: "mimocode", suffix: "MiMoCode", to: &out)
-        appendTokenModels(usage.openclaw.ranges.get(key).models, tool: "openclaw", suffix: "OpenClaw", to: &out)
         appendTokenModels(usage.pi.ranges.get(key).models, tool: "pi", suffix: "Pi", to: &out)
-        appendTokenModels(usage.prime_agent.ranges.get(key).models, tool: "prime_agent", suffix: "Prime Agent", to: &out)
-        appendTokenModels(usage.workbuddy.ranges.get(key).models, tool: "workbuddy", suffix: "WorkBuddy", to: &out)
-        appendTokenModels(usage.workbuddyAI.ranges.get(key).models, tool: "workbuddy_ai",
-                          suffix: "WorkBuddy Intl.", to: &out)
-        appendTokenModels(usage.codebuddy.ranges.get(key).models, tool: "codebuddy",
-                          suffix: "CodeBuddy", to: &out)
         appendTokenModels(usage.deepseekHarness.ranges.get(key).models, tool: "deepseek_harness",
                           suffix: "DeepSeek Harness", to: &out)
         appendTokenModels(usage.opencode.ranges.get(key).models, tool: "opencode", suffix: "OpenCode", to: &out)
-        appendTokenModels(usage.qwencode.ranges.get(key).models, tool: "qwencode", suffix: "Qwen Code", to: &out)
-        appendTokenModels(usage.kimicode.ranges.get(key).models, tool: "kimicode", suffix: "Kimi Code", to: &out)
-        appendTokenModels(usage.musecode.ranges.get(key).models, tool: "musecode", suffix: "Muse Code",
-                          reasonIncludedInOutput: true, to: &out)
-        appendTokenModels(usage.cmdcode.ranges.get(key).models, tool: "cmdcode", suffix: "Command Code", to: &out)
-        appendTokenModels(usage.copilot.ranges.get(key).models, tool: "copilot", suffix: "GitHub Copilot", to: &out)
-        appendTokenModels(usage.devin.ranges.get(key).models, tool: "devin", suffix: "Devin", to: &out)
-        appendTokenModels(usage.minimax.ranges.get(key).models, tool: "minimax",
-                          suffix: "MiniMax Code", to: &out)
 
         return out.sorted {
             if ($0.tokens ?? 0) != ($1.tokens ?? 0) { return ($0.tokens ?? 0) > ($1.tokens ?? 0) }
@@ -1189,37 +931,14 @@ struct DashboardView: View {
         let codex = usage.codex.ranges.get(key)
         let reserve = usage.codex.reserveRanges?.get(key) ?? CodexRange()
         let gemini = usage.gemini.ranges.get(key)
-        let grok = usage.grok.ranges.get(key)
-        let qoderwork = usage.qoderwork.ranges.get(key)
-        let qoder = usage.qoder.ranges.get(key)
-        let qodercli = usage.qodercli.ranges.get(key)
-        let qodercliCN = usage.qodercliCN.ranges.get(key)
         return claude.in + claude.out + claude.cr + claude.cw
             + codex.tokens
             + reserve.tokens
             + gemini.in + gemini.cached + gemini.out + gemini.thoughts
-            + (grok.usage_available ? grok.tokens : 0)
-            + qoderwork.in + qoderwork.out
-            + qoder.in + qoder.cached + qoder.out
-            + qodercli.totalTokens
-            + qodercliCN.totalTokens
-            + hermesTotal(usage.hermes.ranges.get(key))
             + tokenUsageTotal(usage.zcode.ranges.get(key))
-            + tokenUsageTotal(usage.mimocode.ranges.get(key))
-            + openClawTotal(usage.openclaw.ranges.get(key))
             + tokenUsageTotal(usage.pi.ranges.get(key))
-            + tokenUsageTotal(usage.workbuddy.ranges.get(key))
-            + tokenUsageTotal(usage.workbuddyAI.ranges.get(key))
-            + tokenUsageTotal(usage.codebuddy.ranges.get(key))
             + tokenUsageTotal(usage.deepseekHarness.ranges.get(key))
             + tokenUsageTotal(usage.opencode.ranges.get(key))
-            + tokenUsageTotal(usage.qwencode.ranges.get(key))
-            + tokenUsageTotal(usage.kimicode.ranges.get(key))
-            + tokenUsageTotal(usage.musecode.ranges.get(key), reasonIncludedInOutput: true)
-            + tokenUsageTotal(usage.cmdcode.ranges.get(key))
-            + tokenUsageTotal(usage.copilot.ranges.get(key))
-            + tokenUsageTotal(usage.devin.ranges.get(key))
-            + tokenUsageTotal(usage.minimax.ranges.get(key))
     }
 
     static func usageTotalCost(_ usage: Usage, _ key: RangeKey) -> Double {
@@ -1227,24 +946,10 @@ struct DashboardView: View {
             + usage.codex.ranges.get(key).cost
             + (usage.codex.reserveRanges?.get(key).cost ?? 0)
             + usage.gemini.ranges.get(key).cost
-            + usage.hermes.ranges.get(key).cost
             + usage.zcode.ranges.get(key).cost
-            + usage.mimocode.ranges.get(key).cost
-            + usage.openclaw.ranges.get(key).cost
             + usage.pi.ranges.get(key).cost
-             + usage.prime_agent.ranges.get(key).cost
-            + usage.workbuddy.ranges.get(key).cost
-            + usage.workbuddyAI.ranges.get(key).cost
-            + usage.codebuddy.ranges.get(key).cost
             + usage.deepseekHarness.ranges.get(key).cost
             + usage.opencode.ranges.get(key).cost
-            + usage.qwencode.ranges.get(key).cost
-            + usage.kimicode.ranges.get(key).cost
-            + usage.musecode.ranges.get(key).cost
-            + usage.cmdcode.ranges.get(key).cost
-            + usage.copilot.ranges.get(key).cost
-            + usage.devin.ranges.get(key).cost
-            + usage.minimax.ranges.get(key).cost
     }
 
     static func tokenUsageTotal(
@@ -1252,14 +957,6 @@ struct DashboardView: View {
         reasonIncludedInOutput: Bool = false
     ) -> Int {
         r.in + r.out + r.cr + r.cw + (reasonIncludedInOutput ? 0 : r.reason)
-    }
-
-    static func hermesTotal(_ r: HermesRange) -> Int {
-        r.in + r.out + r.cr + r.cw + r.reason
-    }
-
-    static func openClawTotal(_ r: OpenClawRange) -> Int {
-        r.in + r.out + r.cr + r.cw + r.reason
     }
 
     static func tokenModelTotal(

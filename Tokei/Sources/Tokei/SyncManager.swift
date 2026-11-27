@@ -204,106 +204,9 @@ final class SyncManager {
     }
 
     @discardableResult
-    static func setQoderIdeEnabled(_ enabled: Bool) -> Bool {
-        withConfigLock {
-            var dictionary: [String: Any] = [:]
-            if FileManager.default.fileExists(atPath: configPath.path) {
-                let data = try Data(contentsOf: configPath)
-                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                dictionary = object
-            }
-            dictionary["qoder_ide_enabled"] = enabled
-            try writeConfigDictionary(dictionary)
-            return true
-        } ?? false
+    static func setAntigravityQuotaEnabled(_ enabled: Bool) -> Bool {
+        setConfigValue(enabled, forKey: "antigravity_quota_enabled")
     }
-
-    /// Grok 实时额度：默认关闭，只写 config 字段，不改动同步相关配置。
-    @discardableResult
-    static func setGrokLiveQuotaEnabled(_ enabled: Bool) -> Bool {
-        withConfigLock {
-            var dictionary: [String: Any] = [:]
-            if FileManager.default.fileExists(atPath: configPath.path) {
-                let data = try Data(contentsOf: configPath)
-                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                dictionary = object
-            }
-            dictionary["grok_live_quota_enabled"] = enabled
-            try writeConfigDictionary(dictionary)
-            return true
-        } ?? false
-    }
-
-    /// 千问办公额度：默认关闭，只允许 Python 采集器查询本机 QwenWork MCP 适配器。
-    @discardableResult
-    static func setQwenWorkQuotaEnabled(_ enabled: Bool) -> Bool {
-        withConfigLock {
-            var dictionary: [String: Any] = [:]
-            if FileManager.default.fileExists(atPath: configPath.path) {
-                let data = try Data(contentsOf: configPath)
-                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                dictionary = object
-            }
-            dictionary["qwenwork_quota_enabled"] = enabled
-            try writeConfigDictionary(dictionary)
-            return true
-        } ?? false
-    }
-
-    @discardableResult
-    static func setDoubaoWorkQuotaEnabled(_ enabled: Bool) -> Bool {
-        withConfigLock {
-            var dictionary: [String: Any] = [:]
-            if FileManager.default.fileExists(atPath: configPath.path) {
-                let data = try Data(contentsOf: configPath)
-                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                dictionary = object
-            }
-            dictionary["doubaowork_quota_enabled"] = enabled
-            try writeConfigDictionary(dictionary)
-            return true
-        } ?? false
-    }
-
-    private static let providerQuotaIDs: Set<String> = [
-        "cursor", "grok_bot", "zed", "sub2api", "zai", "antigravity", "devin", "minimax",
-    ]
-    private static let providerSettingKeys: Set<String> = [
-        "sub2api_base_url", "zai_region", "zai_usage_scope",
-        "zai_organization", "zai_project",
-    ]
-
-    @discardableResult
-    static func setProviderQuotaEnabled(_ provider: String, enabled: Bool) -> Bool {
-        guard providerQuotaIDs.contains(provider) else { return false }
-        return setConfigValue(enabled, forKey: "\(provider)_quota_enabled")
-    }
-
-    static func providerSetting(_ key: String) -> String? {
-        guard providerSettingKeys.contains(key),
-              let data = try? Data(contentsOf: configPath),
-              let dictionary = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let value = dictionary[key] as? String else { return nil }
-        let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? nil : cleaned
-    }
-
-    @discardableResult
-    static func setProviderSetting(_ value: String?, forKey key: String) -> Bool {
-        guard providerSettingKeys.contains(key) else { return false }
-        let cleaned = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let stored = (cleaned?.isEmpty == false) ? cleaned : nil
-        return setConfigValue(stored, forKey: key)
-    }
-
     private static func setConfigValue(_ value: Any?, forKey key: String) -> Bool {
         withConfigLock {
             var dictionary: [String: Any] = [:]
@@ -465,72 +368,12 @@ final class SyncManager {
                 u.codex.reserveRanges = peer.usage.codex.reserveRanges
             }
             mergeRanges(&u.gemini.ranges, peer.usage.gemini.ranges, pairs)
-            mergeRanges(&u.grok.ranges, peer.usage.grok.ranges, pairs)
-            u.grok.model = mergeModelName(u.grok.model, peer.usage.grok.model)
-            mergeRanges(&u.grokBot.ranges, peer.usage.grokBot.ranges, pairs)
-            for pair in pairs {
-                let merged = u.doubaoWork.ranges.get(pair.dst)
-                    .merged(with: peer.usage.doubaoWork.ranges.get(pair.src))
-                u.doubaoWork.ranges.set(pair.dst, merged)
-            }
-            if let updated = peer.usage.doubaoWork.updated,
-               updated > (u.doubaoWork.updated ?? 0) {
-                u.doubaoWork.updated = updated
-                u.doubaoWork.source = peer.usage.doubaoWork.source
-            }
-            if shouldReplaceProviderQuota(
-                current: u.grokBot.quota,
-                candidate: peer.usage.grokBot.quota
-            ) {
-                u.grokBot.quota = peer.usage.grokBot.quota
-            }
-            mergeRanges(&u.qoderwork.ranges, peer.usage.qoderwork.ranges, pairs)
-            u.qoderwork.model = mergeModelName(u.qoderwork.model, peer.usage.qoderwork.model)
-            mergeRanges(&u.qoder.ranges, peer.usage.qoder.ranges, pairs)
-            u.qoder.model = mergeModelName(u.qoder.model, peer.usage.qoder.model)
-            mergeRanges(&u.qodercli.ranges, peer.usage.qodercli.ranges, pairs)
-            u.qodercli.model = mergeModelName(u.qodercli.model, peer.usage.qodercli.model)
-            mergeRanges(&u.qodercliCN.ranges, peer.usage.qodercliCN.ranges, pairs)
-            u.qodercliCN.model = mergeModelName(u.qodercliCN.model, peer.usage.qodercliCN.model)
-            mergeRanges(&u.hermes.ranges, peer.usage.hermes.ranges, pairs)
             mergeRanges(&u.zcode.ranges, peer.usage.zcode.ranges, pairs)
-            mergeRanges(&u.mimocode.ranges, peer.usage.mimocode.ranges, pairs)
-            mergeRanges(&u.openclaw.ranges, peer.usage.openclaw.ranges, pairs)
             mergeRanges(&u.pi.ranges, peer.usage.pi.ranges, pairs)
-            mergeRanges(&u.prime_agent.ranges, peer.usage.prime_agent.ranges, pairs)
-            mergeRanges(&u.workbuddy.ranges, peer.usage.workbuddy.ranges, pairs)
-            mergeRanges(&u.workbuddyAI.ranges, peer.usage.workbuddyAI.ranges, pairs)
-            mergeRanges(&u.codebuddy.ranges, peer.usage.codebuddy.ranges, pairs)
             mergeRanges(&u.deepseekHarness.ranges, peer.usage.deepseekHarness.ranges, pairs)
             mergeRanges(&u.opencode.ranges, peer.usage.opencode.ranges, pairs)
-            mergeRanges(&u.qwencode.ranges, peer.usage.qwencode.ranges, pairs)
-            mergeRanges(&u.kimicode.ranges, peer.usage.kimicode.ranges, pairs)
-            mergeRanges(&u.musecode.ranges, peer.usage.musecode.ranges, pairs)
-            mergeRanges(&u.cmdcode.ranges, peer.usage.cmdcode.ranges, pairs)
-            mergeRanges(&u.copilot.ranges, peer.usage.copilot.ranges, pairs)
-            mergeRanges(&u.devin.ranges, peer.usage.devin.ranges, pairs)
-            mergeRanges(&u.minimax.ranges, peer.usage.minimax.ranges, pairs)
         }
         return u
-    }
-
-    private static func shouldReplaceProviderQuota(
-        current: ProviderQuotaStat,
-        candidate: ProviderQuotaStat
-    ) -> Bool {
-        let currentHasData = current.available || current.usage != nil
-            || !current.windows.isEmpty || !current.details.isEmpty
-        let candidateHasData = candidate.available || candidate.usage != nil
-            || !candidate.windows.isEmpty || !candidate.details.isEmpty
-        guard candidateHasData else { return false }
-        guard currentHasData else { return true }
-
-        let currentUpdated = current.updated ?? 0
-        let candidateUpdated = candidate.updated ?? 0
-        if candidateUpdated == currentUpdated {
-            return current.stale && !candidate.stale
-        }
-        return candidateUpdated > currentUpdated
     }
 
     /// Claude 额度 10 个字段是一组，只能整组取自同一个来源。
@@ -673,99 +516,6 @@ final class SyncManager {
         }
     }
 
-    private static func mergeRanges(_ dst: inout GrokRanges, _ src: GrokRanges, _ pairs: [(src: RangeKey, dst: RangeKey)]) {
-        for pair in pairs {
-            var d = dst.get(pair.dst), s = src.get(pair.src)
-            let originalLatencyWeight = max(d.turns ?? 0, d.sessions)
-            let sourceLatencyWeight = max(s.turns ?? 0, s.sessions)
-            let hadRealUsage = d.usage_available
-            d.in += s.in; d.out += s.out; d.cr += s.cr; d.reason += s.reason
-            d.cost += s.cost
-            d.usage_available = d.usage_available || s.usage_available
-            d.usage_calls += s.usage_calls; d.usage_sessions += s.usage_sessions
-            if d.usage_available {
-                d.tokens = d.in + d.out + d.cr + d.reason
-            } else if !hadRealUsage {
-                d.tokens += s.tokens
-            }
-            d.hit = hitRate(cached: d.cr, input: d.in)
-            mergeTokenModels(&d.models, s.models)
-            d.sessions += s.sessions
-            d.turns = add(d.turns, s.turns)
-            d.tools = add(d.tools, s.tools)
-            d.duration = add(d.duration, s.duration)
-            d.ctx_used = add(d.ctx_used, s.ctx_used)
-            d.ctx_window = add(d.ctx_window, s.ctx_window)
-            d.errors = add(d.errors, s.errors)
-            d.cancellations = add(d.cancellations, s.cancellations)
-            d.ttft = weightedAverage(d.ttft, originalLatencyWeight, s.ttft, sourceLatencyWeight)
-            d.response = weightedAverage(d.response, originalLatencyWeight, s.response, sourceLatencyWeight)
-            let ctxUsed = d.ctx_used ?? 0
-            let ctxWindow = d.ctx_window ?? 0
-            d.ctx = ctxWindow > 0 ? Double(ctxUsed) / Double(ctxWindow) * 100 : 0
-            d.perf = PerfStat.merged(d.perf, s.perf)
-            dst.set(pair.dst, d)
-        }
-    }
-
-    private static func mergeRanges(_ dst: inout QoderRanges, _ src: QoderRanges, _ pairs: [(src: RangeKey, dst: RangeKey)]) {
-        for pair in pairs {
-            var d = dst.get(pair.dst), s = src.get(pair.src)
-            let originalSessions = d.sessions
-            d.in += s.in; d.out += s.out; d.cr += s.cr; d.cw += s.cw
-            d.credits += s.credits; d.usage_calls += s.usage_calls
-            d.usage_available = d.usage_available || s.usage_available
-            d.sessions += s.sessions
-            d.calls += s.calls; d.sub_agents += s.sub_agents
-            d.turns += s.turns; d.duration += s.duration
-            d.tools += s.tools; d.est += s.est
-            let inputTotal = d.in + d.cr + d.cw
-            d.hit = inputTotal > 0 ? Double(d.cr) / Double(inputTotal) * 100 : 0
-            mergeTokenModels(&d.models, s.models)
-            d.ctx = weightedAverage(d.ctx, originalSessions, s.ctx, s.sessions)
-            d.perf = PerfStat.merged(d.perf, s.perf)
-            dst.set(pair.dst, d)
-        }
-    }
-
-    private static func mergeRanges(_ dst: inout QoderIdeRanges, _ src: QoderIdeRanges, _ pairs: [(src: RangeKey, dst: RangeKey)]) {
-        for pair in pairs {
-            var d = dst.get(pair.dst), s = src.get(pair.src)
-            let originalSessions = d.sessions
-            d.in += s.in; d.out += s.out; d.cached += s.cached
-            d.sessions += s.sessions
-            d.sub_agents += s.sub_agents; d.calls += s.calls
-            d.messages += s.messages; d.duration += s.duration
-            d.ctx = weightedAverage(d.ctx, originalSessions, s.ctx, s.sessions)
-            dst.set(pair.dst, d)
-        }
-    }
-
-    private static func mergeRanges(_ dst: inout HermesRanges, _ src: HermesRanges, _ pairs: [(src: RangeKey, dst: RangeKey)]) {
-        for pair in pairs {
-            var d = dst.get(pair.dst), s = src.get(pair.src)
-            d.in += s.in; d.out += s.out; d.cr += s.cr; d.cw += s.cw
-            d.reason += s.reason; d.cost += s.cost; d.sessions += s.sessions
-            d.hit = hitRate(cached: d.cr, input: d.in, cacheWrite: d.cw)
-            mergeTokenModels(&d.models, s.models)
-            d.perf = PerfStat.merged(d.perf, s.perf)
-            dst.set(pair.dst, d)
-        }
-    }
-
-    private static func mergeRanges(_ dst: inout OpenClawRanges, _ src: OpenClawRanges, _ pairs: [(src: RangeKey, dst: RangeKey)]) {
-        for pair in pairs {
-            var d = dst.get(pair.dst), s = src.get(pair.src)
-            d.tasks += s.tasks; d.completed += s.completed; d.failed += s.failed
-            d.in += s.in; d.out += s.out; d.cr += s.cr; d.cw += s.cw
-            d.reason += s.reason; d.cost += s.cost; d.sessions += s.sessions
-            d.hit = hitRate(cached: d.cr, input: d.in, cacheWrite: d.cw)
-            mergeTokenModels(&d.models, s.models)
-            d.perf = PerfStat.merged(d.perf, s.perf)
-            dst.set(pair.dst, d)
-        }
-    }
-
     private static func mergeRanges(_ dst: inout TokenUsageRanges, _ src: TokenUsageRanges, _ pairs: [(src: RangeKey, dst: RangeKey)]) {
         for pair in pairs {
             var d = dst.get(pair.dst), s = src.get(pair.src)
@@ -782,23 +532,6 @@ final class SyncManager {
     private static func hitRate(cached: Int, input: Int, cacheWrite: Int = 0) -> Double {
         let denom = cached + input + cacheWrite
         return denom > 0 ? Double(cached) / Double(denom) * 100 : 0
-    }
-
-    private static func add(_ lhs: Int?, _ rhs: Int?) -> Int? {
-        let sum = (lhs ?? 0) + (rhs ?? 0)
-        return sum > 0 ? sum : 0
-    }
-
-    private static func weightedAverage(_ lhs: Int?, _ lhsWeight: Int, _ rhs: Int?, _ rhsWeight: Int) -> Int? {
-        let totalWeight = lhsWeight + rhsWeight
-        guard totalWeight > 0 else { return 0 }
-        return (((lhs ?? 0) * lhsWeight) + ((rhs ?? 0) * rhsWeight)) / totalWeight
-    }
-
-    private static func weightedAverage(_ lhs: Double, _ lhsWeight: Int, _ rhs: Double, _ rhsWeight: Int) -> Double {
-        let totalWeight = lhsWeight + rhsWeight
-        guard totalWeight > 0 else { return 0 }
-        return ((lhs * Double(lhsWeight)) + (rhs * Double(rhsWeight))) / Double(totalWeight)
     }
 
     private static func mergeClaudeModels(_ dst: inout [ClaudeModelStat], _ src: [ClaudeModelStat]) {
@@ -869,20 +602,6 @@ final class SyncManager {
             }
         }
         dst.sort { $0.cost > $1.cost }
-    }
-
-    private static func mergeModelName(_ lhs: String?, _ rhs: String?) -> String? {
-        var names: [String] = []
-        for value in [lhs, rhs] {
-            guard let value else { continue }
-            for part in value.split(separator: ",") {
-                let name = part.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty && !names.contains(name) {
-                    names.append(name)
-                }
-            }
-        }
-        return names.isEmpty ? nil : names.joined(separator: ", ")
     }
 
     // MARK: - Git sync

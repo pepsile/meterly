@@ -190,12 +190,10 @@ struct ProjectTrailView: View {
                                         Circle().fill(.green).frame(width: 5, height: 5)
                                         Text("localhost:\(port)")
                                             .font(.system(size: Theme.fontSize(9), weight: .medium, design: .monospaced))
-                                            .foregroundStyle(Theme.hermes)
                                             .lineLimit(1)
                                     }
                                     .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(Theme.hermes.opacity(0.12)))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -208,7 +206,6 @@ struct ProjectTrailView: View {
             Button { togglePin(p.path) } label: {
                 Image(systemName: pinned.contains(p.path) ? "star.fill" : "star")
                     .font(.system(size: Theme.fontSize(10), weight: .medium))
-                    .foregroundStyle(pinned.contains(p.path) ? Theme.qoder : Theme.tTertiary)
             }
             .buttonStyle(.plain)
             .tip(pinned.contains(p.path) ? L("取消置顶") : L("置顶"))
@@ -250,23 +247,10 @@ struct ProjectTrailView: View {
         switch t {
         case "claude": return Theme.claude
         case "codex": return Theme.codex
-        case "grok": return Theme.grok
-        case "hermes": return Theme.hermes
         case "zcode": return Theme.zcode
-        case "mimocode": return Theme.mimocode
         case "pi": return Theme.pi
-        case "prime_agent": return Theme.primeAgent
-        case "workbuddy": return Theme.workbuddy
-        case "workbuddy_ai": return Theme.workbuddyAI
-        case "codebuddy": return Theme.codebuddy
         case "deepseek_harness": return Theme.deepseekHarness
         case "opencode": return Theme.opencode
-        case "kimicode": return Theme.kimicode
-        case "musecode": return Theme.musecode
-        case "cmdcode": return Theme.cmdcode
-        case "copilot": return Theme.copilot
-        case "devin": return Theme.devin
-        case "minimax": return Theme.minimax
         default: return Theme.tTertiary
         }
     }

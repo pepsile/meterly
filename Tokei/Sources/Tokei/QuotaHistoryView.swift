@@ -72,7 +72,7 @@ struct QuotaHistoryView: View {
     /// 有周期数据的工具,固定顺序 —— 免得刷新一次卡片就换个位置。
     private var cycleTools: [String] {
         let present = Set((detail.payload?.cycles ?? []).map(\.tool))
-        return ["antigravity", "claude", "codex", "grok"].filter(present.contains)
+        return ["antigravity", "claude", "codex"].filter(present.contains)
     }
 
     private var visibleCycleTools: [String] {
@@ -335,7 +335,7 @@ struct QuotaHistoryView: View {
 
     /// 拿不到额度读数的工具 —— 周期切不出来,得告诉用户怎么把它找回来。
     private var missingTools: [String] {
-        detail.payload?.missing ?? []
+        (detail.payload?.missing ?? []).filter { $0 == "claude" || $0 == "codex" }
     }
 
     private func missingHint(_ tool: String) -> String {
@@ -343,8 +343,6 @@ struct QuotaHistoryView: View {
         case "claude":
             return L("Claude Code 还没有周额度卡片：可打开 Claude Desktop 的 Usage 页面，")
                 + L("或在设置的「隐私与额度」开启 Claude Code CLI 额度查询。")
-        case "grok":
-            return L("Grok 还没有额度卡片：登录一次 grok.com 让 Tokei 抓到额度读数。")
         default:
             return L("Codex 还没有周额度卡片：跑一次 codex 让它刷新额度读数。")
         }
@@ -548,7 +546,6 @@ struct QuotaHistoryView: View {
         switch tool {
         case "antigravity": return "Antigravity"
         case "claude": return "Claude Code"
-        case "grok": return "Grok"
         default: return "Codex"
         }
     }
@@ -557,7 +554,6 @@ struct QuotaHistoryView: View {
         switch tool {
         case "antigravity": return Theme.gemini
         case "claude": return Theme.claude
-        case "grok": return Theme.grok
         default: return Theme.codex
         }
     }
@@ -579,14 +575,12 @@ struct QuotaHistoryView: View {
         let points = recentDailyPoints
         let claude = points.reduce(0) { $0 + $1.c }
         let codex = points.reduce(0) { $0 + $1.x }
-        let grok = points.reduce(0) { $0 + $1.g }
         return Card(tint: Theme.codex) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     dailyStat("Claude Code", claude, Theme.claude)
                     dailyStat("Codex", codex, Theme.codex)
-                    dailyStat("Grok", grok, Theme.grok)
-                    dailyStat(L("合计"), claude + codex + grok, Theme.tPrimary)
+                    dailyStat(L("合计"), claude + codex, Theme.tPrimary)
                 }
                 if points.isEmpty {
                     dailyEmpty
@@ -905,7 +899,6 @@ private struct QuotaDailyChart: View {
             return [
                 Bar(day: day, tool: "Claude Code", tokens: point.c),
                 Bar(day: day, tool: "Codex", tokens: point.x),
-                Bar(day: day, tool: "Grok", tokens: point.g),
             ]
         }
     }
@@ -919,8 +912,8 @@ private struct QuotaDailyChart: View {
             .foregroundStyle(by: .value(L("工具"), bar.tool))
         }
         .chartForegroundStyleScale(
-            domain: ["Claude Code", "Codex", "Grok"],
-            range: [Theme.claude, Theme.codex, Theme.grok]
+            domain: ["Claude Code", "Codex"],
+            range: [Theme.claude, Theme.codex]
         )
         .chartLegend(position: .top, alignment: .trailing, spacing: 10)
         .chartXAxis {
@@ -987,7 +980,6 @@ private struct QuotaDailyChart: View {
                 .foregroundStyle(Theme.tPrimary)
             hoverRow("Claude Code", point.c, Theme.claude)
             hoverRow("Codex", point.x, Theme.codex)
-            hoverRow("Grok", point.g, Theme.grok)
             Text(L("合计 %@", Fmt.grouped(point.total)))
                 .font(.system(size: Theme.fontSize(8.5), design: .monospaced))
                 .foregroundStyle(Theme.tTertiary)

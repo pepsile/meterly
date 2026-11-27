@@ -6,10 +6,9 @@ struct QuotaDailyPoint: Codable, Identifiable {
     var d: String
     var c: Int
     var x: Int
-    var g: Int
 
     var id: String { d }
-    var total: Int { c + x + g }
+    var total: Int { c + x }
 }
 
 /// 一个额度周期 = 两次「余量 100%」之间。token 已合并所有设备。

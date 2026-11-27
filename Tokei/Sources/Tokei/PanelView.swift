@@ -15,29 +15,10 @@ struct PanelView: View {
     @State private var codexReserveModelsOpen = false
     @State private var codexResetCardsOpen = false
     @State private var geminiModelsOpen = false
-    @State private var cursorModelsOpen = false
-    @State private var zaiModelsOpen = false
-    @State private var grokModelsOpen = false
-    @State private var grokBotModelsOpen = false
-    @State private var qoderCliModelsOpen = false
-    @State private var qoderCliCNModelsOpen = false
-    @State private var hermesModelsOpen = false
     @State private var zcodeModelsOpen = false
-    @State private var mimocodeModelsOpen = false
     @State private var piModelsOpen = false
-    @State private var primeAgentModelsOpen = false
-    @State private var workBuddyModelsOpen = false
-    @State private var workBuddyAIModelsOpen = false
-    @State private var codeBuddyModelsOpen = false
     @State private var deepSeekHarnessModelsOpen = false
     @State private var openCodeModelsOpen = false
-    @State private var qwenCodeModelsOpen = false
-    @State private var kimiCodeModelsOpen = false
-    @State private var museCodeModelsOpen = false
-    @State private var cmdCodeModelsOpen = false
-    @State private var devinModelsOpen = false
-    @State private var miniMaxModelsOpen = false
-    @State private var openClawModelsOpen = false
     @State private var expandedModels: Set<String> = []
     /// 新建的面板从哪一页开始。打开前量尺寸时按面板当前停留的页面临时设置（issue #105），
     /// 离屏截图检查各页面也用它（Tokei --shot out.png --mode settings）；平时恒为卡片页。
@@ -47,71 +28,31 @@ struct PanelView: View {
     @State private var mode: PanelMode = PanelView.initialMode
     @State private var trailProjects: [TrailProject]?
     enum PanelMode: String { case cards, quotaHistory, dashboard, projects, settings }
-    private enum ToolCardPresentation: Equatable {
-        case standard
-        case compactStatus
-    }
     private struct ToolCardItem: Identifiable {
         let id: String
         let name: String
         let visible: Bool
         let active: Bool
         let tint: Color
-        var presentation: ToolCardPresentation = .standard
         let makeContent: () -> AnyView
 
         init(id: String, name: String, visible: Bool, active: Bool, tint: Color,
-             presentation: ToolCardPresentation = .standard, content: @autoclosure @escaping () -> AnyView) {
+             content: @autoclosure @escaping () -> AnyView) {
             self.id = id
             self.name = name
             self.visible = visible
             self.active = active
             self.tint = tint
-            self.presentation = presentation
             makeContent = content
         }
     }
     @AppStorage("showClaude") private var showClaude = true
     @AppStorage("showCodex") private var showCodex = true
     @AppStorage("showGemini") private var showGemini = true
-    @AppStorage("showCursor") private var showCursor = false
-    @AppStorage("showZed") private var showZed = false
-    @AppStorage("showSub2API") private var showSub2API = false
-    @AppStorage("showZai") private var showZai = false
-    @AppStorage("showGrok") private var showGrok = true
-    @AppStorage("showGrokBot") private var showGrokBot = true
-    @AppStorage("showDoubaoWork") private var showDoubaoWork = true
-    @AppStorage("showQoderIde") private var showQoder = true
-    @AppStorage("showQoderWork") private var showQoderWork = true
-    @AppStorage("showQoderCli") private var showQoderCli = true
-    @AppStorage("showQoderCliCN") private var showQoderCliCN = true
-    @AppStorage("showHermes") private var showHermes = true
     @AppStorage("showZcode") private var showZcode = true
-    @AppStorage("showMimoCode") private var showMimoCode = true
-    @AppStorage("showOpenClaw") private var showOpenClaw = true
     @AppStorage("showPi") private var showPi = true
-    @AppStorage("showPrimeAgent") private var showPrimeAgent = true
-    @AppStorage("showWorkBuddy") private var showWorkBuddy = true
-    @AppStorage("showWorkBuddyAI") private var showWorkBuddyAI = true
-    @AppStorage("showCodeBuddy") private var showCodeBuddy = true
     @AppStorage("showDeepSeekHarness") private var showDeepSeekHarness = true
     @AppStorage("showOpenCode") private var showOpenCode = true
-    @AppStorage("showQwenCode") private var showQwenCode = true
-    @AppStorage("showQwenWork") private var showQwenWork = true
-    @AppStorage("showKimiCode") private var showKimiCode = true
-    @AppStorage("showMuseCode") private var showMuseCode = true
-    @AppStorage("showCmdCode") private var showCmdCode = true
-    @AppStorage("showCopilot") private var showCopilot = true
-    @AppStorage("showDevin") private var showDevin = true
-    @AppStorage("showMiniMax") private var showMiniMax = true
-    /// 默认关闭：Grok 额度只读本地日志；开启后才用登录凭据请求实时账单接口。
-    @AppStorage("grokLiveQuotaEnabled") private var grokLiveQuotaEnabled = false
-    /// 默认关闭：显式授权后复用 Grok Bot 或 Cursor 登录态查询官方额度。
-    @AppStorage("grokBotQuotaEnabled") private var grokBotQuotaEnabled = false
-    /// 默认关闭：开启后仅查询千问办公桌面端暴露在本机回环地址上的额度接口。
-    @AppStorage("qwenWorkQuotaEnabled") private var qwenWorkQuotaEnabled = false
-    @AppStorage("doubaoWorkQuotaEnabled") private var doubaoWorkQuotaEnabled = false
-    /// 默认关闭：仅在 Desktop 缓存不可用时复用 Claude Code CLI 登录态查询官方额度。
     @AppStorage("claudeCLIQuotaEnabled") private var claudeCLIQuotaEnabled = false
     @AppStorage(ActivityReporter.enabledKey) private var activityStatisticsEnabled = true
     /// 菜单栏额度来源（与显示卡片独立），每项是一个具体窗口。
@@ -121,9 +62,6 @@ struct PanelView: View {
     @AppStorage(MenuBarQuotaSource.claudeFable.defaultsKey) private var menuBarQuotaClaudeFable = false
     @AppStorage(MenuBarQuotaSource.codex5h.defaultsKey) private var menuBarQuotaCodex5h = false
     @AppStorage(MenuBarQuotaSource.codexWeek.defaultsKey) private var menuBarQuotaCodexWeek = true
-    @AppStorage(MenuBarQuotaSource.kimi5h.defaultsKey) private var menuBarQuotaKimi5h = false
-    @AppStorage(MenuBarQuotaSource.kimiSubscription.defaultsKey) private var menuBarQuotaKimiSubscription = false
-    @AppStorage(MenuBarQuotaSource.grok.defaultsKey) private var menuBarQuotaGrok = false
     @AppStorage(MenuBarQuotaSource.antigravityGeminiWeek.defaultsKey) private var menuBarQuotaAntigravityGeminiWeek = false
     @AppStorage(MenuBarQuotaSource.antigravityGemini5h.defaultsKey) private var menuBarQuotaAntigravityGemini5h = false
     @AppStorage(MenuBarQuotaSource.antigravityClaudeGPTWeek.defaultsKey) private var menuBarQuotaAntigravityClaudeGPTWeek = false
@@ -135,32 +73,14 @@ struct PanelView: View {
     private var toolVisibility: UsageToolVisibility {
         UsageToolVisibility(
             claude: showClaude, codex: showCodex, gemini: showGemini,
-            cursor: showCursor, zed: showZed, sub2api: showSub2API, zai: showZai,
-            grok: showGrok,
-            grokBot: showGrokBot,
-            doubaoWork: showDoubaoWork,
-            qoder: showQoder, qoderwork: showQoderWork, qodercli: showQoderCli,
-            qodercliCN: showQoderCliCN,
-            hermes: showHermes, zcode: showZcode, mimocode: showMimoCode,
-            openclaw: showOpenClaw, pi: showPi, primeAgent: showPrimeAgent,
-            workbuddy: showWorkBuddy, workbuddyAI: showWorkBuddyAI,
-            codebuddy: showCodeBuddy,
-            deepseekHarness: showDeepSeekHarness,
-            opencode: showOpenCode, qwencode: showQwenCode, kimicode: showKimiCode,
-            musecode: showMuseCode, cmdcode: showCmdCode, copilot: showCopilot,
-            devin: showDevin, minimax: showMiniMax
+            zcode: showZcode, pi: showPi, deepseekHarness: showDeepSeekHarness,
+            opencode: showOpenCode
         )
     }
 
     private var visibleCount: Int {
-        [showClaude, showCodex, showGemini, showCursor, showZed, showSub2API, showZai,
-         showGrok, showGrokBot, showDoubaoWork, showQoder, showQoderWork, showQoderCli, showQoderCliCN, showHermes,
-         showZcode, showMimoCode,
-         showOpenClaw, showPi, showWorkBuddy, showWorkBuddyAI, showDeepSeekHarness,
-         showCodeBuddy,
-         showOpenCode, showQwenCode,
-         showQwenWork, showKimiCode, showMuseCode, showCmdCode, showCopilot, showPrimeAgent, showDevin,
-         showMiniMax].filter { $0 }.count
+        [showClaude, showCodex, showGemini, showZcode, showPi,
+         showDeepSeekHarness, showOpenCode].filter { $0 }.count
     }
     private var hasMultipleDevices: Bool { store.syncEnabled && !store.peers.isEmpty }
     private var useWide: Bool { visibleCount > 2 }
@@ -435,41 +355,10 @@ struct PanelView: View {
     private func toolCards(for u: Usage) -> [ToolCardItem] {
         let cr = u.claude.ranges.get(sel), xr = u.codex.ranges.get(sel)
         let geminiRange = u.gemini.ranges.get(sel)
-        let kr = u.grok.ranges.get(sel)
-        let grokBotDisplay: (key: RangeKey, range: QoderRange, usage: TokenUsageRange) = {
-            let selected = u.grokBot.ranges.get(sel)
-            let selectedUsage = u.grokBot.quota.usage?.ranges.get(sel) ?? TokenUsageRange()
-            if selected.sessions > 0 || selected.calls > 0 || selected.turns > 0 ||
-                selectedUsage.totalTokens > 0 || selectedUsage.requests > 0 {
-                return (sel, selected, selectedUsage)
-            }
-            for key in [RangeKey.today, .yesterday, .week, .lastWeek, .month, .year, .all]
-                where key != sel {
-                let candidate = u.grokBot.ranges.get(key)
-                let candidateUsage = u.grokBot.quota.usage?.ranges.get(key) ?? TokenUsageRange()
-                if candidate.sessions > 0 || candidate.calls > 0 || candidate.turns > 0 ||
-                    candidateUsage.totalTokens > 0 || candidateUsage.requests > 0 {
-                    return (key, candidate, candidateUsage)
-                }
-            }
-            return (sel, selected, selectedUsage)
-        }()
-        let qr = u.qoder.ranges.get(sel), qwr = u.qoderwork.ranges.get(sel)
-        let qclir = u.qodercli.ranges.get(sel), qclicnr = u.qodercliCN.ranges.get(sel)
-        let hr = u.hermes.ranges.get(sel)
-        let zr = u.zcode.ranges.get(sel), mr = u.mimocode.ranges.get(sel)
-        let lr = u.openclaw.ranges.get(sel), pr = u.pi.ranges.get(sel)
-        let par = u.prime_agent.ranges.get(sel)
-        let wr = u.workbuddy.ranges.get(sel), wair = u.workbuddyAI.ranges.get(sel)
-        let cbr = u.codebuddy.ranges.get(sel)
+        let zr = u.zcode.ranges.get(sel)
+        let pr = u.pi.ranges.get(sel)
         let or = u.opencode.ranges.get(sel)
         let dshr = u.deepseekHarness.ranges.get(sel)
-        let cursorUsage = u.cursor.usage?.ranges.get(sel) ?? TokenUsageRange()
-        let zaiUsage = u.zai.usage?.ranges.get(sel) ?? TokenUsageRange()
-        let qcr = u.qwencode.ranges.get(sel), kcr = u.kimicode.ranges.get(sel)
-        let mcr = u.musecode.ranges.get(sel), ccr = u.cmdcode.ranges.get(sel)
-        let cpr = u.copilot.ranges.get(sel)
-        let dvr = u.devin.ranges.get(sel), mmr = u.minimax.ranges.get(sel)
         return [
             ToolCardItem(id: "claude", name: "Claude", visible: showClaude,
                          active: cr.sessions > 0 || u.claude.q5 != nil ||
@@ -484,103 +373,10 @@ struct PanelView: View {
                          active: geminiRange.hasUsage,
                          tint: Theme.gemini,
                          content: AnyView(geminiBlock(geminiRange, quota: u.antigravity))),
-            ToolCardItem(id: "cursor", name: "Cursor", visible: showCursor,
-                         active: cursorUsage.totalTokens > 0 || cursorUsage.requests > 0,
-                         tint: Theme.cursor,
-                         presentation: cursorUsage.totalTokens > 0 ? .standard : .compactStatus,
-                         content: AnyView(providerQuotaBlock(
-                            "Cursor", quota: u.cursor, usage: cursorUsage,
-                            modelsOpen: $cursorModelsOpen, tint: Theme.cursor,
-                            toolID: "cursor",
-                            setupHint: L("请确认 Cursor.app 已登录；Tokei 会复用其本地登录态读取额度。")))),
-            ToolCardItem(id: "zed", name: "Zed", visible: showZed, active: showZed,
-                         tint: Theme.zed, presentation: .compactStatus,
-                         content: AnyView(providerQuotaBlock(
-                            "Zed", quota: u.zed, tint: Theme.zed,
-                            setupHint: L("请先在 Zed 中登录 GitHub，再到设置的「Provider 额度」中授权读取登录态。")))),
-            ToolCardItem(id: "sub2api", name: "Sub2API", visible: showSub2API, active: showSub2API,
-                         tint: Theme.sub2api, presentation: .compactStatus,
-                         content: AnyView(providerQuotaBlock(
-                            "Sub2API", quota: u.sub2api, tint: Theme.sub2api,
-                            setupHint: L("请在设置的「Provider 额度」中保存 Base URL 与 Group API Key。")))),
-            ToolCardItem(id: "zai", name: "z.ai / GLM", visible: showZai,
-                         active: u.zai.available || zaiUsage.totalTokens > 0,
-                         tint: Theme.zai,
-                         presentation: zaiUsage.totalTokens > 0 ? .standard : .compactStatus,
-                         content: AnyView(providerQuotaBlock(
-                            "z.ai / GLM", quota: u.zai, usage: zaiUsage,
-                            modelsOpen: $zaiModelsOpen, tint: Theme.zai,
-                            toolID: "zai",
-                            setupHint: L("请在设置的「Provider 额度」中选择区域并保存 API Key。")))),
-            ToolCardItem(id: "grok", name: "Grok", visible: showGrok,
-                         active: kr.sessions > 0 || kr.usage_calls > 0 || u.grok.pct != nil,
-                         tint: Theme.grok,
-                         content: AnyView(grokBlock(u.grok, kr))),
-            ToolCardItem(id: "grok-bot", name: "Grok Bot", visible: showGrokBot,
-                         active: grokBotDisplay.range.sessions > 0 ||
-                             grokBotDisplay.range.calls > 0 ||
-                             grokBotDisplay.usage.totalTokens > 0 ||
-                             grokBotDisplay.usage.requests > 0 ||
-                             u.grokBot.quota.available,
-                         tint: Theme.grokBot,
-                         presentation: grokBotDisplay.range.sessions == 0 &&
-                             grokBotDisplay.range.calls == 0 &&
-                             grokBotDisplay.range.turns == 0 &&
-                             grokBotDisplay.usage.totalTokens == 0 &&
-                             grokBotDisplay.usage.requests == 0 &&
-                             u.grokBot.quota.available
-                             ? .compactStatus : .standard,
-                         content: AnyView(grokBotBlock(
-                            u.grokBot, grokBotDisplay.range, grokBotDisplay.usage,
-                            displayedRange: grokBotDisplay.key))),
-            ToolCardItem(id: "doubaowork", name: "Doubao Work", visible: showDoubaoWork,
-                         active: u.doubaoWork.hasActivity, tint: Theme.doubaoWork,
-                         content: AnyView(doubaoWorkBlock(u.doubaoWork.ranges.get(sel)))),
-            ToolCardItem(id: "qoder", name: "Qoder Desktop", visible: showQoder,
-                         active: qr.calls > 0 || qr.in + qr.cached + qr.out > 0,
-                         tint: Theme.qoder, content: AnyView(qoderIdeBlock(u.qoder, qr))),
-            ToolCardItem(id: "qoderwork", name: "QoderWork", visible: showQoderWork,
-                         active: qwr.calls > 0 || qwr.totalTokens > 0,
-                         tint: Theme.qoderwork, content: AnyView(qoderworkBlock(u.qoderwork, qwr))),
-            ToolCardItem(id: "qodercli", name: "Qoder CLI", visible: showQoderCli,
-                         active: qclir.calls > 0 || qclir.totalTokens > 0,
-                         tint: Theme.qodercli, content: AnyView(qodercliBlock(
-                            u.qodercli, qclir, name: "Qoder CLI", toolID: "qodercli",
-                            tint: Theme.qodercli, modelsOpen: $qoderCliModelsOpen))),
-            ToolCardItem(id: "qodercli_cn", name: "Qoder CN", visible: showQoderCliCN,
-                         active: qclicnr.calls > 0 || qclicnr.totalTokens > 0,
-                         tint: Theme.qodercliCN, content: AnyView(qodercliBlock(
-                            u.qodercliCN, qclicnr, name: "Qoder CN", toolID: "qodercli_cn",
-                            tint: Theme.qodercliCN, modelsOpen: $qoderCliCNModelsOpen))),
-            ToolCardItem(id: "hermes", name: "Hermes", visible: showHermes, active: hr.sessions > 0,
-                         tint: Theme.hermes, content: AnyView(hermesBlock(hr, modelsOpen: $hermesModelsOpen))),
             ToolCardItem(id: "zcode", name: "ZCode", visible: showZcode, active: zr.sessions > 0,
                          tint: Theme.zcode, content: AnyView(tokenUsageBlock(title: "ZCode", zr, tint: Theme.zcode, modelsOpen: $zcodeModelsOpen, toolID: "zcode"))),
-            ToolCardItem(id: "mimocode", name: "MiMoCode", visible: showMimoCode, active: mr.sessions > 0,
-                         tint: Theme.mimocode, content: AnyView(tokenUsageBlock(title: "MiMoCode", mr, tint: Theme.mimocode, modelsOpen: $mimocodeModelsOpen, toolID: "mimocode"))),
-            ToolCardItem(id: "openclaw", name: "OpenClaw", visible: showOpenClaw,
-                         active: lr.tasks > 0 || lr.in + lr.out + lr.cr + lr.cw + lr.reason > 0,
-                         tint: Theme.openclaw, content: AnyView(openclawBlock(lr, modelsOpen: $openClawModelsOpen))),
             ToolCardItem(id: "pi", name: "Pi", visible: showPi, active: pr.sessions > 0,
                          tint: Theme.pi, content: AnyView(tokenUsageBlock(title: "Pi Coding Agent", pr, tint: Theme.pi, modelsOpen: $piModelsOpen, toolID: "pi"))),
-            ToolCardItem(id: "prime_agent", name: "Prime Agent", visible: showPrimeAgent, active: par.sessions > 0,
-                         tint: Theme.primeAgent, content: AnyView(tokenUsageBlock(title: "Prime Agent", par, tint: Theme.primeAgent, modelsOpen: $primeAgentModelsOpen, toolID: "prime_agent"))),
-            ToolCardItem(id: "workbuddy", name: "WorkBuddy", visible: showWorkBuddy, active: wr.sessions > 0,
-                         tint: Theme.workbuddy, content: AnyView(tokenUsageBlock(title: "WorkBuddy", wr, tint: Theme.workbuddy, modelsOpen: $workBuddyModelsOpen, showsCredits: true, toolID: "workbuddy"))),
-            ToolCardItem(id: "workbuddy-ai", name: "WorkBuddy Intl.",
-                         visible: showWorkBuddyAI, active: wair.sessions > 0,
-                         tint: Theme.workbuddyAI,
-                         content: AnyView(tokenUsageBlock(
-                            title: "WorkBuddy Intl.", wair, tint: Theme.workbuddyAI,
-                            modelsOpen: $workBuddyAIModelsOpen, showsCredits: true,
-                            toolID: "workbuddy-ai"))),
-            ToolCardItem(id: "codebuddy", name: "CodeBuddy", visible: showCodeBuddy,
-                         active: cbr.sessions > 0 || cbr.totalTokens > 0 || cbr.credits > 0,
-                         tint: Theme.codebuddy,
-                         content: AnyView(tokenUsageBlock(
-                            title: "CodeBuddy", cbr, tint: Theme.codebuddy,
-                            modelsOpen: $codeBuddyModelsOpen, showsCost: false,
-                            showsCredits: true, toolID: "codebuddy"))),
             ToolCardItem(id: "deepseek_harness", name: "DeepSeek Harness", visible: showDeepSeekHarness,
                          active: dshr.sessions > 0, tint: Theme.deepseekHarness,
                          content: AnyView(tokenUsageBlock(title: "DeepSeek Harness", dshr,
@@ -590,32 +386,6 @@ struct PanelView: View {
                                                           toolID: "deepseek_harness"))),
             ToolCardItem(id: "opencode", name: "OpenCode", visible: showOpenCode, active: or.sessions > 0,
                          tint: Theme.opencode, content: AnyView(tokenUsageBlock(title: "OpenCode", or, tint: Theme.opencode, modelsOpen: $openCodeModelsOpen, toolID: "opencode"))),
-            ToolCardItem(id: "qwencode", name: "Qwen Code", visible: showQwenCode, active: qcr.sessions > 0,
-                         tint: Theme.qwencode, content: AnyView(tokenUsageBlock(title: "Qwen Code", qcr, tint: Theme.qwencode, modelsOpen: $qwenCodeModelsOpen, toolID: "qwencode"))),
-            ToolCardItem(id: "qwenwork", name: L("千问办公"), visible: showQwenWork,
-                         active: qwenWorkQuotaEnabled || u.qwenwork.available ||
-                             u.qwenwork.remaining != nil || !u.qwenwork.segments.isEmpty ||
-                             u.qwenwork.shared != nil,
-                         tint: Theme.qwenwork, content: AnyView(qwenWorkBlock(u.qwenwork))),
-            ToolCardItem(id: "devin", name: "Devin", visible: showDevin,
-                         active: dvr.sessions > 0 || u.devin.quota.available,
-                         tint: Theme.devin,
-                         content: AnyView(devinBlock(dvr, quota: u.devin.quota))),
-            ToolCardItem(id: "minimax", name: "MiniMax Code", visible: showMiniMax,
-                         active: mmr.sessions > 0 || u.minimax.quota.available,
-                         tint: Theme.minimax,
-                         content: AnyView(miniMaxBlock(mmr, quota: u.minimax.quota))),
-            ToolCardItem(id: "kimicode", name: "Kimi Code", visible: showKimiCode,
-                         active: kcr.sessions > 0 || u.kimicode.hasQuota || u.kimicode.hasStaleQuota,
-                         tint: Theme.kimicode, content: AnyView(kimiCodeBlock(u.kimicode, kcr))),
-            ToolCardItem(id: "musecode", name: "Muse Code", visible: showMuseCode, active: mcr.sessions > 0,
-                         tint: Theme.musecode, content: AnyView(tokenUsageBlock(title: "Muse Code", mcr, tint: Theme.musecode, modelsOpen: $museCodeModelsOpen, reasonIncludedInOutput: true, toolID: "musecode"))),
-            ToolCardItem(id: "cmdcode", name: "Command Code", visible: showCmdCode, active: ccr.sessions > 0,
-                         tint: Theme.cmdcode, content: AnyView(tokenUsageBlock(title: "Command Code", ccr, tint: Theme.cmdcode, modelsOpen: $cmdCodeModelsOpen, toolID: "cmdcode"))),
-            ToolCardItem(id: "copilot", name: "GitHub Copilot", visible: showCopilot,
-                         active: cpr.sessions > 0 || cpr.credits > 0,
-                         tint: Theme.copilot,
-                         content: AnyView(copilotOutputBlock(cpr))),
         ]
     }
 
@@ -646,8 +416,7 @@ struct PanelView: View {
     }
 
     private func cardContentIdentity(for item: ToolCardItem) -> String {
-        let presentation = item.presentation == .compactStatus ? "compact" : "standard"
-        return "\(item.id):\(presentation):\(sel.rawValue):\(store.syncEnabled):\(store.showAllDevices)"
+        "\(item.id):\(sel.rawValue):\(store.syncEnabled):\(store.showAllDevices)"
     }
 
     // MARK: - Claude 卡片
@@ -802,69 +571,6 @@ struct PanelView: View {
         }
     }
 
-    // MARK: - Kimi Code 卡片
-    // 额度来自官方 usages 接口,登录态由 Kimi Code CLI 自己刷新(有效期很短),
-    // 因此这里必须能表达"读数已过期",而不是把上一次的百分比一直显示下去。
-    @ViewBuilder
-    func kimiCodeBlock(_ x: KimiCodeStat, _ r: TokenUsageRange) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("Kimi Code", tint: Theme.kimicode, sessions: r.sessions, toolID: "kimicode")
-            if r.sessions > 0 {
-                CostHeadline(value: Fmt.human(r.in + r.out + r.cr + r.cw + r.reason),
-                             caption: L("%@ 总量", sel.label), tint: Theme.kimicode)
-                metricGrid([], hit: r.hit, extra: tokenUsageMetrics(r), tint: Theme.kimicode)
-                if !r.models.isEmpty {
-                    tokenModelDisclosure(r.models, open: $kimiCodeModelsOpen, tint: Theme.kimicode)
-                }
-            } else if x.hasQuota {
-                usageEmptyHint(recent: recentUsageHint { key in
-                    let range = x.ranges.get(key)
-                    return range.in + range.out + range.cr + range.cw + range.reason
-                })
-            } else {
-                emptyHint
-            }
-            if x.hasQuota || x.hasStaleQuota {
-                thinDivider
-            }
-            if let p5 = x.p5 {
-                quotaRow(title: L("5h 剩余"), pct: 100 - p5, reset: x.r5,
-                         tint: Theme.kimicode, stale: x.p5_stale == true)
-            }
-            if let pw = x.pw {
-                // 接口只给了这一档的重置时刻,没有说周期是周还是月,所以标题不写周期名。
-                quotaRow(title: L("订阅额度剩余"), pct: 100 - pw, reset: x.rw,
-                         tint: Theme.kimicode, stale: x.pw_stale == true)
-            }
-            if x.hasStaleQuota {
-                staleQuotaFootnote(
-                    updated: x.q_updated,
-                    help: L("Kimi Code 的登录态很快到期,过期后 Tokei 不再查询官方额度,也不会代它刷新。在 Kimi Code 里发一条消息即可让它自行刷新,额度随后恢复更新。"))
-            }
-            if let plan = x.plan, !plan.isEmpty {
-                HStack {
-                    Text("plan").font(.system(size: Theme.fontSize(11))).foregroundStyle(Theme.tTertiary)
-                    Spacer()
-                    Text(plan.replacingOccurrences(of: "LEVEL_", with: ""))
-                        .font(.system(size: Theme.fontSize(10), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Theme.tSecondary)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(Theme.kimicode.opacity(0.16)))
-                }
-            }
-            if r.sessions > 0 && !x.hasQuota && !x.hasStaleQuota {
-                thinDivider
-                quotaStateNotice(
-                    title: L("暂未获取到额度数据"),
-                    detail: L("用量统计不受影响；登录 Kimi Code 后会自动展示官方额度。"),
-                    source: L("Kimi Code 本地登录态"),
-                    updated: nil,
-                    tint: Theme.kimicode
-                )
-            }
-        }
-    }
-
     @ViewBuilder
     func codexResetCardsRow(_ cards: CodexResetCards) -> some View {
         let expirations = cards.expires.sorted()
@@ -995,134 +701,6 @@ struct PanelView: View {
         }
     }
 
-    /// Devin 的两个来源互不相干，卡片上也分开呈现：上半是 CLI 会话库里的
-    /// 本地 token，下半是桌面端启动时写下的套餐额度。任何一半有数据就画那一半。
-    func devinBlock(_ r: TokenUsageRange, quota: ProviderQuotaStat) -> some View {
-        tokenAndQuotaBlock(
-            title: "Devin", toolID: "devin", tint: Theme.devin, r, quota: quota,
-            modelsOpen: $devinModelsOpen,
-            emptyHint: L("请打开一次 Devin 桌面端并登录，它会把套餐额度写入本地；")
-                + L("Token 统计来自 Devin CLI 的会话库。"))
-    }
-
-    /// MiniMax Code：token 来自桌面端的本地库，额度要用户在设置里填 Token Plan Key
-    /// 才会联网查询；没填就只画 token，不催。
-    func miniMaxBlock(_ r: TokenUsageRange, quota: ProviderQuotaStat) -> some View {
-        tokenAndQuotaBlock(
-            title: "MiniMax Code", toolID: "minimax", tint: Theme.minimax, r, quota: quota,
-            modelsOpen: $miniMaxModelsOpen,
-            emptyHint: L("Token 统计来自 MiniMax Code 桌面端的本地数据库；")
-                + L("在设置 → Provider 额度 填入 Token Plan Key 可显示 5 小时与周额度。"))
-    }
-
-    private func tokenAndQuotaBlock(
-        title: String, toolID: String, tint: Color, _ r: TokenUsageRange,
-        quota: ProviderQuotaStat, modelsOpen: Binding<Bool>, emptyHint: String
-    ) -> some View {
-        let hasUsage = r.sessions > 0
-        return VStack(alignment: .leading, spacing: 11) {
-            cardHead(title, tint: tint, sessions: r.sessions, toolID: toolID)
-            if hasUsage {
-                CostHeadline(value: Fmt.human(r.totalTokens),
-                             caption: L("%@ 总量", sel.label), tint: tint)
-                metricGrid([.init("dollarsign.circle", L("≈成本"), estimatedCostLabel(r))],
-                           hit: r.hit, extra: tokenUsageMetrics(r) + perfMetrics(r.perf), tint: tint)
-                unpricedModelsNote(r.models)
-                if !r.models.isEmpty {
-                    tokenModelDisclosure(r.models, open: modelsOpen, tint: tint, perf: r.perf)
-                }
-            }
-            if quota.available {
-                if hasUsage { thinDivider }
-                providerQuotaContent(quota, tint: tint)
-            } else if !hasUsage {
-                Text(emptyHint)
-                    .font(.system(size: Theme.fontSize(10)))
-                    .foregroundStyle(Theme.tTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    // MARK: - CodexBar-compatible quota providers
-    @ViewBuilder
-    func providerQuotaBlock(
-        _ title: String,
-        quota: ProviderQuotaStat,
-        usage: TokenUsageRange? = nil,
-        modelsOpen: Binding<Bool>? = nil,
-        tint: Color,
-        toolID: String? = nil,
-        range: RangeKey? = nil,
-        setupHint: String
-    ) -> some View {
-        let rangeData = usage ?? TokenUsageRange()
-        let hasUsage = rangeData.totalTokens > 0 || rangeData.requests > 0
-        VStack(alignment: .leading, spacing: 11) {
-            cardHeadPlain(title, tint: tint, toolID: hasUsage ? toolID : nil, range: range)
-            if hasUsage {
-                providerTokenUsageContent(rangeData, modelsOpen: modelsOpen, tint: tint)
-            }
-            if quota.available {
-                if hasUsage { thinDivider }
-                providerQuotaContent(quota, tint: tint)
-            } else if !hasUsage {
-                Text(setupHint)
-                    .font(.system(size: Theme.fontSize(10)))
-                    .foregroundStyle(Theme.tTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    func providerTokenUsageContent(
-        _ r: TokenUsageRange,
-        modelsOpen: Binding<Bool>?,
-        tint: Color,
-        periodLabel: String? = nil
-    ) -> some View {
-        var top: [Metric] = []
-        if r.cost > 0 {
-            top.append(.init("dollarsign.circle", L("API 价"), String(format: "$%.2f", r.cost)))
-        }
-        if r.requests > 0 {
-            top.append(.init("arrow.triangle.2.circlepath", L("请求"), Fmt.human(r.requests)))
-        }
-        var details: [Metric] = []
-        if r.hasComponents {
-            details = [
-                .init("arrow.down", L("输入"), Fmt.human(r.in)),
-                .init("arrow.up", L("输出"), Fmt.human(r.out)),
-            ]
-            if r.cr > 0 { details.append(.init("bolt.fill", L("缓存读"), Fmt.human(r.cr))) }
-            if r.cw > 0 {
-                details.append(.init("square.stack.3d.up.fill", L("缓存写"), Fmt.human(r.cw)))
-            }
-            if r.reason > 0 { details.append(.init("brain", L("推理"), Fmt.human(r.reason))) }
-        }
-        return VStack(alignment: .leading, spacing: 9) {
-            CostHeadline(
-                value: Fmt.human(r.totalTokens),
-                caption: L("%@ 账号总量", r.coverage.map { L10n.data($0) } ?? periodLabel ?? sel.label),
-                tint: tint
-            )
-            Text(L("账号级用量 · 单列统计，避免与本地工具日志重复计算"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-            if !top.isEmpty || !details.isEmpty {
-                metricGrid(top, hit: r.hit, extra: details, tint: tint)
-            }
-            if !r.models.isEmpty, let modelsOpen {
-                tokenModelDisclosure(
-                    r.models,
-                    open: modelsOpen,
-                    tint: tint,
-                    periodLabel: periodLabel
-                )
-            }
-        }
-    }
-
     @ViewBuilder
     func providerQuotaContent(_ quota: ProviderQuotaStat, tint: Color) -> some View {
         if quota.plan != nil || quota.account != nil {
@@ -1224,845 +802,20 @@ struct PanelView: View {
         return L10n.data(detail.value)
     }
 
-    @ViewBuilder
-    func doubaoWorkBlock(_ r: DoubaoWorkRange) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("Doubao Work", tint: Theme.doubaoWork, toolID: "doubaowork")
-            if let quota = store.usage?.doubaoWork.quota, !quota.windows.isEmpty {
-                ForEach(quota.windows.sorted { $0.window_type < $1.window_type }, id: \.window_type) { window in
-                    if window.less_than_one_percent && !window.hasReset() {
-                        HStack {
-                            Text(window.label).foregroundStyle(Theme.tSecondary)
-                            Spacer()
-                            Text(L("已用 <1%"))
-                            if let reset = window.reset {
-                                Text("· \(Fmt.reset(reset))")
-                                    .foregroundStyle(Theme.tTertiary)
-                            }
-                        }
-                        .font(.system(size: Theme.fontSize(11)))
-                        .opacity(quota.isFresh() ? 1 : 0.65)
-                    } else {
-                        quotaRow(title: L("%@剩余", window.label), pct: window.remaining,
-                                 reset: window.reset, tint: Theme.doubaoWork,
-                                 stale: !quota.isFresh() || window.hasReset())
-                    }
-                }
-                HStack {
-                    Text(DoubaoWorkStat.activityLabel(for: sel))
-                    Spacer()
-                    Text(Fmt.human(r.sessions)).monospacedDigit()
-                }
-                .font(.system(size: Theme.fontSize(10)))
-                .foregroundStyle(Theme.tSecondary)
-                if !quota.isFresh() {
-                    Text(L("上次读取的额度，等待刷新"))
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                }
-            } else {
-                CostHeadline(value: Fmt.human(r.sessions),
-                             caption: DoubaoWorkStat.activityLabel(for: sel), tint: Theme.doubaoWork)
-            }
-            Button { DoubaoWorkQuotaBridge.shared.connect() } label: {
-                Label(L("连接豆包账号查看额度"), systemImage: "person.crop.circle")
-                    .font(.system(size: Theme.fontSize(10)))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.doubaoWork)
-            Text(store.usage?.doubaoWork.displaySourceCaption ?? DoubaoWorkStat.sourceCaption)
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: - Grok Bot 卡片
-    @ViewBuilder
-    func grokBotBlock(
-        _ stat: GrokBotStat,
-        _ r: QoderRange,
-        _ usage: TokenUsageRange,
-        displayedRange: RangeKey
-    ) -> some View {
-        let hasActivity = r.sessions > 0 || r.calls > 0 || r.turns > 0
-        let hasUsage = usage.totalTokens > 0 || usage.requests > 0
-        let usageStatus = stat.quota.usage_fetch?.status
-        let quotaUpdated = stat.quota.available && !stat.quota.stale && stat.quota.source == "grok-bot-api"
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("Grok Bot", tint: Theme.grokBot,
-                     sessions: r.sessions > 0 ? r.sessions : usage.sessions,
-                     toolID: (hasActivity || hasUsage) ? "grok-bot" : nil,
-                     range: displayedRange)
-            if hasUsage {
-                if displayedRange != sel {
-                    Text(L("%@暂无活动，显示%@最近记录", sel.label, displayedRange.label))
-                        .font(.system(size: Theme.fontSize(9.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                }
-                providerTokenUsageContent(
-                    usage,
-                    modelsOpen: $grokBotModelsOpen,
-                    tint: Theme.grokBot,
-                    periodLabel: displayedRange.label
-                )
-                if usageStatus == "unavailable" {
-                    Text(L("官方用量暂未更新 · 显示已保存的记录"))
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                } else if !stat.quota.stale && usageStatus == "partial" {
-                    Text(L("本次官方用量明细可能不全"))
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                }
-                if hasActivity {
-                    Text(L("本地记录 · %@ 条消息 · %@ 次响应", r.turns, r.calls))
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                }
-            } else if hasActivity {
-                if displayedRange != sel {
-                    Text(L("%@暂无活动，显示%@最近记录", sel.label, displayedRange.label))
-                        .font(.system(size: Theme.fontSize(9.5)))
-                        .foregroundStyle(Theme.tTertiary)
-                }
-                CostHeadline(
-                    value: Fmt.human(r.calls > 0 ? r.calls : r.turns),
-                    caption: L("%@ 响应", displayedRange.label),
-                    tint: Theme.grokBot
-                )
-                metricGrid({
-                    var items: [Metric] = [
-                        .init("bubble.left", L("你的消息"), Fmt.human(r.turns)),
-                        .init("sparkles", L("响应"), Fmt.human(r.calls)),
-                    ]
-                    if r.tools > 0 {
-                        items.append(.init("wrench.and.screwdriver", L("工具调用"), Fmt.human(r.tools)))
-                    }
-                    if r.duration > 0 {
-                        items.append(.init("clock", L("活跃"), Fmt.duration(r.duration * 1000)))
-                    }
-                    return items
-                }(), tint: Theme.grokBot)
-            } else if !stat.quota.available {
-                emptyHint
-            }
-            if !hasUsage && (hasActivity || quotaUpdated) {
-                Text(grokBotActivityCaption(stat.quota))
-                    .font(.system(size: Theme.fontSize(8.5)))
-                    .foregroundStyle(Theme.tTertiary)
-            }
-            if stat.quota.available {
-                if hasActivity || hasUsage { thinDivider }
-                providerQuotaContent(stat.quota, tint: Theme.grokBot)
-            } else if grokBotQuotaEnabled {
-                Text(GrokBotHelperManager.isBackgroundAccessBlocked
-                     ? L("为避免系统授权弹窗，已暂停后台查询；历史统计保留")
-                     : L("官方数据暂时不可用，Tokei 将自动重试"))
-                    .font(.system(size: Theme.fontSize(9)))
-                    .foregroundStyle(Theme.tTertiary)
-            }
-            if grokBotQuotaEnabled && GrokBotHelperManager.needsReauthorization {
-                grokBotReauthorizePrompt
-            }
-        }
-    }
-
-    private func grokBotActivityCaption(_ quota: ProviderQuotaStat) -> String {
-        if !quota.available && !grokBotQuotaEnabled {
-            return L("本地活动 · 授权后显示官方 Token、模型和成本")
-        }
-        if quota.available && !quota.stale && quota.source == "grok-bot-api" {
-            return quota.usage_fetch?.status == "complete"
-                ? L("额度已更新 · 该时段暂无官方用量记录")
-                : L("额度已更新 · 该时段用量明细暂不可用")
-        }
-        return L("本地活动 · 该时段用量明细暂不可用")
-    }
-
-    /// 授权助手有新版时直接在卡片上提示：换新版要重新授权一次，不能指望用户自己去设置里找。
-    /// 正常旧助手保留授权；已知会弹窗的旧助手暂停后台访问，等待用户主动授权更新。
-    private var grokBotReauthorizePrompt: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "key.fill")
-                .font(.system(size: Theme.fontSize(9)))
-                .foregroundStyle(Theme.grokBot)
-            Text(grokBotAuthorizationResult.isEmpty
-                 ? L("授权助手需要更新：请主动重新授权，后台不会弹出授权窗口")
-                 : grokBotAuthorizationResult)
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button(grokBotAuthorizing ? L("等待授权…") : L("重新授权")) {
-                authorizeGrokBotQuota()
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: Theme.fontSize(9), weight: .semibold))
-            .foregroundStyle(Theme.grokBot)
-            .disabled(grokBotAuthorizing)
-        }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.grokBot.opacity(0.08)))
-    }
-
-    // MARK: - Grok 卡片
-    @ViewBuilder
-    func grokBlock(_ g: GrokStat, _ r: GrokRange) -> some View {
-        let hasUsage = r.sessions > 0 || r.usage_calls > 0
-        let quotaState = SubscriptionQuotaState.resolve([
-            (value: g.pct, stale: g.stale),
-        ])
-        let periodEnded = SubscriptionQuotaPresentation.hasResetSinceReading(
-            stale: g.stale == true, reset: g.reset)
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("Grok", tint: Theme.grok, sessions: r.sessions, toolID: "grok")
-            if hasUsage {
-                CostHeadline(value: Fmt.human(r.tokens),
-                             caption: r.usage_available ? L("%@ 真实用量", sel.label) : L("%@ 上下文快照", sel.label),
-                             tint: Theme.grok)
-                let grokMetrics: [Metric] = {
-                    var items: [Metric] = []
-                    if r.usage_available {
-                        if r.cost > 0 {
-                            items.append(.init("dollarsign.circle", L("≈成本"), String(format: "$%.2f", r.cost)))
-                        }
-                        items.append(.init("arrow.down", L("输入"), Fmt.human(r.in)))
-                        items.append(.init("bolt.fill", L("缓存读"), Fmt.human(r.cr)))
-                        items.append(.init("arrow.up", L("输出"), Fmt.human(r.out)))
-                        if r.reason > 0 { items.append(.init("brain", L("推理"), Fmt.human(r.reason))) }
-                        items.append(.init("waveform", L("调用"), "\(r.usage_calls)"))
-                    }
-                    items.append(contentsOf: [
-                        .init("arrow.triangle.2.circlepath", L("轮次"), "\(r.turns ?? 0)"),
-                        .init("wrench.and.screwdriver", L("工具"), "\(r.tools ?? 0)"),
-                    ])
-                    if let duration = r.duration, duration > 0 {
-                        items.append(.init("clock", L("耗时"), Fmt.duration(duration * 1000)))
-                    }
-                    if let ctx = r.ctx, ctx > 0 {
-                        items.append(.init("chart.bar.fill", L("窗口"), String(format: "%.0f%%", ctx)))
-                    }
-                    if let ttft = r.ttft, ttft > 0 {
-                        items.append(.init("timer", L("平均 TTFT"), String(format: "%.1fs", Double(ttft) / 1000),
-                                           help: L("首字延迟：从发出请求到收到第一个 token 的时间")))
-                    }
-                    if let response = r.response, response > 0 {
-                        items.append(.init("speedometer", L("平均响应"), String(format: "%.1fs", Double(response) / 1000)))
-                    }
-                    // TTFT 已经有 Grok 自己的统计，这里只补输出速度
-                    items += perfMetrics(r.perf, includeTTFT: false)
-                    if (r.errors ?? 0) > 0 {
-                        items.append(.init("exclamationmark.triangle", L("错误"), "\(r.errors ?? 0)"))
-                    }
-                    if (r.cancellations ?? 0) > 0 {
-                        items.append(.init("xmark.circle", L("取消"), "\(r.cancellations ?? 0)"))
-                    }
-                    return items
-                }()
-                metricGrid([], hit: r.usage_available ? r.hit : 0,
-                           extra: grokMetrics, tint: Theme.grok)
-                if r.usage_available && !r.models.isEmpty {
-                    tokenModelDisclosure(r.models, open: $grokModelsOpen, tint: Theme.grok, perf: r.perf)
-                } else if let model = g.model, !model.isEmpty {
-                    modelBadge(model, tint: Theme.grok)
-                }
-                Text(r.usage_available
-                     ? (r.cost > 0
-                        ? L("来自 Grok Build 本地推理日志；成本按 API 价估算，订阅实付不按此。")
-                        : L("来自 Grok Build 本地推理日志；当前模型未匹配到公开价格。"))
-                     : L("旧版日志未保存真实用量，当前仅展示上下文与执行指标。"))
-                    .font(.system(size: Theme.fontSize(8.5)))
-                    .foregroundStyle(Theme.tTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if quotaState != .unavailable {
-                usageEmptyHint(recent: recentUsageHint { key in
-                    let range = g.ranges.get(key)
-                    return range.in + range.out + range.cr + range.reason
-                })
-            }
-
-            if let pct = g.pct {
-                thinDivider
-                let title = (g.window == "month") ? L("月剩余") : L("周剩余")
-                // 总剩余：同一周额度池。分产品 usagePercent 是该产品在池内的占用占比，不是独立额度剩余。
-                quotaRow(title: title, pct: 100 - pct, reset: g.reset,
-                         tint: Theme.grok, stale: g.stale == true)
-                cycleSpendRow("grok", reset: g.reset)
-                // 周期结束后，分产品占比说的是上一个周期，不再列出
-                ForEach(periodEnded ? [] : g.products.filter { $0.pct != nil }) { product in
-                    if let used = product.pct {
-                        grokProductShareRow(
-                            name: Self.grokProductLabel(product.name),
-                            usedPct: used,
-                            tint: Theme.grok,
-                            help: Self.grokProductHelp(product.name)
-                        )
-                    }
-                }
-                if let plan = g.plan, !plan.isEmpty {
-                    HStack {
-                        Text("plan").font(.system(size: Theme.fontSize(11))).foregroundStyle(Theme.tTertiary)
-                        Spacer()
-                        Text(plan)
-                            .font(.system(size: Theme.fontSize(10), weight: .semibold, design: .monospaced))
-                            .foregroundStyle(Theme.tSecondary)
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Capsule().fill(Theme.grok.opacity(0.16)))
-                    }
-                }
-                grokQuotaStatus(g)
-                if g.auth_expired == true { grokAuthExpiredNotice(g) }
-            } else if g.auth_expired == true {
-                if hasUsage { thinDivider }
-                grokAuthExpiredNotice(g)
-            } else if hasUsage {
-                thinDivider
-                quotaStateNotice(
-                    title: L("暂未获取到额度数据"),
-                    detail: L("用量统计不受影响；检测到订阅周期后会自动展示。"),
-                    source: grokQuotaSourceLabel(g.source),
-                    updated: g.q_updated,
-                    tint: Theme.grok
-                )
-            }
-        }
-    }
-
-    /// 实时开关开着但登录过期时，明说现在看的是本地值，以及怎么恢复。
-    private func grokAuthExpiredNotice(_ g: GrokStat) -> some View {
-        quotaStateNotice(
-            title: L("Grok 登录已过期"),
-            detail: L("实时额度暂停查询，先显示本地日志里的额度。运行一次 grok 续期后自动恢复。"),
-            source: grokQuotaSourceLabel(g.source),
-            updated: g.q_updated,
-            tint: Theme.grok,
-            warning: true
-        )
-    }
-
-    func grokQuotaStatus(_ stat: GrokStat) -> some View {
-        let sourceLabel = grokQuotaSourceLabel(stat.source)
-        let updated = stat.q_updated.map { Fmt.reset($0) } ?? L("更新时间未知")
-        return HStack(spacing: 5) {
-            Image(systemName: "clock")
-                .font(.system(size: Theme.fontSize(9)))
-            Text(L("额度来源 %@ · %@", sourceLabel, updated))
-                .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
-            Spacer()
-        }
-        .foregroundStyle(Theme.tTertiary)
-        .help(stat.source == "live"
-              ? L("已开启 Grok 实时额度查询。Grok Build / API 等为同一周额度池内的占用拆分，共享上方重置时间。")
-              : L("默认只读 ~/.grok 本地日志，不访问网络"))
-    }
-
-    private func grokQuotaSourceLabel(_ source: String?) -> String {
-        switch source {
-        case "live": return L("Grok 实时接口")
-        case "cache": return L("Grok 本地缓存")
-        default: return L("Grok 本地日志")
-        }
-    }
-
-    /// 账单 product 字段 → 更可读的名称。
-    static func grokProductLabel(_ raw: String) -> String {
-        switch raw.lowercased() {
-        case "grokbuild": return L("Grok Build（本机 CLI）")
-        case "api": return L("开放 API（api.x.ai）")
-        case "grokchat": return L("Grok 网页聊天")
-        default: return raw
-        }
-    }
-
-    /// 分产品占用说明（悬停 / 辅助读屏）。
-    static func grokProductHelp(_ raw: String) -> String {
-        switch raw.lowercased() {
-        case "grokbuild":
-            return L("Grok Build / 本机 CLI 编程消耗，占用本周统一额度池的比例。")
-        case "api":
-            return L("通过 xAI 开放 API（api.x.ai / Console 密钥）调用模型的消耗，与 CLI 共用同一周额度池。")
-        case "grokchat":
-            return L("grok.com 网页聊天消耗，与 CLI / 开放 API 共用同一周额度池。")
-        default:
-            return L("该产品在本周统一额度池中的占用比例（与周剩余共用同一重置时间）。")
-        }
-    }
-
-    /// 分产品占用：显示该产品在统一周额度里占了多少，不展示独立重置时间。
-    func grokProductShareRow(name: String, usedPct: Double, tint: Color, help: String) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(name)
-                    .font(.system(size: Theme.fontSize(11)))
-                    .foregroundStyle(Theme.tSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
-                Spacer(minLength: 6)
-                Text(L("占用 %@%%", String(format: "%.0f", usedPct)))
-                    .font(.system(size: Theme.fontSize(12), weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Theme.tPrimary)
-            }
-            MiniBar(value: max(0, min(100, 100 - usedPct)), tint: tint.opacity(0.75))
-        }
-        .help(help)
-    }
-
-    // MARK: - 千问办公额度卡片
-    @ViewBuilder
-    func qwenWorkBlock(_ quota: QwenWorkQuota) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHeadPlain(L("千问办公"), tint: Theme.qwenwork)
-
-            if quota.available || quota.remaining != nil || !quota.segments.isEmpty || quota.shared != nil {
-                if quota.exceeded {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                        Text(L("官方额度状态：已用尽"))
-                    }
-                    .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                    .foregroundStyle(Color.red.opacity(0.92))
-                }
-
-                if let remaining = quota.remaining {
-                    CostHeadline(
-                        value: Fmt.credits(remaining),
-                        caption: quota.is_team ? L("团队账号个人可用积分") : L("个人可用积分"),
-                        tint: Theme.qwenwork
-                    )
-                }
-
-                // 有明确比例时才画进度条。部分千问办公套餐只返回绝对积分余额。
-                if let remainingPct = quota.remaining_pct {
-                    quotaRow(
-                        title: L("综合剩余比例"),
-                        pct: max(0, min(100, remainingPct)),
-                        reset: nil,
-                        tint: Theme.qwenwork
-                    )
-                }
-
-                if let expiresAt = quota.expires_at {
-                    qwenWorkDateRow(L("额度有效期"), epoch: expiresAt)
-                }
-                if let planExpiration = quota.plan_expiration,
-                   planExpiration != quota.expires_at {
-                    qwenWorkDateRow(L("套餐有效期"), epoch: planExpiration)
-                }
-
-                if !quota.segments.isEmpty {
-                    thinDivider
-                    Text(L("个人积分明细"))
-                        .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                        .foregroundStyle(Theme.tSecondary)
-                    ForEach(Array(quota.segments.enumerated()), id: \.offset) { item in
-                        qwenWorkSegmentRow(item.element)
-                    }
-                }
-
-                if let shared = quota.shared {
-                    thinDivider
-                    qwenWorkSharedBlock(shared)
-                }
-
-                qwenWorkQuotaStatus(quota)
-            } else if qwenWorkQuotaEnabled {
-                Text(L("未读取到额度。请确认千问办公已登录并保持运行。"))
-                    .font(.system(size: Theme.fontSize(10)))
-                    .foregroundStyle(Theme.tTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(L("在设置的「隐私与额度」中开启查询后显示。"))
-                    .font(.system(size: Theme.fontSize(10)))
-                    .foregroundStyle(Theme.tTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    func qwenWorkSegmentRow(_ segment: QwenWorkQuotaSegment) -> some View {
-        let remainingPct = ((segment.total ?? 0) > 0)
-            ? segment.percentage_used.map { max(0, min(100, 100 - $0)) }
-            : nil
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Self.qwenWorkSegmentLabel(segment))
-                    .font(.system(size: Theme.fontSize(11)))
-                    .foregroundStyle(Theme.tSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                if let remaining = segment.remaining {
-                    Text(L("剩余 %@ %@", Fmt.credits(remaining), Self.qwenWorkUnitLabel(segment.unit)))
-                        .font(.system(size: Theme.fontSize(11), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Theme.tPrimary)
-                }
-            }
-
-            if let total = segment.total, total > 0 {
-                let used = segment.used.map(Fmt.credits) ?? "?"
-                Text(L("已用 %@ / 总量 %@", used, Fmt.credits(total)))
-                    .font(.system(size: Theme.fontSize(9), design: .monospaced))
-                    .foregroundStyle(Theme.tTertiary)
-            }
-
-            if let remainingPct {
-                HStack(spacing: 6) {
-                    MiniBar(value: remainingPct, tint: remainingPct <= 15 ? .red : Theme.qwenwork)
-                    Text(String(format: "%.0f%%", remainingPct))
-                        .font(.system(size: Theme.fontSize(9.5), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(remainingPct <= 15 ? Color.red : Theme.tSecondary)
-                }
-            }
-
-            if let renewsAt = segment.renews_at {
-                qwenWorkDateRow(L("续期"), epoch: renewsAt)
-            } else if let expiresAt = segment.expires_at {
-                qwenWorkDateRow(L("到期"), epoch: expiresAt)
-            }
-        }
-        .padding(.vertical, 1)
-    }
-
-    func qwenWorkSharedBlock(_ shared: QwenWorkSharedQuota) -> some View {
-        let remainingPct = ((shared.total ?? 0) > 0)
-            ? shared.percentage_used.map { max(0, min(100, 100 - $0)) }
-            : nil
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(L("团队共享资源包"))
-                    .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                    .foregroundStyle(Theme.tSecondary)
-                Spacer(minLength: 6)
-                if let remaining = shared.remaining {
-                    Text(L("剩余 %@ %@", Fmt.credits(remaining), Self.qwenWorkUnitLabel(shared.unit)))
-                        .font(.system(size: Theme.fontSize(11), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Theme.tPrimary)
-                }
-            }
-            Text(L("共享包独立展示，不计入上方个人积分"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-            if let total = shared.total, total > 0 {
-                let used = shared.used.map(Fmt.credits) ?? "?"
-                Text(L("已用 %@ / 总量 %@", used, Fmt.credits(total)))
-                    .font(.system(size: Theme.fontSize(9), design: .monospaced))
-                    .foregroundStyle(Theme.tTertiary)
-            }
-            if let remainingPct {
-                HStack(spacing: 6) {
-                    MiniBar(value: remainingPct, tint: remainingPct <= 15 ? .red : Theme.qwenwork)
-                    Text(String(format: "%.0f%%", remainingPct))
-                        .font(.system(size: Theme.fontSize(9.5), weight: .semibold, design: .monospaced))
-                        .foregroundStyle(remainingPct <= 15 ? Color.red : Theme.tSecondary)
-                }
-            }
-            if let expiresAt = shared.expires_at {
-                qwenWorkDateRow(L("共享包到期"), epoch: expiresAt)
-            }
-        }
-    }
-
-    func qwenWorkDateRow(_ label: String, epoch: Int) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: "calendar")
-                .font(.system(size: Theme.fontSize(8.5)))
-            Text("\(label) · \(Fmt.reset(epoch))")
-                .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
-            Spacer()
-        }
-        .foregroundStyle(Theme.tTertiary)
-    }
-
-    func qwenWorkQuotaStatus(_ quota: QwenWorkQuota) -> some View {
-        let sourceLabel: String
-        switch quota.source {
-        case "mcp", "local_mcp": sourceLabel = L("本机 QwenWork 接口")
-        case "cache": sourceLabel = L("本地缓存")
-        default: sourceLabel = L("额度数据")
-        }
-        let updated = quota.updated.map { Fmt.reset($0) } ?? L("更新时间未知")
-        let lead = quota.stale ? L("缓存可能已过期") : sourceLabel
-        return HStack(spacing: 5) {
-            Image(systemName: quota.stale ? "exclamationmark.triangle.fill" : "clock")
-                .font(.system(size: Theme.fontSize(9)))
-            Text("\(lead) · \(updated)")
-                .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
-            Spacer()
-        }
-        .foregroundStyle(quota.stale ? Color.orange.opacity(0.88) : Theme.tTertiary)
-        .help(L("Tokei 仅通过千问办公桌面端的本机 QwenWork 接口读取额度，不读取或保存登录凭据。"))
-    }
-
-    static func qwenWorkSegmentLabel(_ segment: QwenWorkQuotaSegment) -> String {
-        let key = segment.id.isEmpty ? segment.kind : segment.id
-        switch key.lowercased().replacingOccurrences(of: "-", with: "_") {
-        case "plan", "plan_credits": return L("套餐积分")
-        case "addon", "add_on", "add_on_credits": return L("加购积分")
-        case "shared_addon", "shared_add_on", "shared_add_on_credits": return L("共享加购积分")
-        default: return key.isEmpty ? L("积分") : key
-        }
-    }
-
-    static func qwenWorkUnitLabel(_ unit: String?) -> String {
-        guard let unit, !unit.isEmpty else { return L("积分") }
-        return ["credit", "credits"].contains(unit.lowercased()) ? L("积分") : unit
-    }
-
-    // MARK: - Qoder IDE 卡片
-    @ViewBuilder
-    func qoderIdeBlock(_ q: QoderIdeStat, _ r: QoderIdeRange) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHeadPlain("Qoder Desktop", tint: Theme.qoder, toolID: "qoder")
-            let total = r.in + r.cached + r.out
-            if r.calls > 0 || total > 0 {
-                if total > 0 {
-                    CostHeadline(value: Fmt.human(total), caption: L("%@ 总量", sel.label), tint: Theme.qoder)
-                }
-                metricGrid({
-                    var items: [Metric] = [
-                        .init("terminal", L("模型调用"), "\(r.calls)"),
-                        .init("person.2", L("会话"), "\(r.sessions)"),
-                    ]
-                    if r.sub_agents > 0 {
-                        items.append(.init("point.3.connected.trianglepath.dotted", L("子agent"), "\(r.sub_agents)"))
-                    }
-                    if r.messages > 0 {
-                        items.append(.init("bubble.left.and.bubble.right", L("消息数"), Fmt.human(r.messages)))
-                    }
-                    if r.ctx > 0 {
-                        items.append(.init("chart.bar.fill", L("缓存命中"), String(format: "%.0f%%", r.ctx)))
-                    }
-                    if r.duration > 0 {
-                        items.append(.init("clock", L("耗时"), Fmt.duration(r.duration * 1000)))
-                    }
-                    if r.in > 0 {
-                        items.append(.init("arrow.down", L("输入"), Fmt.human(r.in)))
-                    }
-                    if r.out > 0 {
-                        items.append(.init("arrow.up", L("输出"), Fmt.human(r.out)))
-                    }
-                    if r.cached > 0 {
-                        items.append(.init("bolt.fill", L("缓存读"), Fmt.human(r.cached)))
-                    }
-                    return items
-                }(), tint: Theme.qoder)
-                if let model = q.model, !model.isEmpty {
-                    modelBadge(model, tint: Theme.qoder)
-                }
-            } else {
-                emptyHint
-            }
-        }
-    }
-
-    // MARK: - QoderWork 卡片
-    @ViewBuilder
-    func qoderworkBlock(_ q: QoderStat, _ r: QoderRange) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHeadPlain("QoderWork", tint: Theme.qoderwork, toolID: "qoderwork")
-            if r.calls > 0 || r.totalTokens > 0 {
-                if r.totalTokens > 0 {
-                    CostHeadline(value: Fmt.human(r.totalTokens), caption: L("%@ 总量", sel.label), tint: Theme.qoderwork)
-                }
-                metricGrid({
-                    var items: [Metric] = [
-                        .init("terminal", L("任务"), "\(r.calls)"),
-                        .init("person.2", L("会话"), "\(r.sessions)"),
-                        .init("clock", L("耗时"), Fmt.duration(r.duration)),
-                    ]
-                    if r.in > 0 { items.append(.init("arrow.down", L("输入"), Fmt.human(r.in))) }
-                    if r.out > 0 { items.append(.init("arrow.up", L("输出"), Fmt.human(r.out))) }
-                    if r.sub_agents > 0 {
-                        items.append(.init("point.3.connected.trianglepath.dotted", L("子agent"), "\(r.sub_agents)"))
-                    }
-                    if r.turns > 0 {
-                        items.append(.init("bubble.left.and.bubble.right", L("模型调用"), Fmt.human(r.turns)))
-                    }
-                    if r.ctx > 0 {
-                        items.append(.init("chart.bar.fill", L("平均深度"), String(format: "%.0f%%", r.ctx)))
-                    }
-                    return items
-                }(), tint: Theme.qoderwork)
-                if let model = q.model, !model.isEmpty {
-                    modelBadge(model, tint: Theme.qoderwork)
-                }
-            } else {
-                emptyHint
-            }
-        }
-    }
-
-    // MARK: - Qoder CLI / Qoder CN 卡片
-    /// 国际版与国内版（~/.qoder-cn）transcript 同格式，共用一张卡片的排法。
-    @ViewBuilder
-    func qodercliBlock(_ q: QoderStat, _ r: QoderRange, name: String, toolID: String,
-                       tint: Color, modelsOpen: Binding<Bool>) -> some View {
-        let exactTokens = r.usage_available && r.totalTokens > 0
-        VStack(alignment: .leading, spacing: 11) {
-            cardHeadPlain(name, tint: tint, toolID: toolID)
-            if r.calls > 0 || r.totalTokens > 0 {
-                if exactTokens {
-                    CostHeadline(value: Fmt.human(r.totalTokens), caption: L("%@ 总量", sel.label), tint: tint)
-                } else if r.credits > 0 {
-                    // 内置路由不把 token 落盘（usage 全是 0），这时 Credits 是唯一的计量
-                    CostHeadline(value: Fmt.credits(r.credits), caption: L("%@ Credits", sel.label), tint: tint)
-                }
-                metricGrid(exactTokens && r.credits > 0 ? [
-                    .init("circle.hexagongrid.fill", "Credits", Fmt.credits(r.credits)),
-                ] : [], hit: r.hit, extra: {
-                    var items: [Metric] = [
-                        .init("terminal", L("模型调用"), "\(r.calls)"),
-                        .init("person.2", L("会话"), "\(r.sessions)"),
-                        .init("bubble.left.and.bubble.right", L("消息数"), Fmt.human(r.turns)),
-                        .init("clock", L("活跃"), Fmt.duration(r.duration)),
-                    ]
-                    if r.usage_available {
-                        items.append(.init("arrow.down", L("输入"), Fmt.human(r.in)))
-                        items.append(.init("arrow.up", L("输出"), Fmt.human(r.out)))
-                        if r.cr > 0 { items.append(.init("bolt.fill", L("缓存读"), Fmt.human(r.cr))) }
-                        if r.cw > 0 { items.append(.init("square.stack.3d.up.fill", L("缓存写"), Fmt.human(r.cw))) }
-                    }
-                    if r.tools > 0 {
-                        items.append(.init("wrench.and.screwdriver", L("工具调用"), Fmt.human(r.tools)))
-                    }
-                    if r.sub_agents > 0 {
-                        items.append(.init("point.3.connected.trianglepath.dotted", L("子agent"), "\(r.sub_agents)"))
-                    }
-                    return items + perfMetrics(r.perf)
-                }(), tint: tint)
-                if !r.models.isEmpty {
-                    tokenModelDisclosure(r.models, open: modelsOpen, tint: tint, perf: r.perf)
-                } else if let model = q.model, !model.isEmpty {
-                    modelBadge(model, tint: tint)
-                }
-            } else {
-                emptyHint
-            }
-        }
-    }
-
-    // MARK: - Hermes 卡片
-    @ViewBuilder
-    func hermesBlock(_ r: HermesRange, modelsOpen: Binding<Bool>) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("Hermes", tint: Theme.hermes, sessions: r.sessions, toolID: "hermes")
-            if r.sessions > 0 {
-                CostHeadline(value: Fmt.human(r.in + r.out + r.cr + r.cw + r.reason), caption: L("%@ 总量", sel.label), tint: Theme.hermes)
-                metricGrid([.init("dollarsign.circle", L("≈成本"), String(format: "$%.2f", r.cost))],
-                    hit: r.hit, extra: {
-                    var items: [Metric] = [
-                        .init("arrow.down", L("输入"), Fmt.human(r.in)),
-                        .init("arrow.up", L("输出"), Fmt.human(r.out)),
-                        .init("bolt.fill", L("缓存读"), Fmt.human(r.cr)),
-                    ]
-                    if r.reason > 0 { items.append(.init("brain", L("推理"), Fmt.human(r.reason))) }
-                    return items + perfMetrics(r.perf)
-                }(), tint: Theme.hermes)
-                if !r.models.isEmpty {
-                    tokenModelDisclosure(r.models, open: modelsOpen, tint: Theme.hermes, perf: r.perf)
-                }
-            } else {
-                emptyHint
-            }
-        }
-    }
-
-    // MARK: - OpenClaw 卡片
-    @ViewBuilder
-    func openclawBlock(_ r: OpenClawRange, modelsOpen: Binding<Bool>) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("OpenClaw", tint: Theme.openclaw, sessions: r.sessions, toolID: "openclaw")
-            if r.in + r.out + r.cr + r.cw + r.reason > 0 {
-                CostHeadline(value: Fmt.human(r.in + r.out + r.cr + r.cw), caption: L("%@ 总量", sel.label), tint: Theme.openclaw)
-                metricGrid([.init("dollarsign.circle", L("≈成本"), String(format: "$%.2f", r.cost))],
-                    hit: r.hit, extra: {
-                    var items: [Metric] = [
-                        .init("arrow.down", L("输入"), Fmt.human(r.in)),
-                        .init("arrow.up", L("输出"), Fmt.human(r.out)),
-                        .init("bolt.fill", L("缓存读"), Fmt.human(r.cr)),
-                    ]
-                    if r.reason > 0 { items.append(.init("brain", L("推理"), Fmt.human(r.reason))) }
-                    if r.tasks > 0 { items.append(.init("checklist", L("任务"), "\(r.tasks)")) }
-                    return items + perfMetrics(r.perf)
-                }(), tint: Theme.openclaw)
-                if !r.models.isEmpty {
-                    tokenModelDisclosure(r.models, open: modelsOpen, tint: Theme.openclaw,
-                                         reasonIncludedInOutput: true, perf: r.perf)
-                }
-            } else if r.tasks > 0 {
-                HStack(spacing: 16) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("任务")).font(.system(size: Theme.fontSize(10))).foregroundStyle(Theme.tTertiary)
-                        Text("\(r.tasks)")
-                            .font(.system(size: Theme.fontSize(16), weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.tPrimary)
-                    }
-                    if r.completed > 0 {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L("完成")).font(.system(size: Theme.fontSize(10))).foregroundStyle(Theme.tTertiary)
-                            Text("\(r.completed)")
-                                .font(.system(size: Theme.fontSize(16), weight: .bold, design: .rounded))
-                                .foregroundStyle(.green)
-                        }
-                    }
-                    if r.failed > 0 {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L("失败")).font(.system(size: Theme.fontSize(10))).foregroundStyle(Theme.tTertiary)
-                            Text("\(r.failed)")
-                                .font(.system(size: Theme.fontSize(16), weight: .bold, design: .rounded))
-                                .foregroundStyle(.red.opacity(0.8))
-                        }
-                    }
-                    Spacer()
-                }
-            } else {
-                emptyHint
-            }
-        }
-    }
-
-    // MARK: - Token usage cards
-    @ViewBuilder
-    func copilotOutputBlock(_ r: TokenUsageRange) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            cardHead("GitHub Copilot", tint: Theme.copilot, sessions: r.sessions, toolID: "copilot")
-            if r.sessions > 0 || r.out + r.reason > 0 || r.credits > 0 {
-                CostHeadline(value: Fmt.human(r.out + r.reason), caption: "\(sel.label) · \(L("仅输出"))", tint: Theme.copilot)
-                let premium: [Metric] = r.credits > 0
-                    ? [.init("circle.hexagongrid.fill", "Premium Requests", Fmt.credits(r.credits))] : []
-                metricGrid([], hit: 0, extra: premium + [
-                    .init("arrow.up", L("输出"), Fmt.human(r.out)),
-                    .init("brain", L("推理"), Fmt.human(r.reason))
-                ], tint: Theme.copilot)
-                ForEach(r.models) { model in
-                    Text("\(L10n.data(model.name)) · \(L("仅输出")): \(Fmt.human(model.out + model.reason)) (\(L("输出")) \(Fmt.human(model.out)) · \(L("推理")) \(Fmt.human(model.reason)))")
-                        .font(.system(size: Theme.fontSize(10)))
-                        .foregroundStyle(Theme.tSecondary)
-                }
-            } else { emptyHint }
-        }
-    }
-
     func tokenUsageBlock(title: String, _ r: TokenUsageRange, tint: Color,
                          modelsOpen: Binding<Bool>, inclusiveIO: Bool = false,
-                         showsCost: Bool = true, showsCredits: Bool = false,
-                         reasonIncludedInOutput: Bool = false,
                          toolID: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             cardHead(title, tint: tint, sessions: r.sessions, toolID: toolID)
             if r.sessions > 0 {
-                let total = r.in + r.out + r.cr + r.cw + (reasonIncludedInOutput ? 0 : r.reason)
+                let total = r.in + r.out + r.cr + r.cw + r.reason
                 CostHeadline(value: Fmt.human(total), caption: L("%@ 总量", sel.label), tint: tint)
-                let creditMetrics: [Metric] = showsCredits && r.credits > 0
-                    ? [.init("circle.hexagongrid.fill", "Credits", Fmt.credits(r.credits))]
-                    : []
-                metricGrid(showsCost ? [.init("dollarsign.circle", L("≈成本"), estimatedCostLabel(r))] : [],
-                    hit: r.hit, extra: creditMetrics + tokenUsageMetrics(r, inclusiveIO: inclusiveIO)
+                metricGrid([.init("dollarsign.circle", L("≈成本"), estimatedCostLabel(r))],
+                    hit: r.hit, extra: tokenUsageMetrics(r, inclusiveIO: inclusiveIO)
                         + perfMetrics(r.perf), tint: tint)
-                if showsCost { unpricedModelsNote(r.models) }
+                unpricedModelsNote(r.models)
                 if !r.models.isEmpty {
                     tokenModelDisclosure(r.models, open: modelsOpen, tint: tint,
-                                         reasonIncludedInOutput: reasonIncludedInOutput,
                                          inclusiveIO: inclusiveIO, perf: r.perf)
                 }
             } else {
@@ -2304,7 +1057,6 @@ struct PanelView: View {
         }
     }
 
-    // 无命中环的卡头(Grok 无缓存命中数据)。
     func cardHeadPlain(_ title: String, tint: Color, toolID: String? = nil, range: RangeKey? = nil) -> some View {
         HStack(spacing: 7) {
             Circle().fill(tint.gradient).frame(width: 8, height: 8)
@@ -3012,19 +1764,6 @@ struct PanelView: View {
     @State private var debugOutput = ""
     @State private var debugExpanded = false
     @State private var cachedRemoteUrl = ""
-    @State private var sub2APIBaseURL = ""
-    @State private var sub2APIKey = ""
-    @State private var sub2APIKeyStored = false
-    @State private var zaiRegion = "global"
-    @State private var zaiKey = ""
-    @State private var zaiKeyStored = false
-    @State private var miniMaxKey = ""
-    @State private var miniMaxKeyStored = false
-    @State private var providerSettingsResult = ""
-    @State private var grokBotAuthorizing = false
-    @State private var grokBotAuthorizationResult = ""
-    @State private var zedAuthorizing = false
-    @State private var zedAuthorizationResult = ""
     @AppStorage("syncDir") private var syncDir = ""
     @AppStorage("deviceName") private var deviceName = ""
     @State private var configuredDeviceID: String?
@@ -3039,9 +1778,8 @@ struct PanelView: View {
     @AppStorage("menuBarTokenClaude") private var menuBarTokenClaude = true
     @AppStorage("menuBarTokenCodex") private var menuBarTokenCodex = true
     @AppStorage("menuBarTokenAntigravity") private var menuBarTokenAntigravity = false
-    @AppStorage("menuBarTokenGrok") private var menuBarTokenGrok = false
-    @AppStorage(PanelFontSize.defaultsKey) private var panelFontSize = PanelFontSize.small.rawValue
     /// 空字符串表示没选过，见 AppLanguage.selected。
+    @AppStorage(PanelFontSize.defaultsKey) private var panelFontSize = PanelFontSize.small.rawValue
     @AppStorage(AppLanguage.defaultsKey) private var appLanguage = ""
 
     var settingsContent: some View {
@@ -3051,7 +1789,6 @@ struct PanelView: View {
             HStack(alignment: .top, spacing: 11) {
                 VStack(alignment: .leading, spacing: 11) {
                     settingsAgentsSection
-                    settingsProviderQuotaSection
                     settingsDiagnosticsSection
                     settingsPricingSection
                 }
@@ -3074,7 +1811,6 @@ struct PanelView: View {
         .onAppear {
             guard !Shot.isOffline else { return }
             loginItem.refresh()
-            loadProviderSettings()
             if let cfg = SyncManager.loadConfig() {
                 if let persistedID = Self.validSyncDeviceID(cfg.device_id) {
                     configuredDeviceID = persistedID
@@ -3117,9 +1853,6 @@ struct PanelView: View {
         case .claudeFable: return $menuBarQuotaClaudeFable
         case .codex5h: return $menuBarQuotaCodex5h
         case .codexWeek: return $menuBarQuotaCodexWeek
-        case .kimi5h: return $menuBarQuotaKimi5h
-        case .kimiSubscription: return $menuBarQuotaKimiSubscription
-        case .grok: return $menuBarQuotaGrok
         case .antigravityGeminiWeek: return $menuBarQuotaAntigravityGeminiWeek
         case .antigravityGemini5h: return $menuBarQuotaAntigravityGemini5h
         case .antigravityClaudeGPTWeek: return $menuBarQuotaAntigravityClaudeGPTWeek
@@ -3161,12 +1894,7 @@ struct PanelView: View {
         case .claude: return $menuBarTokenClaude
         case .codex: return $menuBarTokenCodex
         case .antigravity: return $menuBarTokenAntigravity
-        case .grok: return $menuBarTokenGrok
         }
-    }
-
-    private var menuBarTokenSelectedSources: [MenuBarTokenSource] {
-        MenuBarTokenSource.allCases.filter { menuBarTokenBinding($0).wrappedValue }
     }
 
     private var menuBarTokenDigest: String {
@@ -3257,7 +1985,7 @@ struct PanelView: View {
                     .font(.system(size: Theme.fontSize(9), weight: .medium))
                     .foregroundStyle(Theme.tSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(L("今日沿用卡片的统计范围。本周期按实际额度重置时间统计：Claude、Codex 为周周期，Grok 为周/月周期。没有匹配的周期记录时显示「—」。"))
+                Text(L("今日沿用卡片的统计范围。本周期按实际额度重置时间统计：Claude、Codex 为周周期，Antigravity 按各账号窗口。没有匹配的周期记录时显示「—」。"))
                     .font(.system(size: Theme.fontSize(8.5)))
                     .foregroundStyle(Theme.tTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -3283,7 +2011,7 @@ struct PanelView: View {
                     .foregroundStyle(Theme.tSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(L("只影响状态栏剩余额度，与「显示卡片」无关。每项都是一个具体窗口：5h 是滚动的 5 小时窗口，周是本周配额。双额度按上面的顺序取前两项，单额度只显示剩得最少的那项。「符号」「圆点」两种样式会用沙漏标 5h、横块标周；其余样式只有数字，鼠标放到状态栏上能看到窗口全名。勾了但你的账号没有这个窗口，状态栏会跳过它；读数过期时照常显示上次的数字（变淡），窗口已重置、还没读到新数时显示「—」。"))
+                Text(L("双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。"))
                     .font(.system(size: Theme.fontSize(8.5)))
                     .foregroundStyle(Theme.tTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -3409,319 +2137,16 @@ struct PanelView: View {
                 settingsRow("Claude", tint: Theme.claude, isOn: $showClaude)
                 settingsRow("Codex", tint: Theme.codex, isOn: $showCodex)
                 settingsRow("Gemini / Antigravity", tint: Theme.gemini, isOn: $showGemini)
-                settingsRow("Cursor", tint: Theme.cursor, isOn: $showCursor)
-                settingsRow("Zed", tint: Theme.zed, isOn: $showZed)
-                settingsRow("Sub2API", tint: Theme.sub2api, isOn: $showSub2API)
-                settingsRow("z.ai / GLM", tint: Theme.zai, isOn: $showZai)
-                settingsRow("Grok", tint: Theme.grok, isOn: $showGrok)
-                settingsRow("Grok Bot", tint: Theme.grokBot, isOn: $showGrokBot)
-                settingsRow("Doubao Work", tint: Theme.doubaoWork, isOn: $showDoubaoWork)
-                settingsRow("Qoder Desktop", tint: Theme.qoder, isOn: $showQoder)
-                settingsRow("QoderWork", tint: Theme.qoderwork, isOn: $showQoderWork)
-                settingsRow("Qoder CLI", tint: Theme.qodercli, isOn: $showQoderCli)
-                settingsRow("Qoder CN", tint: Theme.qodercliCN, isOn: $showQoderCliCN)
-                settingsRow("Hermes", tint: Theme.hermes, isOn: $showHermes)
                 settingsRow("ZCode", tint: Theme.zcode, isOn: $showZcode)
-                settingsRow("MiMoCode", tint: Theme.mimocode, isOn: $showMimoCode)
-                settingsRow("OpenClaw", tint: Theme.openclaw, isOn: $showOpenClaw)
                 settingsRow("Pi", tint: Theme.pi, isOn: $showPi)
-                settingsRow("Prime Agent", tint: Theme.primeAgent, isOn: $showPrimeAgent)
-                settingsRow("WorkBuddy", tint: Theme.workbuddy, isOn: $showWorkBuddy)
-                settingsRow("WorkBuddy Intl.", tint: Theme.workbuddyAI, isOn: $showWorkBuddyAI)
-                settingsRow("CodeBuddy", tint: Theme.codebuddy, isOn: $showCodeBuddy)
                 settingsRow("DeepSeek Harness", tint: Theme.deepseekHarness, isOn: $showDeepSeekHarness)
                 settingsRow("OpenCode", tint: Theme.opencode, isOn: $showOpenCode)
-                settingsRow("Qwen Code", tint: Theme.qwencode, isOn: $showQwenCode)
-                settingsRow(L("千问办公"), tint: Theme.qwenwork, isOn: $showQwenWork)
-                settingsRow("Kimi Code", tint: Theme.kimicode, isOn: $showKimiCode)
-                settingsRow("Muse Code", tint: Theme.musecode, isOn: $showMuseCode)
-                settingsRow("Command Code", tint: Theme.cmdcode, isOn: $showCmdCode)
-                settingsRow("GitHub Copilot", tint: Theme.copilot, isOn: $showCopilot)
-                settingsRow("Devin", tint: Theme.devin, isOn: $showDevin)
-                settingsRow("MiniMax Code", tint: Theme.minimax, isOn: $showMiniMax)
             }
-        }
-        .onChange(of: showQoder) { enabled in
-            Self.setQoderIdeEnabled(enabled)
         }
         .onChange(of: showGemini) { enabled in
-            Self.setProviderQuotaEnabled("antigravity", enabled)
+            SyncManager.setAntigravityQuotaEnabled(enabled)
             store.refresh()
         }
-        .onChange(of: showDevin) { enabled in
-            Self.setProviderQuotaEnabled("devin", enabled)
-            store.refresh()
-        }
-        .onChange(of: showMiniMax) { enabled in
-            Self.setProviderQuotaEnabled("minimax", enabled && miniMaxKeyStored)
-            store.refresh()
-        }
-        .onChange(of: showCursor) { enabled in
-            Self.setProviderQuotaEnabled("cursor", enabled)
-            store.refresh()
-        }
-        .onChange(of: showZed) { enabled in
-            Self.setProviderQuotaEnabled("zed", enabled)
-            store.refresh()
-        }
-        .onChange(of: showSub2API) { enabled in
-            Self.setProviderQuotaEnabled("sub2api", enabled)
-            store.refresh()
-        }
-        .onChange(of: showZai) { enabled in
-            Self.setProviderQuotaEnabled("zai", enabled)
-            store.refresh()
-        }
-    }
-
-    var settingsProviderQuotaSection: some View {
-        settingsSection("key.horizontal.fill", L("Provider 额度")) {
-            Text(L("Cursor 复用 Cursor.app 登录态；Zed 首次使用需允许 Tokei 读取其 Keychain 登录态。Tokei 不保存这些登录密钥。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if showZed {
-                HStack(spacing: 8) {
-                    settingsActionButton(
-                        icon: "key.fill",
-                        title: zedAuthorizing ? L("等待授权…") : L("授权 Zed")
-                    ) {
-                        authorizeZedQuota()
-                    }
-                    .disabled(zedAuthorizing)
-                    if zedAuthorizing { ProgressView().controlSize(.mini) }
-                    if !zedAuthorizationResult.isEmpty {
-                        Text(zedAuthorizationResult)
-                            .font(.system(size: Theme.fontSize(8.5)))
-                            .foregroundStyle(Theme.tTertiary)
-                            .lineLimit(2)
-                    }
-                }
-            }
-
-            thinDivider
-
-            Text("Sub2API")
-                .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                .foregroundStyle(Theme.sub2api)
-            providerSettingsField(
-                label: "Base URL",
-                placeholder: "https://api.example.com",
-                text: $sub2APIBaseURL
-            )
-            providerSettingsField(
-                label: "API Key",
-                placeholder: sub2APIKeyStored ? L("已保存，留空不修改") : "Group API Key",
-                text: $sub2APIKey,
-                secure: true
-            )
-            if sub2APIKeyStored {
-                HStack {
-                    Spacer()
-                    settingsActionButton(icon: "trash", title: L("清除 Sub2API 密钥")) {
-                        clearProviderToken(.sub2api)
-                    }
-                }
-            }
-
-            thinDivider
-
-            Text("z.ai / GLM")
-                .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                .foregroundStyle(Theme.zai)
-            HStack(spacing: 8) {
-                Text(L("区域"))
-                    .font(.system(size: Theme.fontSize(9.5)))
-                    .foregroundStyle(Theme.tTertiary)
-                    .frame(width: 52, alignment: .leading)
-                Picker(L("z.ai 区域"), selection: $zaiRegion) {
-                    Text("Global").tag("global")
-                    Text("BigModel CN").tag("bigmodel-cn")
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.mini)
-            }
-            providerSettingsField(
-                label: "API Key",
-                placeholder: zaiKeyStored ? L("已保存，留空不修改") : "Z_AI_API_KEY",
-                text: $zaiKey,
-                secure: true
-            )
-            if zaiKeyStored {
-                HStack {
-                    Spacer()
-                    settingsActionButton(icon: "trash", title: L("清除 z.ai 密钥")) {
-                        clearProviderToken(.zai)
-                    }
-                }
-            }
-
-            thinDivider
-
-            Text("MiniMax Code")
-                .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                .foregroundStyle(Theme.minimax)
-            Text(L("Token 统计读本机数据，无需配置。填入 Token Plan 的 Key（sk-cp-…）后才会联网查询 5 小时与周额度；中国区与国际区自动识别。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            providerSettingsField(
-                label: "API Key",
-                placeholder: miniMaxKeyStored ? L("已保存，留空不修改") : "Token Plan Key",
-                text: $miniMaxKey,
-                secure: true
-            )
-            if miniMaxKeyStored {
-                HStack {
-                    Spacer()
-                    settingsActionButton(icon: "trash", title: L("清除 MiniMax 密钥")) {
-                        clearProviderToken(.minimax)
-                    }
-                }
-            }
-
-            HStack {
-                settingsActionButton(icon: "checkmark.circle", title: L("保存 Provider 设置")) {
-                    saveProviderSettings()
-                }
-                Spacer()
-                if !providerSettingsResult.isEmpty {
-                    Text(providerSettingsResult)
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(providerSettingsResult == L("已保存") ? Color.green : Color.orange)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func providerSettingsField(
-        label: String,
-        placeholder: String,
-        text: Binding<String>,
-        secure: Bool = false
-    ) -> some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: Theme.fontSize(9.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .frame(width: 52, alignment: .leading)
-            Group {
-                if secure {
-                    SecureField(placeholder, text: text)
-                } else {
-                    TextField(placeholder, text: text)
-                }
-            }
-            .textFieldStyle(.plain)
-            .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-            )
-        }
-    }
-
-    private func loadProviderSettings() {
-        sub2APIBaseURL = SyncManager.providerSetting("sub2api_base_url") ?? ""
-        zaiRegion = SyncManager.providerSetting("zai_region") ?? "global"
-        sub2APIKeyStored = ProviderCredentialStore.token(for: .sub2api) != nil
-        zaiKeyStored = ProviderCredentialStore.token(for: .zai) != nil
-        miniMaxKeyStored = ProviderCredentialStore.token(for: .minimax) != nil
-    }
-
-    private func saveProviderSettings() {
-        let baseURL = sub2APIBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard baseURL.isEmpty || Self.validSub2APIBaseURL(baseURL) else {
-            providerSettingsResult = L("Sub2API URL 仅支持 HTTPS 或本机 HTTP")
-            return
-        }
-        let savedURL = SyncManager.setProviderSetting(
-            baseURL.isEmpty ? nil : baseURL,
-            forKey: "sub2api_base_url"
-        )
-        let savedRegion = SyncManager.setProviderSetting(zaiRegion, forKey: "zai_region")
-        let savedSub2APIKey = sub2APIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || ProviderCredentialStore.setToken(sub2APIKey, for: .sub2api)
-        let savedZaiKey = zaiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || ProviderCredentialStore.setToken(zaiKey, for: .zai)
-        let savedMiniMaxKey = miniMaxKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || ProviderCredentialStore.setToken(miniMaxKey, for: .minimax)
-        guard savedURL, savedRegion, savedSub2APIKey, savedZaiKey, savedMiniMaxKey else {
-            providerSettingsResult = L("保存失败")
-            return
-        }
-        sub2APIKey = ""
-        zaiKey = ""
-        miniMaxKey = ""
-        loadProviderSettings()
-        Self.setProviderQuotaEnabled("minimax", showMiniMax && miniMaxKeyStored)
-        providerSettingsResult = L("已保存")
-        store.refresh()
-    }
-
-    private func clearProviderToken(_ provider: ProviderSecret) {
-        guard ProviderCredentialStore.setToken("", for: provider) else {
-            providerSettingsResult = L("清除失败")
-            return
-        }
-        loadProviderSettings()
-        if provider == .minimax {
-            Self.setProviderQuotaEnabled("minimax", false)
-        }
-        providerSettingsResult = L("已清除")
-        store.refresh()
-    }
-
-    private func authorizeZedQuota() {
-        guard !zedAuthorizing, let executable = Bundle.main.executableURL else { return }
-        zedAuthorizing = true
-        zedAuthorizationResult = ""
-        DispatchQueue.global(qos: .userInitiated).async {
-            func run(_ argument: String) -> Bool {
-                let process = Process()
-                process.executableURL = executable
-                process.arguments = [argument]
-                process.standardInput = FileHandle.nullDevice
-                process.standardOutput = FileHandle.nullDevice
-                process.standardError = FileHandle.nullDevice
-                do {
-                    try process.run()
-                    process.waitUntilExit()
-                    return process.terminationStatus == 0
-                } catch {
-                    return false
-                }
-            }
-            let interactiveSucceeded = run("--zed-authorize")
-            let persistentSucceeded = interactiveSucceeded && run("--zed-verify")
-            DispatchQueue.main.async {
-                zedAuthorizing = false
-                if persistentSucceeded {
-                    zedAuthorizationResult = L("授权成功，正在刷新 Zed 额度")
-                    store.refresh()
-                } else if interactiveSucceeded {
-                    zedAuthorizationResult = L("仅允许了本次读取，请重新授权并选择“始终允许”")
-                } else {
-                    zedAuthorizationResult = L("未授权，或 Zed 尚未登录")
-                }
-            }
-        }
-    }
-
-    private static func validSub2APIBaseURL(_ value: String) -> Bool {
-        guard let components = URLComponents(string: value),
-              let scheme = components.scheme?.lowercased(),
-              let host = components.host?.lowercased(),
-              components.user == nil, components.password == nil,
-              components.query == nil, components.fragment == nil else { return false }
-        if scheme == "https" { return true }
-        guard scheme == "http" else { return false }
-        return host == "localhost" || host == "127.0.0.1" || host == "::1"
     }
 
     var settingsPrivacySection: some View {
@@ -3740,62 +2165,6 @@ struct PanelView: View {
                 .foregroundStyle(Theme.tTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            thinDivider
-
-            settingsToggleRow(L("Grok 实时额度查询"), isOn: $grokLiveQuotaEnabled)
-            Text(L("默认只读本机 Grok 日志中的额度快照，不访问网络。开启后才会用本地登录凭据请求 Grok 账单接口，以便拿到最新剩余额度。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            thinDivider
-
-            settingsToggleRow(L("Grok Bot 额度查询"), isOn: $grokBotQuotaEnabled)
-            Text(L("开启后使用 Grok Bot 自身登录态查询官方额度和 Token，并按 5 分钟缓存。已有授权会保留；未授权或授权失效时后台静默停止。系统授权窗口仅在主动点击授权时显示，登录 Token 仅在助手进程内存中使用。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            if grokBotQuotaEnabled {
-                HStack(spacing: 8) {
-                    settingsActionButton(
-                        icon: "key.fill",
-                        title: grokBotAuthorizing ? L("等待授权…")
-                            : GrokBotHelperManager.needsReauthorization ? L("重新授权 Grok Bot")
-                            : L("授权 Grok Bot")
-                    ) {
-                        authorizeGrokBotQuota()
-                    }
-                    .disabled(grokBotAuthorizing)
-                    if grokBotAuthorizing { ProgressView().controlSize(.mini) }
-                    if !grokBotAuthorizationResult.isEmpty {
-                        Text(grokBotAuthorizationResult)
-                            .font(.system(size: Theme.fontSize(8.5)))
-                            .foregroundStyle(Theme.tTertiary)
-                            .lineLimit(2)
-                    }
-                }
-            }
-
-            thinDivider
-
-            settingsToggleRow(L("千问办公额度查询"), isOn: $qwenWorkQuotaEnabled)
-            Text(L("默认关闭。开启后，Tokei 仅连接千问办公桌面端在本机 127.0.0.1 提供的受保护接口；千问办公可能随之向官方服务刷新额度。Tokei 不读取或保存登录凭据，需保持千问办公已登录并运行。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            thinDivider
-            settingsToggleRow(L("豆包工作额度查询"), isOn: $doubaoWorkQuotaEnabled)
-            Text(L("额度连接为试验功能，登录兼容性仍在验证。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-            Text(L("首次连接时登录豆包官网，登录状态在 Tokei 中保留。之后每 5 分钟静默刷新额度；登录失效时不会自动弹窗。关闭后停止查询，保留登录状态。"))
-                .font(.system(size: Theme.fontSize(8.5)))
-                .foregroundStyle(Theme.tTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            settingsActionButton(icon: "person.crop.circle", title: L("连接豆包账号查看额度")) {
-                DoubaoWorkQuotaBridge.shared.connect()
-            }
         }
         .onChange(of: activityStatisticsEnabled) { _ in
             ActivityReporter.shared.preferencesChanged()
@@ -3803,122 +2172,11 @@ struct PanelView: View {
         .onChange(of: claudeCLIQuotaEnabled) { _ in
             store.refresh()
         }
-        .onChange(of: grokLiveQuotaEnabled) { enabled in
-            Self.setGrokLiveQuotaEnabled(enabled)
-            store.refresh()
-        }
-        .onChange(of: grokBotQuotaEnabled) { enabled in
-            Self.setProviderQuotaEnabled("grok_bot", enabled)
-            store.refresh()
-        }
-        .onChange(of: qwenWorkQuotaEnabled) { enabled in
-            Self.setQwenWorkQuotaEnabled(enabled)
-            store.refresh()
-        }
-        .onChange(of: doubaoWorkQuotaEnabled) { enabled in
-            if SyncManager.setDoubaoWorkQuotaEnabled(enabled) {
-                DoubaoWorkQuotaBridge.shared.configure(enabled: enabled)
-                store.refresh()
-            }
-        }
     }
 
-    private static func setQoderIdeEnabled(_ enabled: Bool) {
-        SyncManager.setQoderIdeEnabled(enabled)
-    }
-
-    private static func setGrokLiveQuotaEnabled(_ enabled: Bool) {
-        SyncManager.setGrokLiveQuotaEnabled(enabled)
-    }
-
-    private static func setQwenWorkQuotaEnabled(_ enabled: Bool) {
-        SyncManager.setQwenWorkQuotaEnabled(enabled)
-    }
-
-    private static func setProviderQuotaEnabled(_ provider: String, _ enabled: Bool) {
-        SyncManager.setProviderQuotaEnabled(provider, enabled: enabled)
-    }
-
-    private func authorizeGrokBotQuota() {
-        guard !grokBotAuthorizing else { return }
-        guard let executable = GrokBotHelperManager.installIfNeeded() else {
-            grokBotAuthorizationResult = L("授权助手不可用，请重新安装 Tokei")
-            return
-        }
-        grokBotAuthorizing = true
-        grokBotAuthorizationResult = ""
-        DispatchQueue.global(qos: .userInitiated).async {
-            func run(_ argument: String) -> Bool {
-                let process = Process()
-                process.executableURL = executable
-                process.arguments = [argument]
-                process.standardInput = FileHandle.nullDevice
-                process.standardOutput = FileHandle.nullDevice
-                process.standardError = FileHandle.nullDevice
-                do {
-                    try process.run()
-                    process.waitUntilExit()
-                    return process.terminationStatus == 0
-                } catch {
-                    return false
-                }
-            }
-            let interactiveSucceeded = run("--grok-bot-authorize")
-            let persistentSucceeded = interactiveSucceeded && run("--grok-bot-verify")
-            DispatchQueue.main.async {
-                grokBotAuthorizing = false
-                if persistentSucceeded {
-                    grokBotAuthorizationResult = L("授权成功，可在 Grok Bot 卡片查看")
-                    store.refresh()
-                } else if interactiveSucceeded {
-                    grokBotAuthorizationResult = L("仅允许了本次读取，请重新授权并选择“始终允许”")
-                } else {
-                    grokBotAuthorizationResult = L("未授权，或 Grok Bot 尚未登录")
-                }
-            }
-        }
-    }
-
-    /// 启动时把 UI 开关(showQoderIde)的当前值落盘到 config.json。
-    /// 修复:showQoder 默认开启,但 .onChange 不会在启动时触发,
-    /// 导致 qoder_ide_enabled 从未写入、Python 端一直不采集 Qoder IDE 数据。
-    static func syncQoderIdeConfigOnLaunch() {
-        let enabled = UserDefaults.standard.object(forKey: "showQoderIde") as? Bool ?? true
-        setQoderIdeEnabled(enabled)
-    }
-
-    /// 启动时同步 Grok 实时额度开关（默认关）。
-    static func syncGrokLiveQuotaConfigOnLaunch() {
-        let enabled = UserDefaults.standard.object(forKey: "grokLiveQuotaEnabled") as? Bool ?? false
-        setGrokLiveQuotaEnabled(enabled)
-    }
-
-    /// 启动时同步千问办公额度开关（默认关）。
-    static func syncQwenWorkQuotaConfigOnLaunch() {
-        let enabled = UserDefaults.standard.object(forKey: "qwenWorkQuotaEnabled") as? Bool ?? false
-        setQwenWorkQuotaEnabled(enabled)
-    }
-
-    /// 新 Provider 默认关闭；Antigravity 跟随现有 Gemini / Antigravity 卡片开关。
-    static func syncProviderQuotaConfigOnLaunch() {
-        let defaults = UserDefaults.standard
-        let settings: [(String, String, Bool)] = [
-            ("antigravity", "showGemini", true),
-            ("devin", "showDevin", true),
-            ("cursor", "showCursor", false),
-            ("grok_bot", "grokBotQuotaEnabled", false),
-            ("zed", "showZed", false),
-            ("sub2api", "showSub2API", false),
-            ("zai", "showZai", false),
-        ]
-        for (provider, key, fallback) in settings {
-            let enabled = defaults.object(forKey: key) as? Bool ?? fallback
-            setProviderQuotaEnabled(provider, enabled)
-        }
-        // MiniMax 额度要联网：卡片开着且用户填过 Key 才查。
-        let miniMaxShown = defaults.object(forKey: "showMiniMax") as? Bool ?? true
-        setProviderQuotaEnabled(
-            "minimax", miniMaxShown && ProviderCredentialStore.token(for: .minimax) != nil)
+    static func syncAntigravityQuotaConfigOnLaunch() {
+        let enabled = UserDefaults.standard.object(forKey: "showGemini") as? Bool ?? true
+        SyncManager.setAntigravityQuotaEnabled(enabled)
     }
 
     var settingsPricingSection: some View {
@@ -4149,7 +2407,7 @@ struct PanelView: View {
                         Text(store.syncStatus)
                     }
                     .font(.system(size: Theme.fontSize(8.5), weight: .medium))
-                    .foregroundStyle(store.syncSucceeded == false ? Theme.claude : Theme.hermes)
+                    .foregroundStyle(store.syncSucceeded == false ? Theme.claude : Theme.opencode)
                     .help(store.syncDetail)
                 }
 
@@ -4175,7 +2433,7 @@ struct PanelView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "plus.circle")
                                 .font(.system(size: Theme.fontSize(10), weight: .semibold))
-                                .foregroundStyle(Theme.hermes)
+                                .foregroundStyle(Theme.opencode)
                             Text(L("添加设备"))
                                 .font(.system(size: Theme.fontSize(10), weight: .semibold))
                                 .foregroundStyle(Theme.tSecondary)
@@ -4437,24 +2695,24 @@ struct PanelView: View {
     }
 
     func menuBarStyleTile(_ style: MenuBarStyle) -> some View {
-        let selected = style.rawValue == menuBarStyle
+        let selected = style == (MenuBarStyle(rawValue: menuBarStyle) ?? .system)
         return Button {
             menuBarStyle = style.rawValue
         } label: {
             VStack(spacing: 4) {
-                MenuBarStylePreview(
+                Image(nsImage: MenuBarTitleRenderer.render(
                     style: style,
                     density: MenuBarDensity(rawValue: menuBarDensity) ?? .full,
-                    sources: Array(menuBarQuotaSelectedSources.prefix(2)),
-                    content: MenuBarContent(rawValue: menuBarContent) ?? .quota,
-                    tokenPeriod: MenuBarTokenPeriod(rawValue: menuBarTokenPeriod) ?? .today,
-                    tokenSources: Array(menuBarTokenSelectedSources.prefix(2))
-                )
+                    keepAwake: store.keepAwake.active,
+                    metrics: AppDelegate.menuBarMetrics(store: store, detail: cycleDetail.payload)
+                ))
+                .foregroundStyle(.primary)
+                .accessibilityHidden(true)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 3)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color.black.opacity(0.28))
+                        .fill(Color.primary.opacity(0.06))
                 )
                 Text(style.label)
                     .font(.system(size: Theme.fontSize(9), weight: selected ? .semibold : .medium))
@@ -4655,14 +2913,8 @@ struct PanelView: View {
 
         if let data = result.stdout.data(using: .utf8),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            let tools = ["claude", "codex", "gemini", "antigravity", "cursor", "zed",
-                         "sub2api", "zai", "grok", "grok_bot", "doubaowork", "qoder", "qoderwork", "qodercli",
-                         "qodercli_cn", "hermes",
-                         "zcode", "mimocode", "openclaw", "pi", "workbuddy", "workbuddy_ai",
-                         "codebuddy",
-                         "deepseek_harness",
-                         "opencode", "qwencode", "qwenwork", "kimicode", "musecode", "cmdcode", "copilot", "prime_agent",
-                         "devin", "minimax"]
+                let tools = ["claude", "codex", "gemini", "antigravity", "zcode", "pi",
+                             "deepseek_harness", "opencode"]
                 .filter { json[$0] != nil }
                 .joined(separator: ",")
             lines.append("json: ok tools: \(tools)")

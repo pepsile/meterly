@@ -161,7 +161,7 @@ struct WrappedView: View {
         let avg = d.active_days > 0 ? d.total_cost / Double(d.active_days) : 0
         return HStack(alignment: .top, spacing: 7) {
             moneyChip(L("总成本"), usd: d.total_cost, cny: d.cost_cny, tint: Theme.claude)
-            chip(L("连续"), L("%@ 天", d.streak_cur), Theme.hermes, icon: "flame.fill")
+            chip(L("连续"), L("%@ 天", d.streak_cur), Theme.opencode, icon: "flame.fill")
             moneyChip(L("日均成本"), usd: avg,
                       cny: (d.cost_cny ?? 0) / Double(max(d.active_days, 1)), tint: Theme.gemini)
             chip(L("峰值日"), shortDate(d.busiest.date), Color.red.opacity(0.85))
@@ -435,10 +435,9 @@ struct BadgeView: View {
 // 撒花:跨 token 里程碑时从顶部落下的彩屑。
 struct ConfettiView: View {
     @State private var fall = false
-    private let palette: [Color] = [Theme.claude, Theme.qoder, Theme.qoderwork, Theme.qodercli, Theme.hermes,
-                                    Theme.deepseekHarness,
-                                    Theme.codex, Theme.gemini, Theme.zcode, Theme.mimocode, Theme.codebuddy,
-                                    Theme.openclaw]
+    private let palette: [Color] = [
+        Theme.claude, Theme.codex, Theme.gemini, Theme.pi, Theme.zcode, Theme.opencode, Theme.deepseekHarness
+    ]
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {

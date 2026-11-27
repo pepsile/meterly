@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import Combine
-import GrokBotBridge
 import ServiceManagement
 
 final class Store: ObservableObject {
@@ -319,11 +318,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var anchorSpaceObserver: NSObjectProtocol?
     private var menuBarCycleObserver: AnyCancellable?
 
-    // 菜单栏额度颜色(与面板 Theme.claude/codex/grok 一致)。
     static let claudeColor = NSColor(red: 0.92, green: 0.52, blue: 0.40, alpha: 1)
     static let codexColor  = NSColor(red: 0.42, green: 0.68, blue: 0.98, alpha: 1)
-    static let grokColor   = NSColor(red: 0.65, green: 0.68, blue: 0.75, alpha: 1)
-    static let kimicodeColor = NSColor(red: 0.20, green: 0.78, blue: 0.66, alpha: 1)
 
     func applicationDidFinishLaunching(_ note: Notification) {
         // macOS 26 上用可变宽度初始化时，状态栏项偶发在按钮拿到标题、图标之前就被压没，
@@ -377,19 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.animates = false
         popover.delegate = self
 
-        // 启动时先把 Qoder IDE / Grok / 千问办公额度开关落盘到 config.json,
-        // 确保随后的 refresh() 触发的 Python 扫描能读到正确配置。
-        PanelView.syncQoderIdeConfigOnLaunch()
-        PanelView.syncGrokLiveQuotaConfigOnLaunch()
-        PanelView.syncQwenWorkQuotaConfigOnLaunch()
-        let doubaoQuotaEnabled = UserDefaults.standard.bool(forKey: DoubaoWorkQuotaBridge.defaultsKey)
-        SyncManager.setDoubaoWorkQuotaEnabled(doubaoQuotaEnabled)
-        DoubaoWorkQuotaBridge.shared.configure(enabled: doubaoQuotaEnabled)
-        NotificationCenter.default.addObserver(forName: DoubaoWorkQuotaBridge.changed,
-                                               object: nil, queue: .main) { [weak self] _ in
-            self?.store.refresh()
-        }
-        PanelView.syncProviderQuotaConfigOnLaunch()
+        PanelView.syncAntigravityQuotaConfigOnLaunch()
         if var syncConfig = store.syncManager.config {
             let interval = SyncManager.normalizedSyncInterval(syncConfig.sync_interval)
             if syncConfig.sync_interval != interval {
@@ -445,111 +429,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self?.togglePopover()
             }
         }
-        if CommandLine.arguments.contains("--doubaowork-connect") {
-            DispatchQueue.main.async { DoubaoWorkQuotaBridge.shared.connect() }
-        }
     }
 
     func updateStatusTitle() {
         guard let b = statusItem?.button else { return }
         let style = MenuBarStyle.current
         let density = MenuBarDensity.current
-        var metrics: [MenuBarMetric] = []
-        var fallbackIcon = false
-
-        if let u = store.usage {
-            if MenuBarContent.current == .tokens {
-                if MenuBarTokenPeriod.current == .cycle,
-                   MenuBarTokenSource.allCases.contains(where: { $0.isEnabled }) {
-                    // 与曲线页共用缓存和 30 秒去重；不开面板也更新，不另跑扫描器。
-                    QuotaDetailRepository.shared.load()
-                }
-                metrics = MenuBarTokenSource.metrics(
-                    in: u, period: .current, detail: QuotaDetailRepository.shared.payload,
-                    allDevices: store.syncEnabled && store.showAllDevices
-                )
-                fallbackIcon = metrics.isEmpty
-            } else {
-                let ud = UserDefaults.standard
-                // 菜单栏额度来源与「显示卡片」独立：卡片可开，但状态栏只显示用户勾选的窗口。
-                metrics = MenuBarQuotaSource.metrics(in: u)
-                if metrics.isEmpty {
-                    // 用户把额度来源全部关掉时：只保留图标，不再回退显示今日 token 总量。
-                    let anyQuotaSourceOn = MenuBarQuotaSource.allCases.contains { $0.isEnabled }
-                    if !anyQuotaSourceOn {
-                        fallbackIcon = true
-                    } else {
-                        let showC = ud.object(forKey: "showClaude") as? Bool ?? true
-                        let showX = ud.object(forKey: "showCodex") as? Bool ?? true
-                        let showP = ud.object(forKey: "showPi") as? Bool ?? true
-                        let showW = ud.object(forKey: "showWorkBuddy") as? Bool ?? true
-                        let showWAI = ud.object(forKey: "showWorkBuddyAI") as? Bool ?? true
-                        let showCB = ud.object(forKey: "showCodeBuddy") as? Bool ?? true
-                        let showD = ud.object(forKey: "showDeepSeekHarness") as? Bool ?? true
-                        let showO = ud.object(forKey: "showOpenCode") as? Bool ?? true
-                        let showQC = ud.object(forKey: "showQwenCode") as? Bool ?? true
-                        let showQ = ud.object(forKey: "showQoderIde") as? Bool ?? false
-                        let showQW = ud.object(forKey: "showQoderWork") as? Bool ?? true
-                        let showQoderCli = ud.object(forKey: "showQoderCli") as? Bool ?? true
-                        let showQoderCliCN = ud.object(forKey: "showQoderCliCN") as? Bool ?? true
-                        let showZ = ud.object(forKey: "showZcode") as? Bool ?? true
-                        let showM = ud.object(forKey: "showMimoCode") as? Bool ?? true
-                        var total = 0
-                        if showC { let r = u.claude.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw) }
-                        if showX {
-                            let r = u.codex.ranges.get(.today)
-                            let reserve = u.codex.reserveRanges?.get(.today) ?? CodexRange()
-                            total += r.tokens + reserve.tokens
-                        }
-                        if showP { let r = u.pi.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
-                        if showW { let r = u.workbuddy.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw) }
-                        if showWAI { let r = u.workbuddyAI.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw) }
-                        if showCB { let r = u.codebuddy.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
-                        if showD { let r = u.deepseekHarness.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
-                        if showO { let r = u.opencode.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
-                        if showQC { let r = u.qwencode.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.reason) }
-                        if showQ { let r = u.qoder.ranges.get(.today); total += Int(r.in + r.out + r.cached) }
-                        if showQW { let r = u.qoderwork.ranges.get(.today); total += r.totalTokens }
-                        if showQoderCli { let r = u.qodercli.ranges.get(.today); total += r.totalTokens }
-                        if showQoderCliCN { let r = u.qodercliCN.ranges.get(.today); total += r.totalTokens }
-                        if showZ { let r = u.zcode.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
-                        if showM { let r = u.mimocode.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
-                        if total > 0 {
-                            metrics.append(.init(kind: .total, value: Fmt.human(total)))
-                        } else {
-                            fallbackIcon = true
-                        }
-                    }
-                }
-            }
-        } else {
-            metrics.append(.init(kind: .total, value: "…"))
+        if MenuBarContent.current == .tokens, MenuBarTokenPeriod.current == .cycle,
+           MenuBarTokenSource.allCases.contains(where: { $0.isEnabled }) {
+            QuotaDetailRepository.shared.load()
         }
-        let presentation = MenuBarTitleRenderer.render(
-            style: style,
-            density: density,
-            keepAwake: store.keepAwake.active,
-            metrics: metrics,
-            fallbackIcon: fallbackIcon
+        let metrics = Self.menuBarMetrics(store: store, detail: QuotaDetailRepository.shared.payload)
+        b.image = MenuBarTitleRenderer.render(
+            style: style, density: density, keepAwake: store.keepAwake.active, metrics: metrics
         )
         let displayedMetrics = MenuBarTitleRenderer.metricsForDisplay(metrics, density: density)
-        b.image = presentation.image
         b.imageScaling = .scaleNone
-        b.imagePosition = presentation.image == nil
-            ? .noImage
-            : (presentation.title.length == 0 ? .imageOnly : .imageLeading)
         if store.syncFailStreak >= 3 {
-            let warned = NSMutableAttributedString(attributedString: presentation.title)
-            warned.append(NSAttributedString(
-                string: (warned.length > 0 ? " " : "") + "⚠",
-                attributes: [
-                    .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-                    .foregroundColor: NSColor.systemOrange,
-                    .baselineOffset: 1,
-                ]))
-            b.attributedTitle = warned
+            b.imagePosition = .imageLeading
+            b.attributedTitle = NSAttributedString(string: "⚠", attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+                .foregroundColor: NSColor.systemOrange,
+                .baselineOffset: 1,
+            ])
         } else {
-            b.attributedTitle = presentation.title
+            b.imagePosition = .imageOnly
+            b.attributedTitle = NSAttributedString()
         }
         b.contentTintColor = nil
         fitStatusItemWidth(b)
@@ -564,6 +469,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let accessibility = summary.isEmpty ? "Tokei" : "Tokei · \(summary)"
         b.toolTip = accessibility
         b.setAccessibilityLabel(accessibility)
+    }
+
+    static func menuBarMetrics(store: Store, detail: QuotaDetailPayload?) -> [MenuBarMetric] {
+        guard let u = store.usage else { return [.init(kind: .total, value: "…")] }
+        if MenuBarContent.current == .tokens {
+            return MenuBarTokenSource.metrics(
+                in: u, period: .current, detail: detail,
+                allDevices: store.syncEnabled && store.showAllDevices
+            )
+        }
+        let quotas = MenuBarQuotaSource.metrics(in: u)
+        guard quotas.isEmpty else { return quotas }
+        // Only fall back to tokens when at least one quota source is enabled.
+        guard MenuBarQuotaSource.allCases.contains(where: { $0.isEnabled }) else { return [] }
+        let ud = UserDefaults.standard
+        let showC = ud.object(forKey: "showClaude") as? Bool ?? true
+        let showX = ud.object(forKey: "showCodex") as? Bool ?? true
+        let showP = ud.object(forKey: "showPi") as? Bool ?? true
+        let showD = ud.object(forKey: "showDeepSeekHarness") as? Bool ?? true
+        let showO = ud.object(forKey: "showOpenCode") as? Bool ?? true
+        let showZ = ud.object(forKey: "showZcode") as? Bool ?? true
+        var total = 0
+        if showC { let r = u.claude.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw) }
+        if showX {
+            let r = u.codex.ranges.get(.today)
+            let reserve = u.codex.reserveRanges?.get(.today) ?? CodexRange()
+            total += r.tokens + reserve.tokens
+        }
+        if showP { let r = u.pi.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
+        if showD { let r = u.deepseekHarness.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
+        if showO { let r = u.opencode.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
+        if showZ { let r = u.zcode.ranges.get(.today); total += Int(r.in + r.out + r.cr + r.cw + r.reason) }
+        return total > 0 ? [.init(kind: .total, value: Fmt.human(total))] : []
     }
 
     private func fitStatusItemWidth(_ button: NSStatusBarButton) {
@@ -905,18 +843,6 @@ enum Icon {
         }
         exit(0)
     }
-}
-
-if GrokBotHelperManager.runIfRequested() {
-    exit(0)
-}
-
-if GrokBotQuotaBridge.runIfRequested() {
-    exit(0)
-}
-
-if ProviderCredentialStore.runIfRequested() {
-    exit(0)
 }
 
 if LoginItemCommandLine.runIfRequested() {

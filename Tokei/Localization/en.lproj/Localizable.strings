@@ -8,7 +8,6 @@
 "%@ 万亿 token" = "%@ trillion tokens";
 "%@ 上下文快照" = "%@ context snapshot";
 "%@ 上次读到剩余 %@%%" = "%@ last read %@%% left";
-"%@ 个" = "%@";
 "%@ 个项目" = "%@ projects";
 "%@ 亿 token" = "%@ × 100M tokens";
 "%@ 会话" = "%@ sessions";
@@ -29,10 +28,8 @@
 "%@ 真实用量" = "%@ actual usage";
 "%@ 账号总量" = "%@ account total";
 "%@ 过去几个周期" = "%@ past cycles";
-"%@ 限额" = "%@ limit";
 "%@%% 在凌晨" = "%@%% after midnight";
 "%@%% 在清晨" = "%@%% early morning";
-"%@/%@ 次" = "%@/%@ requests";
 "%@剩余" = "%@ remaining";
 "%@周前" = "%@w ago";
 "%@天" = "%@ days";
@@ -41,8 +38,6 @@
 "%@暂无用量，额度状态如下" = "No usage for %@ yet, quota status below";
 "%@月%@日" = "%@/%@";
 "%@月前" = "%@mo ago";
-"%@菜单栏预览" = "%@ menu bar preview";
-"%@请求" = "%@ requests";
 "%@：%@失败，%@" = "%@: %@ failed, %@";
 "(本机)" = "(This Mac)";
 "1 小时" = "1 hour";
@@ -55,8 +50,6 @@
 "30 分钟" = "30 min";
 "5 小时" = "5 hours";
 "5h 剩余" = "5h left";
-"5h 额度" = "5h quota";
-"5小时额度" = "5-hour quota";
 "<未配置 git remote>" = "<no git remote configured>";
 "API 价" = "API price";
 "Claude Code CLI 额度查询" = "Claude Code CLI quota lookup";
@@ -68,9 +61,6 @@
 "Codex 周" = "Codex weekly";
 "Codex 本地状态" = "Codex local state";
 "Codex 还没有周额度卡片：跑一次 codex 让它刷新额度读数。" = "No Codex weekly quota card yet: run codex once to refresh the quota reading.";
-"Cursor 复用 Cursor.app 登录态；Zed 首次使用需允许 Tokei 读取其 Keychain 登录态。Tokei 不保存这些登录密钥。" = "Cursor reuses the Cursor.app login session; Zed requires allowing Tokei to read its Keychain login session on first use. Tokei never stores these credentials.";
-"Cursor 模型" = "Cursor models";
-"Cursor 账号" = "Cursor account";
 "Gemini 周" = "Gemini weekly";
 "Gemini 4 Argon 周" = "Gemini 4 Argon weekly";
 "GitHub 已同步" = "GitHub synced";
@@ -100,7 +90,6 @@
 "Token 统计读本机数据，无需配置。填入 Token Plan 的 Key（sk-cp-…）后才会联网查询 5 小时与周额度；中国区与国际区自动识别。" = "Token stats are read locally, no setup needed. Tokei only goes online to query the 5-hour and weekly quota after you enter a Token Plan key (sk-cp-…); China and global regions are detected automatically.";
 "grok.com 网页聊天消耗，与 CLI / 开放 API 共用同一周额度池。" = "grok.com web chat usage, sharing the same weekly quota pool with CLI / public API.";
 "z.ai 区域" = "z.ai region";
-"z.ai 账号" = "z.ai account";
 "· %@ 天活跃" = "· %@ active days";
 "≈成本" = "≈Cost";
 "≈成本未计入没有公开价的模型：%@" = "≈Cost excludes models without a public price: %@";
@@ -112,7 +101,6 @@
 "下载中 %@%%" = "Downloading %@%%";
 "不是有效 JSON 对象" = "Not a valid JSON object";
 "不足 7 天的是重置时间被提前重锚，额度提前回满，长度不一样不能直接比。" = "Cycles shorter than 7 days had their reset time re-anchored early, so quota reset early; lengths differ and cannot be compared directly.";
-"不限量" = "Unlimited";
 "专一" = "Focused";
 "个人可用积分" = "Personal available credits";
 "个人积分明细" = "Personal credit details";
@@ -120,7 +108,6 @@
 "主项目占 %@%%" = "Main project %@%%";
 "久坐提醒" = "Break reminder";
 "仅使用 CLI 时，可在「隐私与额度」开启 Claude Code CLI 额度查询。" = "If you only use the CLI, enable Claude Code CLI quota lookup under “Privacy & Quota”.";
-"仅允许了本次读取，请重新授权并选择“始终允许”" = "Only one-time read access was granted; please re-authorize and choose “Always Allow”";
 "仅图标" = "Icon only";
 "今天" = "Today";
 "今年" = "This Year";
@@ -134,9 +121,7 @@
 "%@ 价格核对失败，保留已有价格: %@" = "%@ price verification failed; keeping existing prices: %@";
 "任务" = "Tasks";
 "会话" = "Sessions";
-"会话额度" = "Session quota";
 "低电量保护" = "Low-battery saver";
-"余额" = "Balance";
 "你的消息" = "Your message";
 "保存 Provider 设置" = "Save Provider settings";
 "保存失败" = "Save failed";
@@ -164,9 +149,7 @@
 "到期" = "Expires";
 "到期时间" = "Expiry";
 "刷新" = "Refresh";
-"刻度" = "Ticks";
 "剩余 %@ %@" = "%@ %@ remaining";
-"剩余 %@ / %@ 条" = "%@ / %@ messages left";
 "剩余额度" = "Remaining quota";
 "加购积分" = "Add-on credits";
 "加载中" = "Loading";
@@ -196,10 +179,8 @@
 "双额度显示：%@；%@ 放不下。" = "Dual quota: %@; %@ does not fit.";
 "取消" = "Cancel";
 "取消置顶" = "Unpin";
-"取订阅期最长的一个" = "Using the longest subscription";
 "另一台 Mac" = "Another Mac";
 "另一同步任务正在运行" = "Another sync task is running";
-"只影响状态栏剩余额度，与「显示卡片」无关。每项都是一个具体窗口：5h 是滚动的 5 小时窗口，周是本周配额。双额度按上面的顺序取前两项，单额度只显示剩得最少的那项。「符号」「圆点」两种样式会用沙漏标 5h、横块标周；其余样式只有数字，鼠标放到状态栏上能看到窗口全名。勾了但你的账号没有这个窗口，状态栏会跳过它；读数过期时照常显示上次的数字（变淡），窗口已重置、还没读到新数时显示「—」。" = "Only affects the remaining-quota readout in the menu bar, not “Show cards”. Each item is a specific window: 5h is a rolling 5-hour window, weekly is this week's quota. Dual quota takes the first two in the order above; single quota shows only the lowest remaining. “Symbol” and “Dot” styles mark 5h with an hourglass and weekly with a bar; other styles show numbers only—hover the menu bar for full window names. Checked items with no such window on your account are skipped; expired readings still show the last number (dimmed), and a window that has reset without a new reading shows “—”.";
 "合成 (%@)" = "Synthetic (%@)";
 "合成" = "Synthetic";
 "合计  %@" = "Total  %@";
@@ -226,18 +207,14 @@
 "周 · 全部剩余" = "Week · All remaining";
 "周" = "Week";
 "周剩余" = "Week remaining";
-"周期额度" = "Period quota";
 "周末占 %@%%" = "Weekends %@%%";
 "周末战士" = "Weekend Warrior";
-"周限额" = "Weekly limit";
-"周额度" = "Weekly quota";
 "命中" = "Hits";
 "响应" = "Responses";
 "回满 ×%@" = "refilled ×%@";
 "回顾" = "Review";
 "团队共享资源包" = "Team shared resource pack";
 "团队账号个人可用积分" = "Team account personal credits";
-"圆点" = "Dots";
 "在 Finder 中显示" = "Show in Finder";
 "在资源管理器中显示" = "Show in File Explorer";
 "在 Ghostty 打开" = "Open in Ghostty";
@@ -261,9 +238,7 @@
 "夜猫子" = "Night Owl";
 "大" = "Large";
 "失败" = "Failed";
-"套餐到期" = "Plan expires";
 "套餐有效期" = "Plan validity";
-"套餐用量" = "Plan usage";
 "套餐积分" = "Plan credits";
 "子agent" = "Subagents";
 "字体大小" = "Font size";
@@ -302,16 +277,13 @@
 "年" = "Year";
 "广撒网" = "Wide Net";
 "应用活跃统计" = "App activity stats";
-"开启后使用 Grok Bot 自身登录态查询官方额度和 Token，并按 5 分钟缓存。已有授权会保留；未授权或授权失效时后台静默停止。系统授权窗口仅在主动点击授权时显示，登录 Token 仅在助手进程内存中使用。" = "When enabled, uses Grok Bot's own session to query official quota and tokens, cached for 5 minutes. Existing authorization is retained; background queries stop silently when authorization is missing or invalid. System prompts appear only after you click Authorize. Login tokens stay in helper memory only.";
 "开放 API（api.x.ai）" = "Public API (api.x.ai)";
 "当前展示最近一次成功结果；登录态或网络恢复后会自动刷新。" = "Showing the last successful result; refreshes automatically once login or network recovers.";
 "当前时间范围内还没有检测到明显额度变化" = "No significant quota change detected in this range yet";
 "当前版本 %@" = "Current version %@";
-"当前组织" = "Current organization";
 "当前范围无可分享的用量" = "No shareable usage in this range";
 "彩色" = "Colorful";
 "总成本" = "Total cost";
-"总额度" = "Total quota";
 "成就" = "Achievements";
 "成本按 API 价估算,非订阅实付" = "Cost estimated at API prices, not actual subscription spend";
 "或在设置的「隐私与额度」开启 Claude Code CLI 额度查询。" = "Or enable Claude Code CLI quota lookup in Settings → “Privacy & Quota”.";
@@ -326,22 +298,15 @@
 "按模型 · %@" = "By model · %@";
 "搜索 ×%@" = "Search ×%@";
 "网页读取 ×%@" = "Fetch ×%@";
-"按量预算" = "Pay-as-you-go budget";
 "授权 Grok Bot" = "Authorize Grok Bot";
-"授权助手需要更新：请主动重新授权，后台不会弹出授权窗口" = "The authorization helper needs an update. Re-authorize when ready; background checks will not show system prompts.";
-"重新授权" = "Re-authorize";
 "重新授权 Grok Bot" = "Re-authorize Grok Bot";
-"授权 Zed" = "Authorize Zed";
-"授权助手不可用，请重新安装 Tokei" = "Auth helper unavailable; please reinstall Tokei";
 "授权成功，可在 Grok Bot 卡片查看" = "Authorized; see the Grok Bot card";
-"授权成功，正在刷新 Zed 额度" = "Authorized; refreshing Zed quota";
 "推理 %@" = "Reasoning %@";
 "推理" = "Reasoning";
 "搜索项目…" = "Search projects…";
 "收起" = "Collapse";
 "收起更早周期" = "Collapse earlier cycles";
 "收起诊断" = "Collapse diagnostics";
-"数字" = "Numbers";
 "数据目录未关联 Git 仓库" = "Data directory is not linked to a Git repo";
 "数据范围" = "Data range";
 "数据面板" = "Dashboard";
@@ -349,14 +314,11 @@
 "无限期" = "No expiry";
 "日均成本" = "Daily avg cost";
 "日期" = "Date";
-"日限额" = "Daily limit";
-"日额度" = "Daily quota";
 "旧版日志未保存真实用量，当前仅展示上下文与执行指标。" = "Legacy logs did not store actual usage; showing context and execution metrics only.";
 "早起鸟" = "Early Bird";
 "时间" = "Time";
 "时间戳" = "Timestamps";
 "时间范围" = "Time range";
-"星轨" = "Star trails";
 "昨天" = "Yesterday";
 "昨日" = "Yesterday";
 "显示、同步和诊断" = "Display, sync & diagnostics";
@@ -382,11 +344,9 @@
 "查看曲线" = "View chart";
 "月" = "Month";
 "月剩余" = "Month remaining";
-"月额度" = "Monthly quota";
 "有 %@ 个设备快照读取异常" = "%@ device snapshots failed to load";
 "未打包" = "Unpackaged";
 "未授权，或 Grok Bot 尚未登录" = "Not authorized, or Grok Bot is not signed in";
-"未授权，或 Zed 尚未登录" = "Not authorized, or Zed is not signed in";
 "未检测到本地数据: %@" = "No local data found: %@";
 "未知 (%@)" = "Unknown (%@)";
 "未知" = "Unknown";
@@ -394,7 +354,6 @@
 "未读取到额度。请确认千问办公已登录并保持运行。" = "No quota read. Make sure QwenWork is signed in and running.";
 "本会话 %@" = "This session: %@";
 "本周" = "This Week";
-"本周期额度" = "This period's quota";
 "本命模型" = "Top model";
 "本地活动 · 授权后显示官方 Token、模型和成本" = "Local activity · official tokens, models and cost after authorization";
 "本次官方用量明细可能不全" = "Usage details from the latest check may be incomplete";
@@ -409,7 +368,6 @@
 "本月" = "This Month";
 "本机 QwenWork 接口" = "Local QwenWork endpoint";
 "本机" = "This Mac";
-"本机账号" = "Accounts on this Mac";
 "来自 Claude Code CLI 或 Desktop" = "From Claude Code CLI or Desktop";
 "来自 Grok Build 本地推理日志；当前模型未匹配到公开价格。" = "From Grok Build local inference logs; current model has no matched public price.";
 "来自 Grok Build 本地推理日志；成本按 API 价估算，订阅实付不按此。" = "From Grok Build local inference logs; cost estimated at API prices, not actual subscription spend.";
@@ -420,7 +378,6 @@
 "样式" = "Style";
 "检查中…" = "Checking…";
 "检查更新" = "Check for Updates";
-"椰影" = "Coconut Glow";
 "模型活动标记" = "Model activity markers";
 "模型用量" = "Model usage";
 "模型调用" = "Model calls";
@@ -443,7 +400,6 @@
 "测试提醒" = "Test reminder";
 "测试提醒:久坐提醒已就绪 ✅" = "Test reminder: break reminder is ready ✅";
 "消息数" = "Messages";
-"消息额度" = "Message quota";
 "添加设备" = "Add device";
 "清除 MiniMax 密钥" = "Clear MiniMax key";
 "清除 Sub2API 密钥" = "Clear Sub2API key";
@@ -471,15 +427,12 @@
 "窗口" = "Window";
 "窗口已在 %@ 重置，还没读到新窗口的额度" = "This window reset at %@; the new window's quota hasn't been read yet";
 "窗口重置后本机又用过 Codex，旧读数不再准确；等下一条额度记录更新。" = "Codex was used on this Mac after the window reset, so the old reading is no longer accurate; waiting for the next quota record.";
-"第三方模型" = "Third-party models";
 "等待其他设备…" = "Waiting for other devices…";
 "等待授权…" = "Waiting for authorization…";
 "系统" = "System";
 "系统未能加载登录项" = "System failed to load login item";
 "系统未能加载登录项：%@" = "System failed to load login item: %@";
-"累计" = "Total";
 "约 %@" = "~%@";
-"经典白" = "Classic White";
 "续期" = "Renew";
 "综合剩余比例" = "Combined remaining";
 "缓存" = "Cache";
@@ -501,8 +454,6 @@
 "菜单栏信息量" = "Menu bar density";
 "菜单栏样式" = "Menu bar style";
 "补全 %@ 个模型" = "Backfilled %@ models";
-"视频额度" = "Video quota";
-"订阅周期" = "Billing cycle";
 "订阅额度剩余" = "Subscription quota remaining";
 "设备名" = "Device name";
 "设备名不合法" = "Invalid device name";
@@ -526,13 +477,10 @@
 "读取用量失败" = "Failed to read usage";
 "调用 %@" = "%@ calls";
 "调用" = "Calls";
-"账单" = "Billing";
 "账号 Provider 模型" = "Account Provider models";
-"账号" = "Account";
 "账号级用量 · 单列统计，避免与本地工具日志重复计算" = "Account-level usage · counted separately to avoid double-counting local tool logs";
 "账号级统计单独展示，不并入本地工具总计" = "Account-level stats shown separately, not merged into local tool totals";
 "账本里还没有这个区间的用量" = "No usage in this range yet";
-"超额余额" = "Overage balance";
 "跟随系统" = "System";
 "轮次" = "Turns";
 "输入 %@" = "Input %@";
@@ -541,7 +489,6 @@
 "输出" = "Output";
 "过去几个周期" = "Past cycles";
 "运行诊断" = "Run diagnostics";
-"近30天" = "Last 30 days";
 "这个周期已经用了" = "Used this cycle";
 "这些 token ≈ 码了 %@ 字 ✍️" = "These tokens ≈ %@ characters written ✍️";
 "这些花费 ≈ %@ 杯咖啡 ☕" = "This spend ≈ %@ coffees ☕";
@@ -602,28 +549,18 @@
 "默认只读本机 Grok 日志中的额度快照，不访问网络。开启后才会用本地登录凭据请求 Grok 账单接口，以便拿到最新剩余额度。" = "By default only reads quota snapshots from local Grok logs, no network access. When enabled, requests the Grok billing API with local credentials for the latest remaining quota.";
 "（当前范围无可复制的用量）" = "(No copyable usage in this range)";
 "仅输出" = "Output only";
-
-/* Windows 主窗口与托盘快捷面板 */
 "打开主窗口" = "Open main window";
 "快捷面板" = "Quick panel";
 "主窗口" = "Main window";
 "点击托盘图标" = "Tray icon click";
 "关闭快捷面板" = "Close quick panel";
-
-// Windows 平台额度说明
-
-// Windows 旧界面词条兼容
 "日均" = "Daily avg";
 "当前时间范围内还没有检测到额度下降" = "No quota drop detected in this range yet";
-
-// Windows 原生隐私与额度
 "开启后使用 Grok Bot 自身登录态查询官方额度和 Token，并按 5 分钟缓存。首次使用请点击“授权 Grok Bot”；授权在重启和升级后保留。登录 Token 仅在辅助进程内存中使用。" = "When enabled, queries official quota and tokens using Grok Bot’s own login session, cached for 5 minutes. Click “Authorize Grok Bot” on first use; authorization survives restarts and upgrades. Login tokens stay in helper-process memory only.";
 "此授权功能仅在 Windows 应用中可用。" = "This authorization feature is only available in the Windows app.";
 "Grok Bot 的登录凭据格式暂不支持，请更新 Tokei。" = "This Grok Bot credential format is not supported yet. Please update Tokei.";
-
 "上次数据 %@" = "Previous data %@";
 "额度更新中…" = "Updating quotas…";
-
 "平均输出速度（含等待）" = "Avg output speed (incl. wait)";
 "平均速度（含等待）" = "Avg speed (incl. wait)";
 "输出 token 总数 ÷ 记录耗时；%@ 个请求中，%@ 个包含首字等待，无法还原纯生成速度" = "Total output tokens ÷ recorded duration; of %@ requests, %@ include first-token wait, so pure generation speed is unavailable";
@@ -635,7 +572,6 @@
 "正在读取额度周期…" = "Reading quota cycles…";
 "一个额度周期用了多少" = "Quota used this cycle";
 "Grok 还没有额度卡片：登录一次 grok.com 让 Tokei 抓到额度读数。" = "No Grok quota card yet: sign in at grok.com once so Tokei can capture a quota reading.";
-"为避免系统授权弹窗，已暂停后台查询；历史统计保留" = "Background queries are paused to avoid system authorization prompts. Usage history is retained.";
 "累计会话" = "Total conversations";
 "%@ 新建会话" = "%@ new conversations";
 "仅统计已缓存的 Agent 会话，未提供 Token 用量" = "Counts cached Agent conversations only. Token usage is not provided.";
@@ -645,7 +581,6 @@
 "账号额度来自豆包官网；会话数来自本机缓存，未提供 Token 用量" = "Account quota from Doubao; conversations from local cache. Token usage is unavailable.";
 "连接豆包工作额度" = "Connect Doubao Work quota";
 "请在豆包官网完成登录。登录状态在 Tokei 中保留，后续静默刷新；不会读取其他应用的登录凭据。" = "Sign in on the Doubao website. Tokei keeps this session for quiet refreshes and does not read other apps’ credentials.";
-"登录后点击“读取额度”" = "After signing in, click “Read quota”";
 "读取额度" = "Read quota";
 "正在读取官方额度…" = "Reading official quota…";
 "已连接，后续每 5 分钟静默刷新" = "Connected. Refreshes quietly every 5 minutes.";
@@ -655,8 +590,6 @@
 "豆包工作额度查询" = "Doubao Work quota query";
 "首次连接时登录豆包官网，登录状态在 Tokei 中保留。之后每 5 分钟静默刷新额度；登录失效时不会自动弹窗。关闭后停止查询，保留登录状态。" = "Sign in to Doubao on first connection. Tokei keeps the session and refreshes quota quietly every 5 minutes. Expired sessions never open a popup automatically. Turning this off stops queries and keeps the session.";
 "额度连接为试验功能，登录兼容性仍在验证。" = "Quota connection is experimental; login compatibility is still being verified.";
-
-/* Menu bar and tray token usage */
 "额度百分比" = "Quota percentage";
 "Token 用量" = "Token usage";
 "本周期" = "Current cycle";
@@ -673,8 +606,6 @@
 "Gemini / Antigravity 的今日用量包含 Gemini CLI；本周期为 Antigravity 各周额度池的本机用量合计。" = "Today includes Gemini CLI usage. Current cycle sums local usage across Antigravity’s active weekly quota pools.";
 "托盘显示" = "Tray display";
 "Windows 通过托盘悬停提示展示所选数据。" = "Windows shows the selected data in the tray tooltip.";
-
-/* Multi-device sync transaction messages (SyncManager.transactionScript) */
 "同步目录不是有效的 Git 仓库" = "Sync directory is not a valid Git repository";
 "无法读取同步仓库工作树" = "Cannot read the sync repository’s working tree";
 "无法解析同步仓库工作树" = "Cannot resolve the sync repository’s working tree";
@@ -739,3 +670,6 @@
 "Claude Code 登录已过期" = "Claude Code login expired";
 "Tokei 不替 Claude Code 续期登录，下次使用 Claude Code 后自动恢复" = "Tokei never renews Claude Code's login; readings resume after you next use Claude Code";
 "不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Cycles under 7 days ended early: the quota refilled early or the plan changed, so their length and quota differ and can't be compared directly.";
+"双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Dual mode shows the first two windows in order. Single mode shows the lowest remaining quota. Hover to see the window name. Stale readings dim and reset windows show “—”.";
+"白色" = "White";
+"今日沿用卡片的统计范围。本周期按实际额度重置时间统计：Claude、Codex 为周周期，Antigravity 按各账号窗口。没有匹配的周期记录时显示「—」。" = "Today follows the cards. Current cycle uses each quota reset: weekly for Claude and Codex, and per window for Antigravity. Missing cycles show “—”.";

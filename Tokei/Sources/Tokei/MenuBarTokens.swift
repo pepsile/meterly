@@ -23,7 +23,7 @@ enum MenuBarTokenPeriod: String, CaseIterable, Identifiable {
 
 /// Token 来源独立于额度窗口，选两个 Claude 窗口也不会重复显示同一份今日用量。
 enum MenuBarTokenSource: String, CaseIterable, Identifiable {
-    case claude, codex, antigravity, grok
+    case claude, codex, antigravity
     var id: String { rawValue }
     var defaultsKey: String { "menuBarToken" + rawValue.prefix(1).uppercased() + String(rawValue.dropFirst()) }
     var defaultEnabled: Bool { self == .claude || self == .codex }
@@ -35,7 +35,6 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
         case .claude: return "Claude Code"
         case .codex: return "Codex"
         case .antigravity: return "Gemini / Antigravity"
-        case .grok: return "Grok"
         }
     }
     var nsColor: NSColor {
@@ -43,7 +42,6 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
         case .claude: return AppDelegate.claudeColor
         case .codex: return AppDelegate.codexColor
         case .antigravity: return .systemPurple
-        case .grok: return AppDelegate.grokColor
         }
     }
     var themeColor: Color {
@@ -51,7 +49,6 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
         case .claude: return Theme.claude
         case .codex: return Theme.codex
         case .antigravity: return Theme.gemini
-        case .grok: return Theme.grok
         }
     }
 
@@ -68,8 +65,6 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
         case .antigravity:
             let r = usage.gemini.ranges.get(.today)
             return Self.sum([r.in, r.out, r.cached, r.thoughts])
-        case .grok:
-            return Self.sum([usage.grok.ranges.get(.today).tokens])
         }
     }
 
@@ -91,7 +86,6 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
         switch self {
         case .claude: tool = "claude"; reset = usage.claude.q7_reset
         case .codex: tool = "codex"; reset = usage.codex.rw
-        case .grok: tool = "grok"; reset = usage.grok.reset
         case .antigravity:
             let windows = usage.antigravity.windows.filter {
                 $0.id.hasPrefix("antigravity-") && $0.id.hasSuffix("-weekly")

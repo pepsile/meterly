@@ -64,7 +64,7 @@ APP="Tokei.app"
 PROJ_DIR="$(dirname "$(pwd)")"
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # 二进制
 merge_arches() {
@@ -78,12 +78,10 @@ merge_arches() {
     done
 }
 merge_arches Tokei "$APP/Contents/MacOS/Tokei"
-merge_arches TokeiGrokBotHelper "$APP/Contents/Helpers/TokeiGrokBotHelper"
-chmod 755 "$APP/Contents/MacOS/Tokei" "$APP/Contents/Helpers/TokeiGrokBotHelper"
+chmod 755 "$APP/Contents/MacOS/Tokei"
 
 # 打包 Python 脚本和配置到 Resources
 cp "$PROJ_DIR/usage.30s.py" "$APP/Contents/Resources/"
-cp "$PROJ_DIR/doubaowork-quota.js" "$APP/Contents/Resources/"
 [ -f "$PROJ_DIR/pricing.json" ] && cp "$PROJ_DIR/pricing.json" "$APP/Contents/Resources/"
 [ -f "$PROJ_DIR/pricing_overrides.json" ] && cp "$PROJ_DIR/pricing_overrides.json" "$APP/Contents/Resources/"
 [ -f "AppIcon.icns" ] && cp "AppIcon.icns" "$APP/Contents/Resources/"

@@ -22,7 +22,6 @@ JITTER = 120
 FIELDS = {
     "claude": ("q7_reset", "q7"),
     "codex": ("rw", "pw"),
-    "grok": ("reset", "pct"),
 }
 
 

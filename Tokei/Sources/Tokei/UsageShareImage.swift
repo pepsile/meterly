@@ -124,35 +124,10 @@ enum UsageShareImage {
         case "Claude Code": return Theme.claude
         case "Codex", "Luna Reserve": return Theme.codex
         case "Gemini": return Theme.gemini
-        case "Cursor": return Theme.cursor
-        case "z.ai", "z.ai / GLM": return Theme.zai
-        case "Zed": return Theme.zed
-        case "Sub2API": return Theme.sub2api
-        case "Grok": return Theme.grok
-        case "Grok Bot": return Theme.grokBot
-        case "Doubao Work": return Theme.doubaoWork
-        case "Qoder Desktop": return Theme.qoder
-        case "QoderWork": return Theme.qoderwork
-        case "Qoder CLI": return Theme.qodercli
-        case "Qoder CN": return Theme.qodercliCN
-        case "Hermes": return Theme.hermes
         case "ZCode": return Theme.zcode
-        case "MiMoCode": return Theme.mimocode
-        case "OpenClaw": return Theme.openclaw
         case "Pi": return Theme.pi
-        case "WorkBuddy": return Theme.workbuddy
-        case "WorkBuddy Intl.": return Theme.workbuddyAI
-        case "CodeBuddy": return Theme.codebuddy
         case "OpenCode": return Theme.opencode
-        case "Qwen Code": return Theme.qwencode
-        case "Kimi Code": return Theme.kimicode
-        case "Muse Code": return Theme.musecode
-        case "Command Code": return Theme.cmdcode
-        case "GitHub Copilot": return Theme.copilot
-        case "Prime Agent": return Theme.primeAgent
         case "DeepSeek Harness": return Theme.deepseekHarness
-        case "Devin": return Theme.devin
-        case "MiniMax Code": return Theme.minimax
         default: return Theme.tTertiary
         }
     }
@@ -229,7 +204,7 @@ struct UsageShareOverviewView: View {
                 }
                 if totals.calls > 0 {
                     MetricCell(icon: "waveform", label: L("调用"),
-                               value: "\(totals.calls)", tint: Theme.grok)
+                               value: "\(totals.calls)", tint: Theme.opencode)
                 }
                 if totals.input > 0 {
                     MetricCell(icon: "arrow.down", label: L("输入"),
@@ -241,7 +216,7 @@ struct UsageShareOverviewView: View {
                 }
                 if totals.cacheRead > 0 {
                     MetricCell(icon: "bolt.fill", label: L("缓存读"),
-                               value: Fmt.human(totals.cacheRead), tint: Theme.hermes)
+                               value: Fmt.human(totals.cacheRead), tint: Theme.zcode)
                 }
                 if totals.cacheWrite > 0 {
                     MetricCell(icon: "square.stack.3d.up.fill", label: L("缓存写"),
@@ -359,7 +334,7 @@ private func nativeToolCard(
         if let label = line.activityLabel {
             CostHeadline(value: Fmt.human(line.sessions ?? 0), caption: label, tint: tint)
         } else if let tokens = line.tokens, tokens > 0 {
-            CostHeadline(value: Fmt.human(tokens), caption: line.id == "copilot" ? L("仅输出") : L("%@ 总量", rangeLabel), tint: tint)
+            CostHeadline(value: Fmt.human(tokens), caption: L("%@ 总量", rangeLabel), tint: tint)
         } else if let calls = line.calls, calls > 0 {
             CostHeadline(value: Fmt.human(calls), caption: L("%@ 响应", rangeLabel), tint: tint)
         }
@@ -372,10 +347,6 @@ private func nativeToolCard(
             if let cost = line.cost, cost > 0 || (line.cost_cny ?? 0) > 0 {
                 MetricCell(icon: "dollarsign.circle", label: L("≈成本"),
                            value: nativeMoney(cost, line.cost_cny), tint: tint)
-            }
-            if let extra = line.extra, !extra.isEmpty, line.id != "copilot" || extra.contains(" Premium Requests") {
-                MetricCell(icon: "circle.hexagongrid.fill", label: line.id == "copilot" ? "Premium Requests" : "Credits",
-                           value: line.id == "copilot" ? extra.replacingOccurrences(of: L("仅输出") + " · ", with: "").replacingOccurrences(of: " Premium Requests", with: "") : extra.replacingOccurrences(of: " Credits", with: ""), tint: tint)
             }
             if let hit = line.hit, hit > 0 {
                 RingMetricCell(value: hit, label: "Cache Hit", tint: tint)

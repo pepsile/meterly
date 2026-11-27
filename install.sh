@@ -79,7 +79,7 @@ PY
 then
     echo "[✓] zstd 解码已可用"
 else
-    echo "[!] 缺少 zstd 解码器：OpenClaw 压缩事件暂时跳过"
+    echo "[!] 缺少 zstd 解码器：压缩会话可能无法读取"
     echo "    可使用 Python 3.14+，或手动创建隔离环境："
     echo "    python3 -m venv \"$TOKEI_DIR/venv\""
     echo "    \"$TOKEI_DIR/venv/bin/python\" -m pip install zstandard"
