@@ -5855,7 +5855,9 @@ def _parse_proto_fields(data):
 #     4={2:输入(不含缓存), 3:输出(含思考), 5:缓存读, 9:思考, 10:回复},本机 38/38 条满足 3 = 9 + 10,
 #     11=首字延迟、12=首字到结束的流式时长(google.protobuf.Duration{1:秒, 2:纳秒}),
 # 9→4→1 = 生成开始时间(秒)。Google 一改编号这里就会静默解出错数,所以下面做了上界校验。
-# 思考是在首字之前、不外露地生成的,所以速度 = 回复 token / 流式时长。
+# 思考在首字之后的流式阶段生成:本机 33 条思考 ≥1000 的记录里,流式时长随思考量线性增长,
+# (思考 + 回复) / 流式时长稳定在 ~110–150 tok/s,而只算回复会在 1–90 tok/s 间乱跳。
+# 所以速度 = (思考 + 回复) / 流式时长,首字延迟里不含思考。
 _ANTIGRAVITY_MAX_TOKENS = 100_000_000  # 单次生成的 token 上界,超了就是解析错位
 _ANTIGRAVITY_MIN_TS = 1_577_836_800    # 2020-01-01,更早的时间戳必然是错位
 
@@ -6240,7 +6242,7 @@ def scan_gemini(bounds, cache):
             live_sessions.setdefault(day_key, set()).add(sid)
             timing = event.get("timing")
             if timing:
-                _perf_add(day.setdefault("perf", {}), model, out, timing[1], timing[0])
+                _perf_add(day.setdefault("perf", {}), model, out + thoughts, timing[1], timing[0])
             day["in"] += inp; day["out"] += out; day["cached"] += cached
             day["thoughts"] += thoughts; day["cost"] += cost
             day["hours"][dt.hour] += inp + out + thoughts

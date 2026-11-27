@@ -325,7 +325,7 @@ class GeminiUsageTests(unittest.TestCase):
             self.assertEqual(usage["out"], 150)  # 50 + 100
             self.assertEqual(usage["thoughts"], 60)  # 20 + 40
             perf = USAGE._perf_summary(usage.get("perf"))
-            self.assertEqual(perf["tps"], 150.0, "回复 token / 流式时长：150 / 1 秒")
+            self.assertEqual(perf["tps"], 210.0, "思考在流式阶段生成：(150 回复 + 60 思考) / 1 秒")
             self.assertEqual(usage["sessions"], {"session-12345"})
             self.assertEqual(cached_res["ranges"]["all"]["in"], 2700)
             self.assertTrue(cache["_dirty"])
