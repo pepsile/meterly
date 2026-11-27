@@ -1,3 +1,14 @@
+# Meterly
+
+Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议）v1.0.56 二次开发的私人定制版，已与上游分开维护，不再合并上游更新。原项目的版权与许可归原作者所有；下文保留原项目说明，供参考。
+
+与上游的差异：
+
+- Antigravity 输出速度按「思考 + 回复」÷ 流式时长计算（上游只算回复，速度偏低约 3–4 倍）。
+- Claude CLI 登录过期后自动接上续期的令牌；同一额度周期内套餐变更时切分周期。
+
+---
+
 <p align="center">
   <img src="https://img.shields.io/badge/platform-macOS_13+-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+">
   <img src="https://img.shields.io/badge/platform-Windows_x64-0078D6?style=flat-square" alt="Windows x64">
