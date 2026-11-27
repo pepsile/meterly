@@ -50,7 +50,6 @@ enum Theme {
     static let gemini = Color(red: 0.62, green: 0.52, blue: 0.92)   // 薰衣草
     static let zcode = Color(red: 0.52, green: 0.80, blue: 0.34)    // 青柠绿
     static let pi = Color(red: 0.74, green: 0.58, blue: 0.95)       // 柔紫
-    static let primeAgent = Color(red: 0.96, green: 0.58, blue: 0.28) // 活力橙
     static let deepseekHarness = Color(red: 0.18, green: 0.58, blue: 0.94) // 深海蓝
     static let opencode = Color(red: 0.55, green: 0.75, blue: 0.90) // 天蓝灰
 

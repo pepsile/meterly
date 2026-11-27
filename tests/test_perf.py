@@ -253,25 +253,6 @@ class DurationFieldPerfTests(unittest.TestCase):
         self.assertEqual(perf["tps"], 100.0, "输出 400（已含推理）/ 4 秒")
 
 
-class QoderCliPerfTests(unittest.TestCase):
-    def test_a_reply_runs_from_the_user_row_to_its_last_line(self):
-        from test_qoder_usage import QoderUsageTests
-        case = QoderUsageTests()
-        start = datetime.now().astimezone().replace(microsecond=0) - timedelta(minutes=5)
-        rows = [{"type": "user", "timestamp": start.isoformat(),
-                 "message": {"role": "user", "content": "看看这个"}}]
-        first = case.assistant((start + timedelta(seconds=2)).isoformat(), "m1", "r1",
-                               input_tokens=100, output_tokens=400)
-        last = case.assistant((start + timedelta(seconds=4)).isoformat(), "m1", "r1",
-                              input_tokens=100, output_tokens=400)
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "projects"
-            case.write_jsonl(root / "project" / "session.jsonl", rows + [first, last])
-            result, _ = case.scan_cli(root)
-        perf = USAGE._perf_summary(result["ranges"]["all"].get("perf"))
-        self.assertEqual((perf["n"], perf["tps"]), (1, 100.0), "400 token / 用户消息到最后一行的 4 秒")
-
-
 class DeepSeekHarnessPerfTests(unittest.TestCase):
     def scan(self, events):
         with tempfile.TemporaryDirectory() as tmp:

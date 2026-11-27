@@ -50,8 +50,7 @@ struct UsageSummaryBuilderCheck {
         try expect(todayText.contains("Gemini"), "gemini should appear when visible: \(todayText)")
         try expect(todayText.contains("$0.10") || todayText.contains("$0.1"),
                    "gemini cost missing: \(todayText)")
-        try expect(todayText.contains("CodeBuddy"), "codebuddy line missing: \(todayText)")
-        try expect(todayText.contains("2.75 Credits"), "codebuddy credits missing: \(todayText)")
+        try expect(!todayText.contains("CodeBuddy"), "legacy tool data must be ignored")
 
         var mixed = usage
         mixed.deepseekHarness.ranges.today.cost = 0.31
@@ -88,7 +87,6 @@ struct UsageSummaryBuilderCheck {
 
         var hideGemini = allVisible
         hideGemini.gemini = false
-        hideGemini.codebuddy = false
         let hiddenText = UsageSummaryBuilder.text(
             usage: usage, range: .today, visibility: hideGemini, updated: nil
         )
@@ -179,7 +177,7 @@ struct UsageSummaryBuilderCheck {
 
         }
 
-        let fallback = UsageShareImage.tint(for: "unknown")
+        let gray = NSColor(UsageShareImage.tint(for: "unknown"))
         for name in ["Claude Code", "Codex", "Gemini", "Pi", "OpenCode", "ZCode", "DeepSeek Harness"] {
             let tint = NSColor(UsageShareImage.tint(for: name))
             try expect(!tint.isEqual(gray), "\(name) share tint must not be gray")
@@ -240,68 +238,7 @@ struct UsageSummaryBuilderCheck {
           "year": {"hit": 0, "in": 0, "out": 0, "cached": 0, "thoughts": 0, "cost": 0, "sessions": 0, "models": []}
         }
       },
-      "grok": {
-        "ranges": {
-          "today": {"tokens": 0, "sessions": 0},
-          "yesterday": {"tokens": 0},
-          "week": {"tokens": 0},
-          "last_week": {"tokens": 0},
-          "month": {"tokens": 0},
-          "year": {"tokens": 0}
-        }
-      },
-      "hermes": {
-        "ranges": {
-          "today": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "yesterday": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "last_week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "month": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "year": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []}
-        }
-      },
-      "openclaw": {
-        "ranges": {
-          "today": {"tasks": 0, "completed": 0, "failed": 0, "hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "cost": 0, "sessions": 0, "models": []},
-          "yesterday": {"tasks": 0, "completed": 0, "failed": 0, "models": []},
-          "week": {"tasks": 0, "completed": 0, "failed": 0, "models": []},
-          "last_week": {"tasks": 0, "completed": 0, "failed": 0, "models": []},
-          "month": {"tasks": 0, "completed": 0, "failed": 0, "models": []},
-          "year": {"tasks": 0, "completed": 0, "failed": 0, "reason": 7, "models": []}
-        }
-      },
-      "codebuddy": {
-        "ranges": {
-          "today": {"hit": 40, "in": 60, "out": 20, "cr": 40, "cw": 0, "reason": 0, "credits": 2.75, "sessions": 1, "models": [{"model_id": "fictional-codebuddy-model", "name": "Fictional CodeBuddy Model", "in": 60, "out": 20, "cr": 40, "cw": 0, "reason": 0, "cost": 0, "credits": 2.75}]},
-          "yesterday": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "credits": 0, "sessions": 0, "models": []},
-          "week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "credits": 0, "sessions": 0, "models": []},
-          "last_week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "credits": 0, "sessions": 0, "models": []},
-          "month": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "credits": 0, "sessions": 0, "models": []},
-          "year": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "credits": 0, "sessions": 0, "models": []}
-        }
-      },
-      "devin": {
-        "ranges": {
-          "today": {"hit": 70.5, "in": 17370, "out": 166, "cr": 41664, "cw": 0, "reason": 0, "cost": 0, "sessions": 1, "models": []},
-          "yesterday": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "last_week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "month": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "year": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []}
-        },
-        "quota": {"available": true, "plan": "Devin Free"}
-      },
-      "minimax": {
-        "ranges": {
-          "today": {"hit": 1.2, "in": 111819, "out": 4630, "cr": 1457, "cw": 27397, "reason": 0, "cost": 0, "sessions": 5, "models": []},
-          "yesterday": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "last_week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "month": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
-          "year": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []}
-        },
-        "quota": {"available": true, "plan": "Token Plan"}
-      },
+      "codebuddy": null,
       "opencode": {
         "ranges": {
           "today": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},

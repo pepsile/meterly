@@ -1324,6 +1324,9 @@ def ledger_flush():
                     memo.get("tools", {}).get(schema_tool, {}))
                 fresh[schema_key] = memo_schema
         for tool, days in memo.get("tools", {}).items():
+            # Keep retired collectors' records on disk without merging their old schema.
+            if tool not in _USAGE_LEDGER_TOOLS:
+                continue
             stored = fresh["tools"].setdefault(tool, {})
             for dk, day in days.items():
                 kept = stored.get(dk)
@@ -1379,8 +1382,8 @@ def _prune_ledger_sources(ledger, today=None):
     today = today or date.today()
     cutoff = (today - timedelta(days=_LEDGER_SOURCES_RETAIN_DAYS)).isoformat()
     pruned = False
-    for days in (ledger.get("tools") or {}).values():
-        if not isinstance(days, dict):
+    for tool, days in (ledger.get("tools") or {}).items():
+        if tool not in _USAGE_LEDGER_TOOLS or not isinstance(days, dict):
             continue
         for day_key, day in days.items():
             if day_key >= cutoff or not isinstance(day, dict):

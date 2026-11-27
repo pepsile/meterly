@@ -73,6 +73,15 @@ class LedgerWriteTests(unittest.TestCase):
         U.ledger_reconcile("claude", {old_day: day}, {"a": {old_day: day}, "b": {old_day: {"in": 0}}})
         self.assertFalse(U._LEDGER_CACHE["dirty"], "只差来源明细或浮点末位，不算改动")
 
+    def test_retired_tools_are_ignored_during_a_retained_tool_flush(self):
+        legacy = {"grok": None, "qoder": {"2021-01-01": {"in": 1, "_sources": {"old": {"in": 1}}}}}
+        U._atomic_write_json(str(self.path), {"v": U._LEDGER_VERSION, "tools": legacy})
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        U.ledger_reconcile("pi", {yesterday: {"in": 10}})
+        tools = self.flush_and_reload()["tools"]
+        self.assertEqual({tool: tools[tool] for tool in legacy}, legacy)
+        self.assertEqual(tools["pi"][yesterday]["in"], 10)
+
     def test_an_equal_total_update_is_persisted_so_it_stops_changing(self):
         U.ledger_reconcile("zcode", {self.today: {"in": 10, "models": {"grok-4.3": {"in": 10}}}})
         self.flush_and_reload()

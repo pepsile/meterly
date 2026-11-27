@@ -17,6 +17,8 @@ struct TrailProject: Codable, Identifiable {
 }
 
 struct ProjectTrailView: View {
+    private let runningServerTint = Color(red: 0.40, green: 0.82, blue: 0.60)
+    private let pinnedProjectTint = Color(red: 0.90, green: 0.75, blue: 0.35)
     @Binding var cached: [TrailProject]?
     @State private var loading = false
     @State private var query = ""
@@ -190,10 +192,12 @@ struct ProjectTrailView: View {
                                         Circle().fill(.green).frame(width: 5, height: 5)
                                         Text("localhost:\(port)")
                                             .font(.system(size: Theme.fontSize(9), weight: .medium, design: .monospaced))
+                                            .foregroundStyle(runningServerTint)
                                             .lineLimit(1)
                                     }
                                     .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(Capsule().fill(runningServerTint.opacity(0.12)))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -206,6 +210,7 @@ struct ProjectTrailView: View {
             Button { togglePin(p.path) } label: {
                 Image(systemName: pinned.contains(p.path) ? "star.fill" : "star")
                     .font(.system(size: Theme.fontSize(10), weight: .medium))
+                    .foregroundStyle(pinned.contains(p.path) ? pinnedProjectTint : Theme.tTertiary)
             }
             .buttonStyle(.plain)
             .tip(pinned.contains(p.path) ? L("取消置顶") : L("置顶"))
