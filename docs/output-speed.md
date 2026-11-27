@@ -22,4 +22,4 @@ Antigravity 的 `gen_metadata` 记录首字延迟和首字之后的流式时长�
 
 参考：[Pi 消息字段](https://github.com/earendil-works/pi/blob/main/packages/ai/src/types.ts)、[Pi 会话格式](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/session-format.md)、[oh-my-pi 毫秒计时字段](https://github.com/can1357/oh-my-pi/blob/main/packages/ai/src/types.ts)。
 
-回归检查：`tests/test_pi_rate_accuracy.py` 验证 Pi 计时优先级、单位、等待时间、平均值、异常字段与缓存／账本升级；`tests/test_perf.py` 覆盖其他采集器与跨设备合并；`tests/test_metric_grid_refresh.py` 验证 Mac 原生网格动态更新；Windows 在 Vite 中打开 `/tests/metric-grid.html`，检查全部生产卡片的动态更新结果与新建视图是否一致。
+回归检查：`tests/test_pi_rate_accuracy.py` 验证 Pi 计时优先级、单位、等待时间、平均值、异常字段与缓存／账本升级；`tests/test_perf.py` 覆盖其他采集器与跨设备合并；`tests/test_metric_grid_refresh.py` 验证 Mac 原生网格动态更新

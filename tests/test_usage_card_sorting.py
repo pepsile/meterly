@@ -2,7 +2,6 @@
 import copy
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -58,39 +57,6 @@ class UsageCardSortingTests(unittest.TestCase):
             ], capture_output=True, text=True, cwd=ROOT)
             self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run([str(binary), str(fixture)], capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("usage card ordering checks passed", result.stdout)
-
-    def test_windows_card_ordering(self):
-        node = shutil.which("node")
-        compiler = ROOT / "windows/node_modules/typescript/bin/tsc"
-        if not node or not compiler.is_file():
-            self.skipTest("Windows frontend dependencies are not installed")
-        with tempfile.TemporaryDirectory() as tmp:
-            result = subprocess.run([
-                node, str(compiler), "--ignoreConfig", "--module", "commonjs",
-                "--target", "ES2020", "--skipLibCheck", "--outDir", tmp,
-                "src/lib/cardOrder.ts",
-            ], cwd=ROOT / "windows", capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-            script = r"""
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const {cardTokens, sortedUsageCards} = require(process.argv[1]);
-const fixture = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-for (const test of fixture.cases) {
-  assert.equal(cardTokens(test.id, fixture.usage, test.range), test.tokens, `${test.id}/${test.range}`);
-}
-for (const test of fixture.orders) {
-  const cards = Object.freeze(test.ids.map(id => Object.freeze({id})));
-  assert.deepEqual(sortedUsageCards(cards, fixture.usage, test.range).map(card => card.id), test.expected);
-}
-assert.equal(cardTokens('cursor', {}, 'today'), 0);
-console.log('usage card ordering checks passed');
-"""
-            result = subprocess.run([
-                node, "-e", script, str(Path(tmp) / "cardOrder.js"), str(FIXTURE),
-            ], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("usage card ordering checks passed", result.stdout)
 

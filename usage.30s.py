@@ -35,7 +35,7 @@ APPDATA = os.environ.get("APPDATA") or os.path.join(HOME, "AppData", "Roaming")
 LOCALAPPDATA = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local")
 _IS_WINDOWS = os.name == "nt"
 _IS_LINUX = sys.platform.startswith("linux")
-# 托盘应用（没有控制台）启动采集时，Windows 默认会给每个子进程弹一个命令行窗口。
+# Child tools must stay windowless when the task runs under pythonw.
 _NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if _IS_WINDOWS else {}
 _WINDOWS_ABS_PATH = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
 
@@ -164,8 +164,6 @@ OMP_SESSION_DIR = os.path.expanduser(os.environ.get(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _USER_DIR = os.path.join(HOME, ".tokei")
-if _IS_WINDOWS and os.path.isabs(os.environ.get("TOKEI_WINDOWS_STATE_DIR", "")):
-    _USER_DIR = os.environ["TOKEI_WINDOWS_STATE_DIR"]
 
 def _writable_path(name):
     """优先用 ~/.tokei/ 下的可写副本,没有则用脚本同目录(开发模式)。"""
@@ -6247,30 +6245,6 @@ def _provider_json_request(url, *, headers=None, method="GET", body=None, timeou
         raise ValueError("provider response was not valid JSON") from error
 
 
-_WINDOWS_NATIVE_BRIDGE = None
-
-
-def _windows_native_bridge():
-    global _WINDOWS_NATIVE_BRIDGE
-    if not _IS_WINDOWS:
-        return None
-    if _WINDOWS_NATIVE_BRIDGE is None:
-        import importlib.util
-        candidates = [os.path.join(BASE_DIR, "windows_native.py"),
-                      os.path.join(BASE_DIR, "windows", "native_bridge.py")]
-        path = next((p for p in candidates if os.path.isfile(p)), None)
-        if not path:
-            return None
-        try:
-            spec = importlib.util.spec_from_file_location("tokei_windows_native", path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            _WINDOWS_NATIVE_BRIDGE = module
-        except (OSError, ImportError):
-            return None
-    return _WINDOWS_NATIVE_BRIDGE
-
-
 def _windows_process_alive(pid):
     # Windows 上 os.kill(pid, 0) 会结束进程；只查询进程状态。
     import ctypes
@@ -8332,12 +8306,7 @@ def _scan_claude_plan_raw(now=None):
 
 
 def scan_claude_plan():
-    quota = _claude_quota_from_environment() or _scan_claude_plan_raw()
-    if _IS_WINDOWS and _tokei_config().get("claude_cli_quota_enabled") is True:
-        bridge = _windows_native_bridge()
-        if bridge:
-            quota = bridge.fetch_claude_quota(quota or {})
-    return quota
+    return _claude_quota_from_environment() or _scan_claude_plan_raw()
 
 
 @_with_scan_cache_lock
@@ -8430,7 +8399,7 @@ def compute(local_only=False):
     p5, pw = quota["p5"], quota["pw"]
     r5, rw = quota["r5"], quota["rw"]
 
-    # The initial Windows refresh can run without querying live quotas.
+    # Local previews run without querying live quotas.
     if local_only:
         plan, antigravity, codex_reset_cards = {}, {}, {}
     else:

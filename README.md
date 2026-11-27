@@ -1,6 +1,6 @@
 # Meterly
 
-Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议）v1.0.56 二次开发的私人定制版，已与上游分开维护，不再合并上游更新。原项目的版权与许可归原作者所有；下文描述 Meterly 当前的 macOS 功能。
+Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议）v1.0.56 二次开发的私人定制版，已与上游分开维护，不再合并上游更新。原项目的版权与许可归原作者所有；macOS 提供用量界面，Windows 提供后台采集器。
 
 与上游的差异：
 
@@ -11,7 +11,7 @@ Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议�
 
 <p align="center">
   <img src="https://img.shields.io/badge/platform-macOS_13+-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+">
-  <img src="https://img.shields.io/badge/platform-Windows_x64-0078D6?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/collector-Windows-0078D6?style=flat-square" alt="Windows collector">
   <img src="https://img.shields.io/badge/swift-5.9+-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.9+">
   <img src="https://img.shields.io/badge/python-3.8+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
@@ -19,21 +19,19 @@ Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议�
   <a href="https://github.com/cclank/tokei/releases"><img src="https://img.shields.io/github/v/release/cclank/tokei?style=flat-square&color=blue" alt="Release"></a>
 </p>
 
-<h1 align="center">⏱ Tokei 知度</h1>
+<h1 align="center">Meterly</h1>
 
 <p align="center">
-  <strong>macOS / Windows AI 编程用量监控</strong><br>
+  <strong>AI 编程用量监控</strong><br>
   <sub>了然于心，掌控全局。</sub><br><br>
-  <a href="https://tokei.lanshuagent.com">🌐 官网</a> · <a href="https://github.com/cclank/tokei/releases/latest">⬇️ 下载</a> · <a href="#english">English</a>
 </p>
 
 ---
 
-## 什么是 Tokei？
+## 什么是 Meterly？
 
-Tokei 是一款 **macOS 菜单栏应用**，实时追踪 7 款 AI 编程工具的用量、成本和额度。Token 统计以本地日志为主，额度查询使用对应工具已有的本机登录态。
+Meterly 是一款 **macOS 菜单栏应用**，实时追踪 7 款 AI 编程工具的用量、成本和额度。Token 统计以本地日志为主，额度查询使用对应工具已有的本机登录态。
 
-上游的安装包见 [GitHub Releases](https://github.com/cclank/tokei/releases/latest)。本分支的采集器仅输出下表所列工具。Windows 界面仍包含上游工具选项，构建也会引用已移除的豆包额度脚本。
 
 ### 支持的工具
 
@@ -77,10 +75,8 @@ Tokei 是一款 **macOS 菜单栏应用**，实时追踪 7 款 AI 编程工具�
 - 了解每个项目消耗了多少 Token 和成本
 
 ### 多设备同步
-- 基于 Git 的跨设备同步（Mac + Linux 服务器）
-- Mac 端设置里一键开启
-- 远程 Linux 服务器支持 crontab 自动采集和同步
-- 也可以让 Claude Code 帮你自动完成全部配置
+- 多台 Mac 和 Windows 采集器可通过同一个自建 HTTPS 服务同步。
+- 每台设备保留一份最新快照，Mac 端可汇总展示；自动同步间隔可选 1、5 或 15 分钟。
 
 ### 年度回顾（Wrapped）
 - 回顾你一整年的 AI 编程旅程
@@ -91,10 +87,10 @@ Tokei 是一款 **macOS 菜单栏应用**，实时追踪 7 款 AI 编程工具�
 - 可自定义间隔时间
 
 ### 隐私优先
-- 核心 Token、成本和项目统计均在本机完成，不向 Tokei 服务上传这些用量数据
+- 核心 Token、成本和项目统计均在本机完成，开启同步后，采集器会把快照发往设置中指定的服务
 - Codex 额度使用本机 Codex 登录态读取官方接口；重置卡每天最多自动查询一次
 - Antigravity 额度只连接已运行客户端的 `127.0.0.1` language server，不会自动启动客户端；CSRF 凭据取自进程环境或 IDE 的 `daemon/ls_*.json`、`daemon/hub_*.json`，端口已失效的旧凭据会被丢弃；接口提供 Gemini 4 Argon 独立周额度时单独展示，与原有 Gemini 共享额度分开
-- Antigravity 的额度与账号标签只保存在本机缓存，不写入多设备 Git 同步快照
+- Antigravity 的额度与账号标签只保存在本机缓存，不写入多设备同步快照
 - 模型价格表可自动或手动更新。
 
 ## 快速开始
@@ -111,46 +107,17 @@ open Meterly.app
 
 ## 多设备同步配置
 
-Tokei 支持通过私有 Git 仓库在多台机器间同步用量数据。
+**macOS** 在「设置 → 多设备同步」开启同步，填写服务器地址和访问密钥，选择「保存」或「同步」。已有密钥仅显示「已保存」。切换服务时沿用原设备名；旧的同步间隔会回落到 5 分钟。
 
-**Mac 端：** 打开设置 → 多设备同步 → 开启，选择一个 Git 仓库目录。
+**Windows** 在仓库根目录运行 `scripts/windows/build-bundle.sh`，生成 `.build/Meterly-Windows-Collector.zip`。在目标机器解压完整 ZIP，确认 Python 3.10 或以上版本包含 `pythonw.exe`。以日常使用 AI 工具的 Windows 账户打开 PowerShell，在解压目录运行：
 
-**远程 Linux 服务器：**
-
-```bash
-git clone <你的私有仓库> ~/.tokei/sync
-curl -fsSL https://dl.lanshuagent.com/tokei/usage.30s.py -o ~/.tokei/usage.30s.py
-echo '{"sync_dir":"~/.tokei/sync","device_id":"'$(hostname -s)'","auto_sync":true,"sync_interval":30}' > ~/.tokei/config.json
-cat > ~/.tokei/tokei-sync.sh <<'SH'
-#!/bin/bash
-set -euo pipefail
-exec 9>"$HOME/.tokei/sync.lock"
-flock -n 9 || exit 0
-cd "$HOME/.tokei/sync"
-python3 "$HOME/.tokei/usage.30s.py" --json >/dev/null
-device_file=$(find . -maxdepth 1 -type f -iname "$(hostname -s).json" -print -quit)
-[ -n "$device_file" ] || device_file="./$(hostname -s).json"
-for peer_file in ./*.json; do
-  [ "$peer_file" = "$device_file" ] && continue
-  git restore --staged --worktree -- "$peer_file" 2>/dev/null || true
-done
-git add -- "$device_file"
-git diff --cached --quiet || git commit -qm "chore(sync): update $(hostname -s) usage"
-for attempt in 1 2 3; do
-  git fetch -q origin main
-  if ! git rebase -q origin/main; then
-    git rebase --abort 2>/dev/null || true
-    exit 1
-  fi
-  git push -q origin HEAD:main && exit 0
-  sleep "$attempt"
-done
-exit 1
-SH
-chmod +x ~/.tokei/tokei-sync.sh
-# 每 30 分钟自动采集并同步，日志写入 ~/.tokei/sync.log
-(crontab -l 2>/dev/null | grep -v 'tokei-sync.sh'; echo '*/30 * * * * ~/.tokei/tokei-sync.sh >> ~/.tokei/sync.log 2>&1') | crontab -
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-collector.ps1
 ```
+
+按提示输入同步密钥。默认地址为 `https://sync.tinydocklab.top`，设备名为 `Windows`。安装器会显示首次同步结果，并在该账户登录期间每 5 分钟静默采集。另一个同步服务可用 `-SyncUrl` 指定。如果仍运行旧 Tokei Windows，请退出并卸载旧版，避免继续推送旧仓库。用同一条安装命令加 `-Uninstall` 卸载采集器。
+
+**其他无界面设备** 可用同一份 `usage.30s.py`、`pricing.json` 和 `pricing_overrides.json`。在 `~/.tokei/config.json` 中设置 `sync_url`、`device_id` 和可选的 `sync_dir`，通过 `METERLY_SYNC_TOKEN` 或仅当前用户可读的 `~/.tokei/sync-token` 提供密钥，然后定时执行 `python3 usage.30s.py --sync`。如果以前设置过 Git 同步计划任务，迁移后应停用旧任务。
 
 ## 数据来源
 
@@ -311,9 +278,9 @@ chmod +x ~/.tokei/tokei-sync.sh
 
 ## English
 
-Tokei is a **macOS menu bar app** that tracks usage, cost, and quotas across **seven AI coding tools** in real-time. Usage analytics are local-first; optional quota cards reuse an existing local sign-in.
+Meterly is a **macOS menu bar app** that tracks usage, cost, and quotas across **seven AI coding tools** in real-time. Usage analytics are local-first; optional quota cards reuse an existing local sign-in.
 
-**Features:** Real-time monitoring (30s refresh, two menu bar styles, three density modes) · Cost estimation (317 models, OpenRouter pricing) · Dashboard (daily chart, weekly heatmap) · Time ranges (today/week/month/year) · Project-level tracking · Multi-device sync (Git-based, Mac + Linux) · Annual Wrapped · Keep awake · Sit reminder · Privacy-first (local usage logs, explicit quota controls) · [Compare with CodexBar](https://tokei.lanshuagent.com#compare)
+**Features:** Real-time monitoring (30s refresh, two menu bar styles, three density modes) · Cost estimation (317 models, OpenRouter pricing) · Dashboard (daily chart, weekly heatmap) · Time ranges (today/week/month/year) · Project-level tracking · HTTPS snapshot sync (Mac and Windows collector) · Annual Wrapped · Keep awake · Sit reminder · Privacy-first (local usage logs, explicit quota controls) · [Compare with CodexBar](https://tokei.lanshuagent.com#compare)
 
 **Supported tools:** Claude Code, Codex CLI, Gemini / Antigravity, Pi, OpenCode, ZCode, DeepSeek Harness
 

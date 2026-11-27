@@ -1,6 +1,6 @@
 """端到端冒烟：在干净的临时 HOME 里以子进程跑采集脚本的每个入口。
 
-这是 Windows 版的底线检查（CI 在 windows-latest 上跑同一份）：脚本能启动、能写账本和
+这是 Windows 采集器的跨平台底线检查：脚本能启动、能写账本和
 缓存（文件锁）、stdout 按 UTF-8 输出中文、读得了带中文的 config.json 和同步快照，
 Windows 风格的工作目录（C:\\…）也能归到项目上。macOS / Linux 上跑同样有效。
 """
