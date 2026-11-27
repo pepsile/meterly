@@ -1185,7 +1185,7 @@ button {
 .rc-big small { font-size: 11px; font-weight: 550; color: var(--color-text-secondary); margin-inline-start: 2px; letter-spacing: 0; }
 
 .rc-models { display: flex; flex-direction: column; gap: 7px; }
-.rc-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 38px 36px 54px; align-items: center; column-gap: 8px; font-size: 12px; }
+.rc-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 38px 36px 72px; align-items: center; column-gap: 8px; font-size: 12px; }
 .rc-mrow > span:not(:first-child) { text-align: end; }
 .rc-mhead { font-size: 10.5px; color: var(--color-text-tertiary); }
 .rc-mname { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -2700,7 +2700,9 @@ button {
             <button class="seg-btn active" data-range="today">今日</button>
             <button class="seg-btn" data-range="yesterday">昨日</button>
             <button class="seg-btn" data-range="week">本周</button>
+            <button class="seg-btn" data-range="lastWeek">上周</button>
             <button class="seg-btn" data-range="month">本月</button>
+            <button class="seg-btn" data-range="year">本年</button>
           </div>
         </div>
 
@@ -2779,7 +2781,9 @@ button {
               <button class="seg-btn" data-range="today">今日</button>
               <button class="seg-btn" data-range="yesterday">昨日</button>
               <button class="seg-btn" data-range="week">本周</button>
+              <button class="seg-btn" data-range="lastWeek">上周</button>
               <button class="seg-btn active" data-range="month">本月</button>
+              <button class="seg-btn" data-range="year">本年</button>
             </div>
             <span class="toolbar-sep" aria-hidden="true"></span>
             <button class="toolbar-btn pressable" id="btnShareImg" title="复制用量分享图">
@@ -3317,9 +3321,12 @@ function scaleFactor(deviceMode) {
   return deviceMode === 'local' ? 0.58 : 1;
 }
 
+const RANGE_ALIAS = { lastWeek: ['week', 0.9], year: ['month', 9] };
+
 function getToolRange(tool, rangeKey, deviceMode) {
-  const raw = tool.ranges[rangeKey] || tool.ranges.today;
-  const f = scaleFactor(deviceMode);
+  const [baseKey, aliasFactor] = RANGE_ALIAS[rangeKey] || [rangeKey, 1];
+  const raw = tool.ranges[baseKey] || tool.ranges.today;
+  const f = scaleFactor(deviceMode) * aliasFactor;
   if (f === 1) return raw;
   return {
     ...raw,
@@ -3604,7 +3611,7 @@ function renderPopover() {
   const { avgTps, avgTtft } = computeAggregatePerf(activeList.map(e => e.range));
 
   // Overview Summary Card (v2: elevates overall TTFT & output speed)
-  const rangeLabel = { today: '今日', yesterday: '昨日', week: '本周', month: '本月' }[state.popRange];
+  const rangeLabel = { today: '今日', yesterday: '昨日', week: '本周', lastWeek: '上周', month: '本月', year: '本年' }[state.popRange];
   const barSegments = activeList.filter(e => e.range.tokens > 0).map(e => {
     const pct = totalTok > 0 ? Math.max(2, (e.range.tokens / totalTok) * 100) : 0;
     return `<span style="width:${pct}%;background:${e.tool.color};border-radius:2px;" title="${e.tool.name}"></span>`;
@@ -5138,7 +5145,7 @@ document.getElementById('btnShareImg').addEventListener('click', () => {
   const lbl = document.getElementById('btnShareImgLabel');
   btn.classList.add('done');
   lbl.textContent = '已复制';
-  const rangeLabel = { today: '今日', yesterday: '昨日', week: '本周', month: '本月' }[state.dashRange];
+  const rangeLabel = { today: '今日', yesterday: '昨日', week: '本周', lastWeek: '上周', month: '本月', year: '本年' }[state.dashRange];
   showWinToast(`已复制「${rangeLabel}」用量分享图到剪贴板`);
   clearTimeout(shareBtnTimer);
   shareBtnTimer = setTimeout(() => {
