@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TOKEI_COLLECTOR_REVISION=21
+# TOKEI_COLLECTOR_REVISION=22
 # <bitbar.title>AI Usage Bar</bitbar.title>
 # <bitbar.version>v0.1</bitbar.version>
 # <bitbar.author>local</bitbar.author>
@@ -9,6 +9,9 @@
 # Collect local usage from Claude, Codex, Gemini / Antigravity, Pi,
 # OpenCode, ZCode, and DeepSeek Harness.
 import calendar
+import contextlib
+import errno
+import gzip
 import os
 import sys
 import glob
@@ -19,6 +22,11 @@ import re
 import sqlite3
 import subprocess
 import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
 from datetime import datetime, timedelta, date, timezone
 from pathlib import Path
 
@@ -8541,9 +8549,10 @@ _TOKEI_CONFIG = os.path.join(HOME, ".tokei", "config.json")
 
 def _load_tokei_config():
     try:
-        with open(_TOKEI_CONFIG, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
+        with open(_TOKEI_CONFIG, encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+            return cfg if isinstance(cfg, dict) else None
+    except (OSError, ValueError):
         return None
 
 
@@ -8557,42 +8566,42 @@ def _sync_snapshot_filename(device_id):
     return f"{value}.json"
 
 
-def _write_sync_snapshot(sync_dir, device_id, payload):
-    own_name = _sync_snapshot_filename(device_id)
-    if not own_name or not os.path.isdir(sync_dir):
-        return False
+def _sync_snapshot_path(sync_dir, device_id):
+    sync_dir = Path(sync_dir)
+    name = _sync_snapshot_filename(device_id)
+    exact = sync_dir / name
+    if exact.exists() or exact.is_symlink():
+        return exact
+    return next((path for path in sorted(sync_dir.iterdir()) if path.name.casefold() == name.casefold()), exact)
 
-    sync_root = os.path.realpath(sync_dir)
-    try:
-        for fn in os.listdir(sync_root):
-            if fn.casefold() == own_name.casefold():
-                own_name = fn
-                break
-    except OSError:
-        return False
 
-    destination = os.path.abspath(os.path.join(sync_root, own_name))
+def _atomic_sync_write(destination, data):
+    fd, tmp = _tempfile.mkstemp(prefix=".tokei-sync-", dir=destination.parent)
     try:
-        if os.path.commonpath((sync_root, destination)) != sync_root:
-            return False
-    except ValueError:
-        return False
-
-    tmp = None
-    try:
-        fd, tmp = _tempfile.mkstemp(prefix=".tokei-sync-", suffix=".json", dir=sync_root)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(tmp, destination)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def _write_sync_snapshot(sync_dir, device_id, payload, *, preserve_timestamp=False):
+    if not _sync_snapshot_filename(device_id) or not os.path.isdir(sync_dir):
+        return False
+    try:
+        destination = _sync_snapshot_path(sync_dir, device_id)
+        if preserve_timestamp and not destination.is_symlink():
+            previous = _load_json(destination, {})
+            if isinstance(previous, dict):
+                stamp = previous.pop("_ts", None)
+                if type(stamp) is int and previous == {k: v for k, v in payload.items() if k != "_ts"}:
+                    # Keep the original bytes so a fresh timestamp alone doesn't trigger an upload.
+                    return True
+        _atomic_sync_write(destination, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
         return True
     except OSError:
-        if tmp:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
         return False
 
 
@@ -8608,18 +8617,15 @@ def _sync_safe_usage_payload(payload):
     return snapshot
 
 
-def _write_configured_sync_snapshot(d):
+def _write_configured_sync_snapshot(d, *, preserve_timestamp=False):
     cfg = _load_tokei_config()
     if not cfg:
         return False
-    sync_dir = os.path.expanduser(cfg.get("sync_dir", ""))
-    if not sync_dir:
-        sync_dir = os.path.join(HOME, ".tokei", "sync")
+    sync_dir = _expand_path(cfg.get("sync_dir")) or os.path.join(HOME, ".tokei", "sync")
     device_id = cfg.get("device_id", "")
     if not _sync_snapshot_filename(device_id) or not os.path.isdir(sync_dir):
         return False
 
-    import time
     snapshot = _sync_safe_usage_payload(d)
     snapshot["_device"] = device_id
     snapshot["_ts"] = int(time.time())
@@ -8630,7 +8636,7 @@ def _write_configured_sync_snapshot(d):
         "wrapped": {p: build_wrapped(p, refresh=False, _cache=cache)
                     for p in ["all", "1d", "7d", "30d", "365d"]},
     }
-    return _write_sync_snapshot(sync_dir, device_id, snapshot)
+    return _write_sync_snapshot(sync_dir, device_id, snapshot, preserve_timestamp=preserve_timestamp)
 
 
 def _pricing_metadata():
@@ -8656,7 +8662,7 @@ def main_json():
         _schedule_pricing_refresh(d)
 
 
-def write_sync_snapshot():
+def write_sync_snapshot(*, preserve_timestamp=False):
     d = compute()
     d["_pricing"] = _pricing_metadata()
     # 账本随快照进同步仓:异地备份,本地账本丢失时可自愈恢复
@@ -8667,7 +8673,217 @@ def write_sync_snapshot():
     anchors = _load_quota_anchors()
     if anchors:
         d["_quota_anchors"] = anchors
-    return 0 if _write_configured_sync_snapshot(d) else 1
+    return 0 if _write_configured_sync_snapshot(d, preserve_timestamp=preserve_timestamp) else 1
+
+
+# These exit statuses are consumed by the macOS app and Windows installer.
+class _SyncFailure(Exception):
+    def __init__(self, code, message):
+        self.code = code
+        self.message = message
+
+
+def _sync_device_name(value):
+    filename = _sync_snapshot_filename(value)
+    if not filename:
+        return None
+    name = filename[:-5]
+    if (any(char in '<>:"|?*' or ord(char) == 127 for char in name)
+            or name.partition(".")[0].rstrip().upper() in {
+                "CON", "PRN", "AUX", "NUL",
+                *(f"{prefix}{num}" for prefix in ("COM", "LPT") for num in "123456789¹²³"),
+            }
+            or len(filename.encode("utf-8")) > 255):
+        return None
+    return name
+
+
+def _sync_token(host):
+    token = os.environ.get("METERLY_SYNC_TOKEN", "").strip()
+    if not token and sys.platform == "darwin":
+        try:
+            result = subprocess.run(
+                ["/usr/bin/security", "find-generic-password", "-s", host, "-a", "meterly-sync", "-w"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5, check=False,
+            )
+            if result.returncode == 0:
+                token = result.stdout.decode("utf-8").strip()
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+    if not token:
+        try:
+            token = (Path(HOME) / ".tokei" / "sync-token").read_text(encoding="utf-8-sig").strip()
+        except (OSError, ValueError):
+            pass
+    if not token or not all(33 <= ord(char) <= 126 for char in token):
+        raise _SyncFailure(20, "请设置同步访问密钥")
+    return token
+
+
+def _try_sync_lock(fd):
+    try:
+        if _IS_WINDOWS:
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            # Windows supports locking a byte beyond EOF, so the file can stay empty.
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        if error.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+            raise _SyncFailure(24, "另一同步任务正在运行") from None
+        raise
+
+
+class _SyncNoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # urllib can forward the Authorization header across redirects.
+        return None
+
+
+def _sync_devices(base, token, sync_dir, device, own_path):
+    from http.client import HTTPException
+
+    max_snapshot = 64 * 1024 * 1024
+    deadline = time.monotonic() + 30
+    opener = urllib.request.build_opener(_SyncNoRedirect())
+
+    def request(method, path="", body=None, headers=None):
+        try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            req = urllib.request.Request(base + "/v1/devices" + path, data=body, method=method,
+                                         headers={"Authorization": f"Bearer {token}", **(headers or {})})
+            with opener.open(req, timeout=remaining) as response:
+                data = response.read(max_snapshot + 1)
+                if len(data) > max_snapshot:
+                    raise _SyncFailure(23, "同步服务器响应无效")
+                return data, response.headers
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code in (401, 403):
+                raise _SyncFailure(21, "同步服务器拒绝访问，请检查密钥") from None
+            if method == "GET" and path and error.code == 404:
+                # Another client may delete a peer after the device list was fetched.
+                return None, None
+            raise _SyncFailure(23, "同步服务器请求失败") from None
+        except (OSError, HTTPException):
+            raise _SyncFailure(22, "无法连接同步服务器或请求超时") from None
+
+    def digest(data):
+        return hashlib.sha256(data).hexdigest()
+
+    data, _ = request("GET")
+    try:
+        devices = json.loads(data)["devices"]
+        if not isinstance(devices, list):
+            raise ValueError
+        remote = {}
+        for entry in devices:
+            name = _sync_device_name(entry["id"])
+            etag = entry["etag"]
+            if (not name or name != entry["id"] or name.casefold() in remote
+                    or not re.fullmatch(r"[a-f0-9]{64}", etag)):
+                raise ValueError
+            remote[name.casefold()] = (name, etag)
+    except (UnicodeError, ValueError, TypeError, KeyError):
+        raise _SyncFailure(23, "同步服务器响应无效") from None
+
+    own_key = device.casefold()
+    raw = own_path.read_bytes()
+    uploaded = digest(raw) != remote.get(own_key, (None, None))[1]
+    if uploaded:
+        request("PUT", "/" + urllib.parse.quote(device, safe=""), gzip.compress(raw, mtime=0),
+                {"Content-Type": "application/json", "Content-Encoding": "gzip"})
+
+    local = {}
+    for path in sync_dir.glob("*.json"):
+        if path.suffix == ".json" and not path.is_dir():
+            local.setdefault(path.stem.casefold(), []).append(path)
+
+    downloaded = 0
+    for key, (name, etag) in list(remote.items()):
+        if key == own_key:
+            continue
+        paths = local.get(key, [])
+        destination = next((p for p in paths if p.stem == name), min(paths, default=sync_dir / f"{name}.json"))
+        if not destination.is_symlink() and destination.is_file() and digest(destination.read_bytes()) == etag:
+            continue
+        data, headers = request("GET", "/" + urllib.parse.quote(name, safe=""),
+                                headers={"Accept-Encoding": "gzip"})
+        if data is None:
+            del remote[key]
+            continue
+        try:
+            if headers.get("Content-Encoding", "").lower() == "gzip":
+                decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                data = decoder.decompress(data, max_snapshot + 1)
+                if not decoder.eof or decoder.unused_data or len(data) > max_snapshot:
+                    raise ValueError
+            if digest(data) != headers.get("ETag", f'"{etag}"').strip('"'):
+                raise ValueError
+            if type(json.loads(data)["_ts"]) is not int:
+                raise ValueError
+        except (UnicodeError, ValueError, TypeError, KeyError, zlib.error):
+            raise _SyncFailure(23, "同步服务器响应无效") from None
+        _atomic_sync_write(destination, data)
+        downloaded += 1
+
+    removed = 0
+    for key, paths in local.items():
+        if key == own_key or key in remote:
+            continue
+        for path in paths:
+            # Avoid removing unrelated JSON in a legacy sync directory.
+            payload = None if path.is_symlink() else _load_json(path, None)
+            if isinstance(payload, dict) and type(payload.get("_ts")) is int:
+                path.unlink(missing_ok=True)
+                removed += 1
+    return f"同步完成：上传 {int(uploaded)}，下载 {downloaded}，清理 {removed}"
+
+
+def sync_to_server():
+    try:
+        cfg = _load_tokei_config() or {}
+        device = _sync_device_name(cfg.get("device_id"))
+        base = str(cfg.get("sync_url") or "").strip().rstrip("/")
+        try:
+            url = urllib.parse.urlsplit(base)
+            valid_url = (url.hostname and not any(char.isspace() for char in base)
+                         and url.username is None and url.password is None
+                         and not url.path and "?" not in base and "#" not in base
+                         and (url.scheme == "https" or
+                              (url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1"))))
+            url.port  # Validate an explicitly supplied port.
+        except ValueError:
+            valid_url = False
+        if not device or not valid_url:
+            raise _SyncFailure(20, "请设置有效的同步服务器地址和设备名")
+        state_dir = Path(HOME) / ".tokei"
+        configured_dir = cfg.get("sync_dir") or ""
+        if not isinstance(configured_dir, str):
+            raise _SyncFailure(20, "同步目录配置无效")
+        sync_dir = Path(_expand_path(configured_dir) or state_dir / "sync")
+        with (state_dir / "sync.lock").open("a+b") as lock:
+            _try_sync_lock(lock.fileno())
+            token = _sync_token(url.hostname)
+            sync_dir.mkdir(parents=True, exist_ok=True)
+            with open(os.devnull, "w") as silence, contextlib.redirect_stdout(silence), contextlib.redirect_stderr(silence):
+                if write_sync_snapshot(preserve_timestamp=True):
+                    raise _SyncFailure(25, "无法写入本机同步快照")
+            own_path = _sync_snapshot_path(sync_dir, device)
+            message = _sync_devices(base, token, sync_dir, device, own_path)
+    except _SyncFailure as error:
+        print(error.message, file=sys.stderr)
+        return error.code
+    except Exception:
+        # Collector, URL and filesystem exceptions may contain private input.
+        print("无法生成或更新本地同步快照", file=sys.stderr)
+        return 25
+    print(message)
+    return 0
 
 
 def main():
@@ -11154,6 +11370,8 @@ if __name__ == "__main__":
         quota_detail()
     elif "--daily-costs" in sys.argv:
         daily_costs()
+    elif "--sync" in sys.argv:
+        sys.exit(sync_to_server())
     elif "--write-sync" in sys.argv:
         sys.exit(write_sync_snapshot())
     elif "--projects" in sys.argv:

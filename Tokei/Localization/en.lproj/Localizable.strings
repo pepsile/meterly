@@ -673,3 +673,15 @@
 "双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Dual mode shows the first two windows in order. Single mode shows the lowest remaining quota. Hover to see the window name. Stale readings dim and reset windows show “—”.";
 "白色" = "White";
 "今日沿用卡片的统计范围。本周期按实际额度重置时间统计：Claude、Codex 为周周期，Antigravity 按各账号窗口。没有匹配的周期记录时显示「—」。" = "Today follows the cards. Current cycle uses each quota reset: weekly for Claude and Codex, and per window for Antigravity. Missing cycles show “—”.";
+
+"请设置同步访问密钥" = "Set the sync access key.";
+"另一同步任务正在运行" = "A sync is already running.";
+"同步服务器响应无效" = "The sync server returned an invalid response.";
+"同步服务器拒绝访问，请检查密钥" = "The sync server denied access. Check your access key.";
+"同步服务器请求失败" = "The sync server request failed.";
+"无法连接同步服务器或请求超时" = "The sync server is unreachable or the request timed out.";
+"同步完成：上传 %@，下载 %@，清理 %@" = "Sync complete: %@ uploaded, %@ downloaded, %@ removed";
+"请设置有效的同步服务器地址和设备名" = "Set a valid sync server URL and device name.";
+"同步目录配置无效" = "The sync directory setting is invalid.";
+"无法写入本机同步快照" = "Could not write this device’s snapshot.";
+"无法生成或更新本地同步快照" = "Could not generate or update a local sync snapshot.";
