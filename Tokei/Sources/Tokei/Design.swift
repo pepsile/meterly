@@ -68,6 +68,16 @@ enum Theme {
                        startPoint: .top, endPoint: .bottom)
     }
 
+    static let panelPrimary = Color.primary.opacity(0.97)
+    static let panelSecondary = Color.primary.opacity(0.82)
+    static let panelTertiary = Color.primary.opacity(0.62)
+
+    static func mainPanelSurface(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.15, green: 0.16, blue: 0.19) : .white
+    }
+
+    static let mainPanelLightBackground = Color(red: 0.94, green: 0.95, blue: 0.97)
+
     static let tPrimary   = Color.white.opacity(0.97)
     static let tSecondary = Color.white.opacity(0.82)
     static let tTertiary  = Color.white.opacity(0.58)
@@ -261,12 +271,13 @@ struct MetricCell: View {
     var tint: Color
     /// 有说明时标签后面带个提示图标，悬停整格显示说明。
     var help: String? = nil
+    var mainPanel = false
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: Theme.fontSize(9.5), weight: .bold))
                 .foregroundStyle(tint)
-                .frame(width: 21, height: 21)
+                .frame(width: mainPanel ? 26 : 21, height: mainPanel ? 26 : 21)
                 .background(Circle().fill(tint.opacity(0.10)))
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
@@ -277,10 +288,10 @@ struct MetricCell: View {
                             .font(.system(size: Theme.fontSize(8)))
                     }
                 }
-                .foregroundStyle(Theme.tTertiary)
+                .foregroundStyle(mainPanel ? Theme.panelTertiary : Theme.tTertiary)
                 Text(value)
                     .font(.system(size: Theme.fontSize(12.5), weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Theme.tPrimary)
+                    .foregroundStyle(mainPanel ? Theme.panelPrimary : Theme.tPrimary)
             }
             Spacer(minLength: 0)
         }
@@ -293,23 +304,24 @@ struct RingMetricCell: View {
     var value: Double
     var label: String
     var tint: Color
+    var mainPanel = false
     var body: some View {
         HStack(spacing: 8) {
             ZStack {
-                Circle().stroke(Color.primary.opacity(0.10), lineWidth: 2.5)
+                Circle().stroke((mainPanel ? tint : Color.primary).opacity(mainPanel ? 0.23 : 0.10), lineWidth: 2.5)
                 Circle()
-                    .trim(from: 0, to: max(0.001, min(1, value / 100)))
+                    .trim(from: 0, to: max(mainPanel ? 0 : 0.001, min(1, value / 100)))
                     .stroke(tint.gradient, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            .frame(width: 21, height: 21)
+            .frame(width: mainPanel ? 26 : 21, height: mainPanel ? 26 : 21)
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(.system(size: Theme.fontSize(9.5)))
-                    .foregroundStyle(Theme.tTertiary)
+                    .foregroundStyle(mainPanel ? Theme.panelTertiary : Theme.tTertiary)
                 Text("\(Int(value.rounded()))%")
                     .font(.system(size: Theme.fontSize(12.5), weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Theme.tPrimary)
+                    .foregroundStyle(mainPanel ? Theme.panelPrimary : Theme.tPrimary)
             }
             Spacer(minLength: 0)
         }
@@ -338,6 +350,8 @@ struct CostHeadline: View {
 
 // 自定义滑动分段控件(替代原生 segmented),选中态滑动高亮。
 struct SegmentedTabs: View {
+    static let ranges: [RangeKey] = [.today, .yesterday, .week, .month]
+
     @Binding var sel: RangeKey
     // 高亮跟着 sel 走会等数据重载完才动,点下去像没反应。本地状态先动,再回同步。
     @State private var highlighted: RangeKey
@@ -350,7 +364,7 @@ struct SegmentedTabs: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(RangeKey.displayCases) { k in
+            ForEach(Self.ranges) { k in
                 let on = k == highlighted
                 Text(k.label)
                     .font(.system(size: Theme.fontSize(12), weight: on ? .semibold : .regular))
