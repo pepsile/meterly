@@ -660,7 +660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         // Size for the tallest visible range while leaving the popover fixed when tabs change.
         let ranges: [RangeKey] = PanelView.initialMode == .cards
-            ? Array(SegmentedTabs.ranges.reversed()) : [.today]
+            ? Array(RangeKey.displayCases.reversed()) : [.today]
         var best = CGSize.zero
         for range in ranges {
             PanelView.initialRange = range

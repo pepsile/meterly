@@ -350,8 +350,6 @@ struct CostHeadline: View {
 
 // 自定义滑动分段控件(替代原生 segmented),选中态滑动高亮。
 struct SegmentedTabs: View {
-    static let ranges: [RangeKey] = [.today, .yesterday, .week, .month]
-
     @Binding var sel: RangeKey
     // 高亮跟着 sel 走会等数据重载完才动,点下去像没反应。本地状态先动,再回同步。
     @State private var highlighted: RangeKey
@@ -364,7 +362,7 @@ struct SegmentedTabs: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Self.ranges) { k in
+            ForEach(RangeKey.displayCases) { k in
                 let on = k == highlighted
                 Text(k.label)
                     .font(.system(size: Theme.fontSize(12), weight: on ? .semibold : .regular))
