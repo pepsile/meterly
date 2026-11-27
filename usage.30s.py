@@ -8631,7 +8631,7 @@ def main_json():
         _schedule_pricing_refresh(d)
 
 
-def write_sync_snapshot(*, preserve_timestamp=False):
+def _collect_sync_snapshot():
     d = compute()
     d["_pricing"] = _pricing_metadata()
     # 账本随快照进同步仓:异地备份,本地账本丢失时可自愈恢复
@@ -8642,7 +8642,11 @@ def write_sync_snapshot(*, preserve_timestamp=False):
     anchors = _load_quota_anchors()
     if anchors:
         d["_quota_anchors"] = anchors
-    return 0 if _write_configured_sync_snapshot(d, preserve_timestamp=preserve_timestamp) else 1
+    return d
+
+
+def write_sync_snapshot():
+    return 0 if _write_configured_sync_snapshot(_collect_sync_snapshot()) else 1
 
 
 # These exit statuses are consumed by the macOS app and Windows installer.
@@ -8840,7 +8844,7 @@ def sync_to_server():
             token = _sync_token(url.hostname)
             sync_dir.mkdir(parents=True, exist_ok=True)
             with open(os.devnull, "w") as silence, contextlib.redirect_stdout(silence), contextlib.redirect_stderr(silence):
-                if write_sync_snapshot(preserve_timestamp=True):
+                if not _write_configured_sync_snapshot(_collect_sync_snapshot(), preserve_timestamp=True):
                     raise _SyncFailure(25, "无法写入本机同步快照")
             own_path = _sync_snapshot_path(sync_dir, device)
             message = _sync_devices(base, token, sync_dir, device, own_path)
