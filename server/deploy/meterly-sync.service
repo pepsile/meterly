@@ -1,0 +1,35 @@
+[Unit]
+Description=Meterly multi-device sync server
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/meterly-sync/sync_server.py
+# Holds METERLY_SYNC_TOKEN; root-only, read by systemd before dropping privileges.
+EnvironmentFile=/etc/meterly-sync/env
+Environment=METERLY_SYNC_HOST=127.0.0.1
+Environment=METERLY_SYNC_PORT=8795
+Environment=PYTHONUNBUFFERED=1
+DynamicUser=yes
+StateDirectory=meterly-sync
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
