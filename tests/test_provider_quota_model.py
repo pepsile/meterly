@@ -56,10 +56,11 @@ class ProviderQuotaModelTests(unittest.TestCase):
     def test_gemini_card_requires_selected_range_usage(self):
         source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
         start = source.index('ToolCardItem(id: "gemini"')
-        end = source.index('ToolCardItem(id: "zcode"', start)
+        end = source.index('if showZcode {', start)
         gemini_card = source[start:end]
 
-        self.assertIn("active: geminiRange.hasUsage", gemini_card)
+        self.assertIn("tokens: geminiRange.totalTokens, sessions: geminiRange.sessions", gemini_card)
+        self.assertNotIn("hasQuota:", gemini_card)
         self.assertNotIn("antigravity.available", gemini_card)
         self.assertNotIn("displayRange", source)
 

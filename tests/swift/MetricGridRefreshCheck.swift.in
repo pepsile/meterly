@@ -5,6 +5,8 @@ enum Theme {
     static func fontSize(_ points: CGFloat) -> CGFloat { points * 1.6 }
     static let tPrimary = Color.white
     static let tTertiary = Color.white.opacity(0.8)
+    static let panelPrimary = tPrimary
+    static let panelTertiary = tTertiary
 }
 
 /* PRODUCTION_CELLS */

@@ -46,8 +46,12 @@ final class Store: ObservableObject {
     /// 固定 10 秒会让刷新首尾相接，还会和自己抢扫描缓存的文件锁，越刷越慢。
     private(set) var lastRefreshDuration: TimeInterval = 0
 
-    init(offline: Bool = false) {
+    init(offline: Bool = false, defaults: UserDefaults? = nil) {
         self.offline = offline
+        if let defaults {
+            _showAllDevices = AppStorage(wrappedValue: true, "showAllDevices", store: defaults)
+            _syncEnabled = AppStorage(wrappedValue: false, "syncEnabled", store: defaults)
+        }
         quotaHistory = offline ? QuotaHistoryStore(
             fileURL: FileManager.default.temporaryDirectory
                 .appendingPathComponent("tokei-shot-\(UUID().uuidString)/quota_history.json")
@@ -362,8 +366,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // NSPopover 在全屏 Space 中重新选择屏幕和锚点。
         host.sizingOptions = []
         popover.contentViewController = host
-        // SwiftUI 的 colorScheme 不会改变 AppKit 绘制的箭头；外壳也跟随深色面板。
-        popover.appearance = NSAppearance(named: .darkAqua)
         popover.contentSize = panelLayout.contentSize
         panelLayout.onPageWidthChange = { [weak self] in
             // 等这一轮视图更新结束再动弹窗。
@@ -617,11 +619,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    /// 换到宽度不同的页面（issue #105）：卡片不超过两张时首页是窄版，进设置、额度曲线
-    /// 要更宽，固定画布会把内容裁掉。按新页面重新量，再像打开时一样挂到菜单栏按钮下显示。
-    ///
-    /// 只有 PanelLayoutContext 判断宽度真的变了才会走到这里；切页签、刷新数据、宽版用户
-    /// 换页都不经过这里，画布照旧固定，不会重新挑选屏幕和锚点（issue #97）。
+    /// Refit only when the next page needs a different width (issues #97 and #105).
     private func refitPanelForPage() {
         guard popover.isShown, let button = popoverAnchorButton ?? statusItem.button,
               let anchorView = popoverAnchor.view else { return }
@@ -632,6 +630,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func updatePanelLayout(for button: NSStatusBarButton) {
+        // Match the native arrow to the cards' system theme and keep the other pages dark.
+        popover.appearance = panelLayout.page == "cards" ? nil : NSAppearance(named: .darkAqua)
         let ceiling = PanelPlacement.maximumHeight(
             anchorVisibleFrame: button.window?.screen?.visibleFrame,
             fallbackVisibleFrame: NSScreen.screens.first?.visibleFrame)
@@ -658,11 +658,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             PanelView.initialMode = previous
             PanelView.initialRange = previousRange
         }
-        // 首页高度随页签变：「今日」卡片少、「本年」卡片多，而面板开着时切页签不改尺寸
-        // （issue #97）。只按「今日」量，切到长的页签就只能在矮面板里滚。所以挨个页签量、
-        // 取最高的；顶到屏幕比例上限就不再量（通常「本年」一次就够）。
+        // Size for the tallest visible range while leaving the popover fixed when tabs change.
         let ranges: [RangeKey] = PanelView.initialMode == .cards
-            ? [.year, .month, .week, .lastWeek, .yesterday, .today] : [.today]
+            ? Array(RangeKey.displayCases.reversed()) : [.today]
         var best = CGSize.zero
         for range in ranges {
             PanelView.initialRange = range
@@ -697,6 +695,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 // 加 --usage /path/usage.json 时直接渲染这份数据，不跑采集器——用来看过期、空态这类
 // 平时不好凑出来的状态。
 enum Shot {
+    static var isPanelPreview: Bool {
+        #if DEBUG
+        CommandLine.arguments.contains("--panel-preview")
+        #else
+        false
+        #endif
+    }
+
     static var isOffline: Bool {
         CommandLine.arguments.contains("--usage") &&
             (CommandLine.arguments.contains("--shot") || CommandLine.arguments.contains("--share-shot"))
@@ -847,6 +853,19 @@ enum Icon {
     }
 }
 
+#if DEBUG
+if let index = CommandLine.arguments.firstIndex(of: "--panel-preview") {
+    guard CommandLine.arguments.count > index + 1 else {
+        fputs("Tokei --panel-preview requires an output directory\n", stderr)
+        exit(64)
+    }
+    // The command-line entry point runs on the process's main thread.
+    MainActor.assumeIsolated {
+        PanelPreview.run(directory: CommandLine.arguments[index + 1])
+    }
+}
+#endif
+
 if LoginItemCommandLine.runIfRequested() {
     exit(0)
 }
@@ -891,10 +910,6 @@ if let idx = CommandLine.arguments.firstIndex(of: "--quota-detail-json") {
         fputs("Tokei --quota-detail-json: \(error)\n", stderr)
         exit(65)
     }
-}
-
-if CommandLine.arguments.contains("--expand-models") {
-    PanelView.expandModelsForShot = true
 }
 
 if let idx = CommandLine.arguments.firstIndex(of: "--share-shot") {

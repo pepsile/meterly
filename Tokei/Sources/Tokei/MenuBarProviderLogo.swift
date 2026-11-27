@@ -3,7 +3,7 @@ import AppKit
 enum MenuBarProviderLogo {
     case claude, openAI, gemini
 
-    private var path: CGPath {
+    var path: CGPath {
         switch self {
         case .claude: return Self.claudePath
         case .openAI: return Self.openAIPath
