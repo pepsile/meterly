@@ -46,14 +46,14 @@ final class Store: ObservableObject {
     /// 固定 10 秒会让刷新首尾相接，还会和自己抢扫描缓存的文件锁，越刷越慢。
     private(set) var lastRefreshDuration: TimeInterval = 0
 
-    init(offline: Bool = false, defaults: UserDefaults? = nil) {
+    init(offline: Bool = false, defaults: UserDefaults? = nil, quotaHistoryURL: URL? = nil) {
         self.offline = offline
         if let defaults {
             _showAllDevices = AppStorage(wrappedValue: true, "showAllDevices", store: defaults)
             _syncEnabled = AppStorage(wrappedValue: false, "syncEnabled", store: defaults)
         }
         quotaHistory = offline ? QuotaHistoryStore(
-            fileURL: FileManager.default.temporaryDirectory
+            fileURL: quotaHistoryURL ?? FileManager.default.temporaryDirectory
                 .appendingPathComponent("tokei-shot-\(UUID().uuidString)/quota_history.json")
         ) : .shared
     }
@@ -295,11 +295,13 @@ final class Store: ObservableObject {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     let store = Store()
     let panelLayout = PanelLayoutContext()
     var statusItem: NSStatusItem!
     var popover = NSPopover()
+    private var detailWindow: NSWindow?
+    private var settingsWindow: NSWindow?
     /// 每次右键现建，跟随当前界面语言。
     var statusMenu: NSMenu {
         let menu = NSMenu()
@@ -360,24 +362,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         let host = NSHostingController(rootView: PanelView(
             store: store,
-            layout: panelLayout
+            layout: panelLayout,
+            openDetails: { [weak self] in self?.openDetails() },
+            openSettings: { [weak self] in self?.openSettings() }
         ))
-        // 页面切换只改变固定画布内部内容，禁止 preferredContentSize 驱动
-        // NSPopover 在全屏 Space 中重新选择屏幕和锚点。
+        // Keep AppKit from resizing and reanchoring the popover during a session.
         host.sizingOptions = []
         popover.contentViewController = host
         popover.contentSize = panelLayout.contentSize
-        panelLayout.onPageWidthChange = { [weak self] in
-            // 等这一轮视图更新结束再动弹窗。
-            DispatchQueue.main.async { self?.refitPanelForPage() }
-        }
         popover.behavior = .applicationDefined
-        // SwiftUI 页面切换本身已有动画。禁用 NSPopover 的尺寸动画，避免 AppKit
-        // 在外接显示器的全屏 Space 中按错误屏幕重新计算锚点。
         popover.animates = false
         popover.delegate = self
 
-        PanelView.syncAntigravityQuotaConfigOnLaunch()
+        applyInterfaceAppearance()
+        SyncManager.setAntigravityQuotaEnabled(UserDefaults.standard.object(forKey: "showGemini") as? Bool ?? true)
         if var syncConfig = store.syncManager.config {
             let interval = SyncManager.normalizedSyncInterval(syncConfig.sync_interval)
             if syncConfig.sync_interval != interval {
@@ -625,19 +623,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    /// Refit only when the next page needs a different width (issues #97 and #105).
-    private func refitPanelForPage() {
-        guard popover.isShown, let button = popoverAnchorButton ?? statusItem.button,
-              let anchorView = popoverAnchor.view else { return }
-        updatePanelLayout(for: button)
-        popover.contentSize = panelLayout.contentSize
-        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
-        followAnchorWindow(of: button)
+    func applyInterfaceAppearance() {
+        // The status item inherits the menu bar's appearance independently.
+        let appearance = InterfaceAppearance.current.appearance
+        popover.appearance = appearance
+        detailWindow?.appearance = appearance
+        settingsWindow?.appearance = appearance
+    }
+
+    @MainActor
+    private func openDetails() {
+        let window = detailWindow ?? MeterlyWindow.make(
+            title: L("明细"), size: CGSize(width: 920, height: 680),
+            minimum: CGSize(width: 760, height: 420), content: DashboardView(store: store)
+        )
+        if detailWindow == nil { window.center() }
+        detailWindow = window
+        show(window)
+    }
+
+    @MainActor
+    private func openSettings() {
+        let window = settingsWindow ?? MeterlyWindow.make(
+            title: L("设置"), size: CGSize(width: 620, height: 620),
+            minimum: CGSize(width: 540, height: 390), content: SettingsView(store: store)
+        )
+        if settingsWindow == nil { window.center() }
+        settingsWindow = window
+        show(window)
+    }
+
+    private func show(_ window: NSWindow) {
+        popover.performClose(nil)
+        window.delegate = self
+        applyInterfaceAppearance()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        // Closing settings discards unsaved connection fields, including the access key.
+        if window === settingsWindow { settingsWindow = nil }
+        if window === detailWindow { detailWindow = nil }
     }
 
     private func updatePanelLayout(for button: NSStatusBarButton) {
-        // Match the native arrow to the cards' system theme and keep the other pages dark.
-        popover.appearance = panelLayout.page == "cards" ? nil : NSAppearance(named: .darkAqua)
         let ceiling = PanelPlacement.maximumHeight(
             anchorVisibleFrame: button.window?.screen?.visibleFrame,
             fallbackVisibleFrame: NSScreen.screens.first?.visibleFrame)
@@ -656,22 +688,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     ///
     /// 只在打开之前调用，开着的时候绝不重量——见 `PanelPlacement.contentSize`。
     private func measuredPanelSize(ceiling: CGFloat) -> CGSize {
-        // 按面板当前停留的页面量：关掉时停在设置页，重开时也得按设置页的宽度来（issue #105）。
-        let previous = PanelView.initialMode
         let previousRange = PanelView.initialRange
-        PanelView.initialMode = PanelView.PanelMode(rawValue: panelLayout.page) ?? .cards
-        defer {
-            PanelView.initialMode = previous
-            PanelView.initialRange = previousRange
-        }
-        // Size for the tallest visible range while leaving the popover fixed when tabs change.
-        let ranges: [RangeKey] = PanelView.initialMode == .cards
-            ? Array(RangeKey.displayCases.reversed()) : [.today]
+        defer { PanelView.initialRange = previousRange }
+        // Size for the tallest range while keeping the live popover anchored.
+        let ranges = RangeKey.displayCases.reversed()
         var best = CGSize.zero
         for range in ranges {
             PanelView.initialRange = range
             let probe = NSHostingController(
                 rootView: PanelView(store: store, layout: panelLayout, scrollable: false))
+            probe.view.appearance = InterfaceAppearance.current.appearance
             probe.view.layoutSubtreeIfNeeded()
             let size = probe.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude,
                                                      height: CGFloat.greatestFiniteMagnitude))
@@ -839,24 +865,14 @@ if let idx = CommandLine.arguments.firstIndex(of: "--lang"),
     L10n.forcedLanguage = AppLanguage(rawValue: CommandLine.arguments[idx + 1])
 }
 
-if let idx = CommandLine.arguments.firstIndex(of: "--mode"),
-   CommandLine.arguments.count > idx + 1 {
-    let modes: [String: PanelView.PanelMode] = [
-        "cards": .cards, "settings": .settings, "dashboard": .dashboard,
-        "quota": .quotaHistory, "projects": .projects,
-    ]
-    PanelView.initialMode = modes[CommandLine.arguments[idx + 1]] ?? .cards
-}
-
 // 只读 fixture 只能用于卡片/额度离屏截图，不进入常规应用启动路径。
 let offlineShot = Shot.isOffline
 QuotaDetailRepository.fixtureMode = offlineShot
 if let idx = CommandLine.arguments.firstIndex(of: "--quota-detail-json") {
     guard offlineShot, CommandLine.arguments.contains("--shot"),
           CommandLine.arguments.count > idx + 1,
-          !CommandLine.arguments[idx + 1].hasPrefix("--"),
-          PanelView.initialMode == .cards || PanelView.initialMode == .quotaHistory else {
-        fputs("Tokei --quota-detail-json requires --usage <file> --shot <file> and cards/quota mode\n", stderr)
+          !CommandLine.arguments[idx + 1].hasPrefix("--") else {
+        fputs("Tokei --quota-detail-json requires --usage <file> --shot <file>\n", stderr)
         exit(64)
     }
     let url = URL(fileURLWithPath: CommandLine.arguments[idx + 1])

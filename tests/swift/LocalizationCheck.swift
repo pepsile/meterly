@@ -13,13 +13,13 @@ struct LocalizationCheck {
         // 中文：key 原样返回，带参数的照常替换，%% 还原成 %
         L10n.forcedLanguage = .zh
         expect(L("防休眠") == "防休眠", "Chinese returns the key itself")
-        expect(L("已用 %@%%", "38") == "已用 38%", "Chinese formats arguments: \(L("已用 %@%%", "38"))")
+        expect(L("剩 %@%%", "38") == "剩 38%", "Chinese formats arguments: \(L("剩 %@%%", "38"))")
         expect(L10n.data("连续 12 天") == "连续 12 天", "Chinese leaves collector text alone")
 
         // 英文
         L10n.forcedLanguage = .en
         expect(L("防休眠") == "Caffeine", "English lookup: \(L("防休眠"))")
-        expect(L("已用 %@%%", "38") == "Used 38%", "English formats: \(L("已用 %@%%", "38"))")
+        expect(L("剩 %@%%", "38") == "38% left", "English formats: \(L("剩 %@%%", "38"))")
         expect(L("这句词表里没有") == "这句词表里没有", "unknown keys fall back to the original")
 
         // 法文缺的词条回退英文，而不是中文

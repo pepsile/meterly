@@ -57,19 +57,18 @@ class UpdaterSecurityTests(unittest.TestCase):
             )
             self.assertIn("Updater security checks passed", run_result.stdout)
 
-    def test_settings_page_exposes_explicit_update_actions_for_every_state(self):
-        panel = (
+    def test_settings_window_exposes_explicit_update_actions_for_every_state(self):
+        settings = (
             Path(__file__).resolve().parents[1]
-            / "Tokei" / "Sources" / "Tokei" / "PanelView.swift"
+            / "Tokei" / "Sources" / "Tokei" / "SettingsView.swift"
         ).read_text(encoding="utf-8")
-
-        self.assertIn("settingsUpdateSection", panel)
-        start = panel.index("var settingsUpdateSection: some View")
-        end = panel.index("var settingsSystemSection: some View", start)
-        section = panel[start:end]
-
-        self.assertIn('settingsSection("arrow.triangle.2.circlepath", L("版本与更新"))', section)
-        self.assertIn('Text(L("当前版本 %@", AppVersion.releaseTag))', section)
+        version_row = settings.split('formRow("Meterly", caption:', 1)[1].split(".help(", 1)[0]
+        self.assertIn("AppVersion.releaseTag", version_row)
+        self.assertIn("Self.buildVersion", version_row)
+        self.assertIn("updateControl", version_row)
+        start = settings.index("var updateControl: some View")
+        end = settings.index("private func saveSync", start)
+        section = settings[start:end]
         self.assertIn('case .idle:', section)
         self.assertIn('title: L("检查更新")', section)
         self.assertIn('updater.checkForUpdate(userInitiated: true)', section)
@@ -90,18 +89,6 @@ class UpdaterSecurityTests(unittest.TestCase):
 
         # Both local and release builds expose the manual check.
         self.assertNotIn("if Updater.isLocalBuild {", section)
-
-        # Keep check, upgrade and progress next to the displayed version.
-        header_start = panel.index("var settingsHeader: some View")
-        header = panel[header_start:panel.index("func settingsSection<C: View>", header_start)]
-        version = header.index('Text("\\(AppVersion.releaseTag) · \\(Self.buildVersion)")')
-        self.assertLess(version, header.index("headerUpdateControl", version))
-        control_start = panel.index("private var headerUpdateControl: some View")
-        control = panel[control_start:panel.index("private func headerUpdateButton", control_start)]
-        for snippet in ('L("检查更新")', 'updater.checkForUpdate(userInitiated: true)',
-                        'L("升级到 %@", tag)', 'updater.performUpdate()',
-                        'L("下载中 %@%%", Int(progress * 100))', 'L("重试")'):
-            self.assertIn(snippet, control)
 
         updater = (
             Path(__file__).resolve().parents[1]

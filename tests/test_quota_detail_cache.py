@@ -120,13 +120,13 @@ class QuotaDetailCacheTests(unittest.TestCase):
     def test_view_load_waits_for_the_main_refresh(self):
         root = Path(__file__).resolve().parents[1] / 'Tokei' / 'Sources' / 'Tokei'
         main = (root / 'main.swift').read_text()
-        panel = (root / 'PanelView.swift').read_text()
+        dashboard = (root / 'DashboardView.swift').read_text()
         history = (root / 'QuotaHistoryView.swift').read_text()
         repository = (root / 'QuotaDetail.swift').read_text()
 
         self.assertIn('func loadQuotaDetail()', main)
         self.assertIn('QuotaDetailRepository.shared.load(force: true)', main)
-        self.assertIn('onLoad: store.loadQuotaDetail', panel)
+        self.assertIn('onLoad: store.loadQuotaDetail', dashboard)
         self.assertIn('.onAppear(perform: onLoad)', history)
         self.assertNotIn('.onAppear { detail.load() }', history)
         self.assertIn('private var forcedReloadPending = false', repository)

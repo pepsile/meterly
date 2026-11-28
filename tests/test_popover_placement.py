@@ -46,23 +46,16 @@ class PopoverPlacementTests(unittest.TestCase):
         self.assertNotIn("PanelContentSizeKey", panel_source)
         self.assertNotIn("NSScreen.main?.visibleFrame", panel_source)
 
-    def test_only_a_page_of_a_different_width_reshows_the_open_panel(self):
-        """卡片不超过两张时首页是窄版，进设置、额度曲线会被固定画布裁掉（issue #105）。
-
-        开着的面板只允许在「换页且宽度变了」时重新显示一次，走和打开时同一条路径；
-        切页签、刷新数据仍然不能改画布（issue #97）。
-        """
+    def test_opening_a_window_closes_the_cards_popover(self):
         app_source = (ROOT / "Tokei/Sources/Tokei/main.swift").read_text()
         panel_source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
-
-        # 只有两处 show：打开面板，以及换到宽度不同的页面
-        self.assertEqual(app_source.count("popover.show(relativeTo: "), 2)
-        self.assertEqual(app_source.count("refitPanelForPage()"), 2, "定义一处，只由换页回调调用")
-        self.assertIn("panelLayout.onPageWidthChange", app_source)
-        # 关掉时停在设置页，重开也得按设置页量
-        self.assertIn("PanelView.PanelMode(rawValue: panelLayout.page)", app_source)
-        self.assertIn("layout.pageDidChange(next.rawValue, width: pageWidth(for: next))",
-                      panel_source)
+        self.assertEqual(app_source.count("popover.show(relativeTo: "), 1)
+        self.assertNotIn("enum PanelMode", panel_source)
+        show_window = app_source.split("private func show(_ window: NSWindow)", 1)[1]
+        self.assertLess(show_window.index("popover.performClose(nil)"),
+                        show_window.index("window.makeKeyAndOrderFront(nil)"))
+        self.assertIn("detailWindow ?? MeterlyWindow.make", app_source)
+        self.assertIn("settingsWindow ?? MeterlyWindow.make", app_source)
 
     def test_open_panel_follows_the_status_item_when_its_width_changes(self):
         """面板开着时在设置里切到「仅图标」，菜单栏按钮变窄、图标挪了位置，箭头却还指着原处。
@@ -75,10 +68,9 @@ class PopoverPlacementTests(unittest.TestCase):
         self.assertIn("NSWindow.didMoveNotification", app_source)
         self.assertIn("self.popoverAnchor.update(from: button)", app_source)
         self.assertNotIn("self.popover.positioningRect = button.bounds", app_source)
-        self.assertEqual(app_source.count("of: anchorView, preferredEdge: .minY"), 2)
-        # 打开面板、换宽页重新挂上两处之后都要接着跟踪
-        self.assertEqual(app_source.count("followAnchorWindow(of: "), 2)
-        self.assertEqual(app_source.count("popover.show(relativeTo: "), 2, "跟随不能靠重新 show")
+        self.assertEqual(app_source.count("of: anchorView, preferredEdge: .minY"), 1)
+        self.assertEqual(app_source.count("followAnchorWindow(of: "), 1)
+        self.assertEqual(app_source.count("popover.show(relativeTo: "), 1, "跟随不能靠重新 show")
 
     def test_clicking_the_status_item_again_closes_the_panel(self):
         """With status items hosted by a system process, a click on our own icon also

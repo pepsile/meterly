@@ -83,45 +83,6 @@ enum Theme {
     static let tTertiary  = Color.white.opacity(0.58)
 }
 
-// 毛玻璃之上的浮起卡片:淡色填充 + 渐变描边 + 柔和投影。
-struct Card<Content: View>: View {
-    var tint: Color
-    var liftsOnHover = true
-    @ViewBuilder var content: () -> Content
-    @State private var hover = false
-    var body: some View {
-        content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(13)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .fill(Color.black.opacity(0.26))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                            .fill(tint.opacity(0.08))
-                    )
-                    .overlay(alignment: .top) {
-                        RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                            .fill(LinearGradient(
-                                colors: [Color.white.opacity(0.05), .clear],
-                                startPoint: .top, endPoint: .center))
-                    }
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(colors: [tint.opacity(0.38), tint.opacity(0.05)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 0.75)
-            )
-            .shadow(color: Color.black.opacity(hover ? 0.42 : 0.30),
-                    radius: hover ? 16 : 12, x: 0, y: hover ? 9 : 6)
-            .scaleEffect(hover ? 1.012 : 1)
-            .onHover { if liftsOnHover { hover = $0 } }
-            .animation(.easeOut(duration: 0.18), value: hover)
-    }
-}
-
 struct EqualHeightGrid: Layout {
     var columns = 2
     var hSpacing: CGFloat = 13
@@ -175,19 +136,6 @@ struct EqualHeightGrid: Layout {
     }
 }
 
-struct MeasuredAtWidth: Layout {
-    var width: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)) ?? .zero
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
-                              proposal: ProposedViewSize(width: width, height: bounds.height))
-    }
-}
-
 // 命中率环形仪表 —— 卡片视觉焦点之一。
 struct RingGauge: View {
     var value: Double            // 0...100
@@ -233,37 +181,6 @@ struct MiniBar: View {
     }
 }
 
-// 排行条:细 Capsule + 中性轨道,对数刻度。模型/项目共用。
-struct StatBar: View {
-    var name: String
-    var tokens: Int
-    var cost_cny: Double? = nil
-    var cost: Double
-    var maxTokens: Double
-    var tint: Color
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Text(name).font(.system(size: Theme.fontSize(11), weight: .medium))
-                    .foregroundStyle(Theme.tPrimary).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(Fmt.human(tokens)).font(.system(size: Theme.fontSize(9.5), design: .monospaced))
-                    .foregroundStyle(Theme.tTertiary)
-                Text(nativeMoney(cost, cost_cny)).font(.system(size: Theme.fontSize(10), weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Theme.tSecondary)
-            }
-            GeometryReader { geo in
-                let ratio = maxTokens > 0 ? (Double(tokens) / maxTokens).squareRoot() : 0
-                Capsule().fill(LinearGradient(colors: [tint.opacity(0.5), tint],
-                                              startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(5, geo.size.width * CGFloat(ratio)), height: 5)
-            }
-            .frame(height: 5)
-        }
-    }
-}
-
-// 指标格子:图标 + 标签 + 等宽数值。
 struct MetricCell: View {
     var icon: String
     var label: String
@@ -308,7 +225,7 @@ struct RingMetricCell: View {
     var body: some View {
         HStack(spacing: 8) {
             ZStack {
-                Circle().stroke((mainPanel ? tint : Color.primary).opacity(mainPanel ? 0.23 : 0.10), lineWidth: 2.5)
+                Circle().stroke((mainPanel ? tint : Color.white).opacity(mainPanel ? 0.23 : 0.10), lineWidth: 2.5)
                 Circle()
                     .trim(from: 0, to: max(mainPanel ? 0 : 0.001, min(1, value / 100)))
                     .stroke(tint.gradient, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))

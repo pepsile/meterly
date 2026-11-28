@@ -13,7 +13,9 @@ PANEL_FILES = [
     "ProjectTrailView.swift",
     "QuotaHistoryView.swift",
     "Design.swift",
-    "WrappedView.swift",
+    "SettingsView.swift",
+    "DiagnosticsView.swift",
+    "WindowDesign.swift",
 ]
 
 
@@ -53,10 +55,10 @@ class PanelTypographyTests(unittest.TestCase):
         self.assertEqual([], violations, "unscaled panel fonts: " + ", ".join(violations))
 
     def test_setting_is_persistent_and_defaults_to_small(self):
-        source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
+        source = (ROOT / "Tokei/Sources/Tokei/SettingsView.swift").read_text()
         self.assertIn("@AppStorage(PanelFontSize.defaultsKey)", source)
         self.assertIn("PanelFontSize.small.rawValue", source)
-        self.assertIn('Picker(L("字体大小")', source)
+        self.assertIn('segment(L("字体大小"), selection: $panelFontSize)', source)
 
 
 if __name__ == "__main__":

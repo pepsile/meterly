@@ -17,14 +17,18 @@ struct TrailProject: Codable, Identifiable {
 }
 
 struct ProjectTrailView: View {
-    private let runningServerTint = Color(red: 0.40, green: 0.82, blue: 0.60)
     private let pinnedProjectTint = Color(red: 0.90, green: 0.75, blue: 0.35)
     @Binding var cached: [TrailProject]?
+    var peers: [PeerDevice] = []
+    var fixture: [TrailProject]?
+    @Environment(\.colorScheme) private var scheme
     @State private var loading = false
+    @State private var loadFailed = false
     @State private var query = ""
     @AppStorage("pinnedProjects") private var pinnedRaw = ""
 
-    private var projects: [TrailProject] { cached ?? [] }
+    private var projects: [TrailProject] { fixture ?? cached ?? [] }
+    private var palette: WindowPalette { WindowPalette(scheme: scheme) }
 
     private var pinned: Set<String> {
         Set(pinnedRaw.split(separator: "\n").map(String.init))
@@ -72,56 +76,88 @@ struct ProjectTrailView: View {
         }
     }
 
+    private var remoteProjects: [(device: String, projects: [WrappedProject])] {
+        let search = query.lowercased()
+        return peers.compactMap { peer in
+            guard let rows = peer.dashboard?.wrapped[WrappedPeriod.all.rawValue]?.projects else { return nil }
+            let matches = rows.filter { search.isEmpty || $0.name.lowercased().contains(search) }
+            return matches.isEmpty ? nil : (peer.deviceId, matches)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
-                searchBar
-                Button { loadData() } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: Theme.fontSize(10), weight: .medium))
-                        .foregroundStyle(Theme.tTertiary)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Color.primary.opacity(0.06)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .tip(L("刷新"))
+                searchBar.frame(maxWidth: 240)
+                Button(action: loadData) { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(WindowButtonStyle())
+                    .accessibilityLabel(L("刷新"))
+                    .help(L("刷新"))
+                Spacer()
+                Text(L("共 %@ 个项目", filtered.count + remoteProjects.reduce(0) { $0 + $1.projects.count }))
+                    .font(.system(size: Theme.fontSize(11)))
+                    .foregroundStyle(palette.tertiary)
             }
-            if loading || cached == nil {
-                HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }
-                    .frame(height: 120)
-            } else if filtered.isEmpty {
-                HStack { Spacer(); Text(L("无匹配项目")).font(.system(size: Theme.fontSize(11))).foregroundStyle(Theme.tTertiary); Spacer() }
-                    .frame(height: 80)
-            } else {
-                let grouped = Dictionary(grouping: filtered, by: { group(for: $0) })
-                ForEach(Group.allCases, id: \.self) { g in
-                    if let items = grouped[g], !items.isEmpty {
-                        sectionHeader(groupLabel(g), dormant: g == .dormant)
-                        ForEach(items) { p in
-                            projectRow(p)
+            if loading || (fixture == nil && cached == nil && !loadFailed) {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 120)
+            }
+            if loadFailed { Text(L("加载失败")).foregroundStyle(palette.tertiary) }
+            if !loading && (fixture != nil || cached != nil || loadFailed) && filtered.isEmpty && remoteProjects.isEmpty {
+                Text(L("无匹配项目"))
+                    .foregroundStyle(palette.tertiary)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            } else if !loading {
+                let grouped = Dictionary(grouping: filtered, by: group)
+                if !filtered.isEmpty && !remoteProjects.isEmpty { sectionHeader(L("本机")) }
+                ForEach(Group.allCases, id: \.self) { group in
+                    if let items = grouped[group], !items.isEmpty {
+                        sectionHeader(groupLabel(group))
+                        VStack(spacing: 0) {
+                            ForEach(items) { project in
+                                if project.id != items.first?.id { rule }
+                                projectRow(project)
+                            }
                         }
+                        .modifier(InsetSurface())
                     }
                 }
-                footer
+                ForEach(remoteProjects, id: \.device) { group in
+                    sectionHeader(group.device)
+                    VStack(spacing: 0) {
+                        ForEach(group.projects) { project in
+                            if project.id != group.projects.first?.id { rule }
+                            HStack {
+                                Text(project.name).fontWeight(.semibold)
+                                Spacer()
+                                Text(Fmt.human(project.tokens)).foregroundStyle(palette.tertiary)
+                                Text(nativeMoney(project.cost, project.cost_cny)).fontWeight(.semibold)
+                            }
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 10)
+                        }
+                    }
+                    .modifier(InsetSurface())
+                }
             }
         }
-        .onAppear { if cached == nil { loadData() } }
+        .onAppear { if fixture == nil && cached == nil { loadData() } }
     }
+
+    private var rule: some View { Rectangle().fill(palette.rule).frame(height: 0.5) }
 
     var searchBar: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: Theme.fontSize(10), weight: .medium))
-                .foregroundStyle(Theme.tTertiary)
+                .foregroundStyle(palette.tertiary)
             TextField(L("搜索项目…"), text: $query)
                 .font(.system(size: Theme.fontSize(11)))
                 .textFieldStyle(.plain)
-                .foregroundStyle(Theme.tPrimary)
+                .foregroundStyle(palette.primary)
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: Theme.fontSize(10))).foregroundStyle(Theme.tTertiary)
+                        .font(.system(size: Theme.fontSize(10))).foregroundStyle(palette.tertiary)
                 }
                 .buttonStyle(.plain)
             }
@@ -131,95 +167,71 @@ struct ProjectTrailView: View {
             .fill(Color.primary.opacity(0.06)))
     }
 
-    func sectionHeader(_ title: String, dormant: Bool = false) -> some View {
-        HStack(spacing: 5) {
-            if dormant {
-                Text("💤").font(.system(size: Theme.fontSize(10)))
-            }
-            Text(title)
-                .font(.system(size: Theme.fontSize(11), weight: .semibold))
-                .foregroundStyle(dormant ? Theme.tTertiary : Theme.tSecondary)
-        }
-        .padding(.top, 4)
+    func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: Theme.fontSize(11), weight: .semibold))
+            .foregroundStyle(palette.secondary)
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 
     func projectRow(_ p: TrailProject) -> some View {
-        HStack(spacing: 9) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Image(systemName: "folder.fill")
-                        .font(.system(size: Theme.fontSize(10), weight: .medium))
-                        .foregroundStyle(Theme.claude.opacity(0.8))
-                    Text(p.name)
-                        .font(.system(size: Theme.fontSize(12), weight: .semibold))
-                        .foregroundStyle(Theme.tPrimary)
-                        .lineLimit(1)
-                    ForEach(p.tools, id: \.self) { t in
-                        Circle().fill(toolColor(t)).frame(width: 5, height: 5)
-                    }
-                }
-                Text(abbreviatePath(p.path))
-                    .font(.system(size: Theme.fontSize(9), design: .monospaced))
-                    .foregroundStyle(Theme.tTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                HStack(spacing: 6) {
-                    Text(Fmt.relativeDate(p.last_active))
-                        .font(.system(size: Theme.fontSize(9))).foregroundStyle(Theme.tTertiary)
-                    Text("·").foregroundStyle(Theme.tTertiary).font(.system(size: Theme.fontSize(9)))
-                    Text("\(p.sessions) sessions")
-                        .font(.system(size: Theme.fontSize(9))).foregroundStyle(Theme.tTertiary)
-                    Text("·").foregroundStyle(Theme.tTertiary).font(.system(size: Theme.fontSize(9)))
-                    Text(nativeMoney(p.cost, p.cost_cny))
-                        .font(.system(size: Theme.fontSize(9), weight: .medium)).foregroundStyle(Theme.tSecondary)
-                    if !p.top_model.isEmpty {
-                        Text(L10n.data(p.top_model))
-                            .font(.system(size: Theme.fontSize(8), design: .monospaced))
-                            .foregroundStyle(Theme.tTertiary)
-                            .lineLimit(1)
-                    }
-                }
-                if let ports = p.ports, !ports.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: ports.count > 4) {
-                        HStack(spacing: 5) {
-                            ForEach(ports, id: \.self) { port in
-                                Button {
-                                    if let url = URL(string: "http://localhost:\(port)") {
-                                        NSWorkspace.shared.open(url)
-                                    }
-                                } label: {
-                                    HStack(spacing: 3) {
-                                        Circle().fill(.green).frame(width: 5, height: 5)
-                                        Text("localhost:\(port)")
-                                            .font(.system(size: Theme.fontSize(9), weight: .medium, design: .monospaced))
-                                            .foregroundStyle(runningServerTint)
-                                            .lineLimit(1)
-                                    }
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(runningServerTint.opacity(0.12)))
-                                }
-                                .buttonStyle(.plain)
-                            }
+        HStack(spacing: 10) {
+            Button { openInTerminal(p.path) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Text(p.name).font(.system(size: Theme.fontSize(13), weight: .semibold))
+                        ForEach(p.tools, id: \.self) { tool in
+                            Circle().fill(toolColor(tool)).frame(width: 5, height: 5).help(tool)
                         }
                     }
-                    .frame(height: 22)
+                    Text([abbreviatePath(p.path), L10n.data(p.top_model)].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(size: Theme.fontSize(10.5), design: .monospaced))
+                        .foregroundStyle(palette.tertiary)
+                        .lineLimit(1)
                 }
-            }
-            Spacer(minLength: 4)
-            Button { togglePin(p.path) } label: {
-                Image(systemName: pinned.contains(p.path) ? "star.fill" : "star")
-                    .font(.system(size: Theme.fontSize(10), weight: .medium))
-                    .foregroundStyle(pinned.contains(p.path) ? pinnedProjectTint : Theme.tTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .tip(pinned.contains(p.path) ? L("取消置顶") : L("置顶"))
+            .help(L("在终端打开"))
+            if let ports = p.ports, !ports.isEmpty {
+                ForEach(ports, id: \.self) { port in
+                    Button {
+                        if let url = URL(string: "http://localhost:\(port)") { NSWorkspace.shared.open(url) }
+                    } label: {
+                        Text(":\(String(port))")
+                            .font(.system(size: Theme.fontSize(10), weight: .medium, design: .monospaced))
+                            .foregroundStyle(palette.ok)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 2)
+                            .background(palette.ok.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+                    }
+                    .buttonStyle(.plain)
+                    .help("localhost:\(port)")
+                }
+            }
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(nativeMoney(p.cost, p.cost_cny))
+                    .font(.system(size: Theme.fontSize(12), weight: .semibold))
+                Text(Fmt.human(p.tokens) + " · " + L("%@ 会话", p.sessions))
+                    .font(.system(size: Theme.fontSize(10.5)))
+                    .foregroundStyle(palette.tertiary)
+            }
+            .fixedSize()
+            Button { togglePin(p.path) } label: {
+                Image(systemName: pinned.contains(p.path) ? "star.fill" : "star")
+                    .font(.system(size: Theme.fontSize(11), weight: .medium))
+                    .foregroundStyle(pinned.contains(p.path) ? pinnedProjectTint : palette.tertiary)
+                    .frame(width: 21, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(pinned.contains(p.path) ? L("取消置顶") : L("置顶"))
+            .help(pinned.contains(p.path) ? L("取消置顶") : L("置顶"))
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.primary.opacity(0.04)))
-        .contentShape(Rectangle())
-        .onTapGesture { openInTerminal(p.path) }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
         .contextMenu {
             Button(L("在终端打开")) { openInTerminal(p.path) }
             Button(L("在 Ghostty 打开")) { openInGhostty(p.path) }
@@ -235,17 +247,6 @@ struct ProjectTrailView: View {
         }
     }
 
-    var footer: some View {
-        let earliest = projects.compactMap({ Self.parseDate($0.last_active) }).min()
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd"
-        let earliestStr = earliest.map { fmt.string(from: $0) } ?? "?"
-        return Text(L("共 %@ 个项目 · 最远 %@", projects.count, earliestStr))
-            .font(.system(size: Theme.fontSize(9))).foregroundStyle(Theme.tTertiary)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 4)
-    }
-
     // MARK: - Helpers
 
     func toolColor(_ t: String) -> Color {
@@ -256,7 +257,7 @@ struct ProjectTrailView: View {
         case "pi": return Theme.pi
         case "deepseek_harness": return Theme.deepseekHarness
         case "opencode": return Theme.opencode
-        default: return Theme.tTertiary
+        default: return palette.tertiary
         }
     }
 
@@ -327,12 +328,16 @@ struct ProjectTrailView: View {
     }
 
     func loadData() {
+        guard fixture == nil, !loading else { return }
         loading = true
         DispatchQueue.global(qos: .utility).async {
-            let data = DashboardView.runScript(["--projects"])
-            let list = (try? JSONDecoder().decode([TrailProject].self, from: data)) ?? []
+            let result = DataLoader.runScriptRaw(args: ["--projects"], timeout: 90)
+            let data = Data(result.stdout.utf8)
+            let list = result.exitCode == 0 && !result.timedOut
+                ? try? JSONDecoder().decode([TrailProject].self, from: data) : nil
             DispatchQueue.main.async {
-                cached = list
+                if let list { cached = list }
+                loadFailed = list == nil
                 loading = false
             }
         }

@@ -92,7 +92,7 @@ enum UsageShareImage {
 
     @MainActor
     private static func renderView<V: View>(_ content: V) -> NSImage? {
-        let renderer = ImageRenderer(content: content.environment(\.colorScheme, .dark))
+        let renderer = ImageRenderer(content: content)
         renderer.scale = renderScale
         guard let cg = renderer.cgImage else { return nil }
         let size = NSSize(width: CGFloat(cg.width) / renderScale,

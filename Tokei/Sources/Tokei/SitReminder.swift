@@ -92,6 +92,7 @@ enum ReminderHUD {
         p.backgroundColor = .clear
         p.hasShadow = true
         p.level = .statusBar
+        p.appearance = InterfaceAppearance.current.appearance
         p.contentView = host
         if let screen = NSScreen.main {
             let vf = screen.visibleFrame
@@ -100,13 +101,14 @@ enum ReminderHUD {
         p.alphaValue = 0
         p.orderFrontRegardless()
         panel = p
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.25
+            ctx.duration = reduceMotion ? 0 : 0.25
             p.animator().alphaValue = 1
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) {
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.4
+                ctx.duration = reduceMotion ? 0 : 0.4
                 p.animator().alphaValue = 0
             }, completionHandler: {
                 p.close()
@@ -119,6 +121,7 @@ enum ReminderHUD {
 struct ReminderHUDView: View {
     var title: String
     var message: String
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         HStack(spacing: 11) {
             ZStack {
@@ -130,19 +133,17 @@ struct ReminderHUDView: View {
             }
             .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.tPrimary)
-                Text(message).font(.system(size: 11)).foregroundStyle(Theme.tSecondary)
+                Text(title).font(.system(size: Theme.fontSize(13), weight: .bold)).foregroundStyle(.primary)
+                Text(message).font(.system(size: Theme.fontSize(11))).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(12)
         .frame(width: 320, height: 80, alignment: .leading)
-        .background(VisualEffect())
-        .background(Theme.bg)
+        .background(WindowPalette(scheme: scheme).surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
             .strokeBorder(Theme.claude.opacity(0.3), lineWidth: 0.75))
-        .environment(\.colorScheme, .dark)
     }
 }
