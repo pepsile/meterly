@@ -662,6 +662,18 @@ button {
   flex-shrink: 0;
 }
 
+/* Detail and settings are pages of the popover, not separate windows:
+   the header stays put and only the body switches. */
+[hidden] { display: none !important; }
+.popover.pop-wide { width: 720px; }
+.pop-page { padding: 0 14px 14px; max-height: 720px; }
+.pop-page .settings-pane.active, .pop-page .dash-pane.active { display: flex; }
+.pop-page-toolbar { display: flex; align-items: center; gap: 8px; }
+.pop-page-toolbar > .seg { margin-inline-end: auto; }
+.pop-page-toolbar > :first-child:not(.seg) { margin-inline-start: auto; }
+.icon-btn.active { background: var(--color-bg-surface-hover); color: var(--color-accent-text); }
+.pop-brand.clickable { cursor: pointer; }
+
 .pop-body::-webkit-scrollbar {
   width: 6px;
 }
@@ -2635,8 +2647,6 @@ button {
   <div class="proto-group" id="viewSwitcher">
     <button class="proto-btn" data-view="menubar">菜单栏</button>
     <button class="proto-btn active" data-view="popover">主面板</button>
-    <button class="proto-btn" data-view="dashboard">明细窗口</button>
-    <button class="proto-btn" data-view="settings">设置</button>
   </div>
 
   <div class="proto-group" id="layoutSwitcher">
@@ -2702,7 +2712,7 @@ button {
               <button class="seg-btn active" data-dev="all">全部 3</button>
               <button class="seg-btn" data-dev="local">本机</button>
             </div>
-            <button class="icon-btn" id="popOpenDash" title="打开明细窗口">
+            <button class="icon-btn" id="popOpenDash" title="明细">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M13 10h4"/><path d="M13 14h3"/>
               </svg>
@@ -2726,7 +2736,15 @@ button {
           </div>
         </div>
 
+        <div class="pop-controls" id="popPageControls" hidden>
+          <div class="seg seg-full" id="popPageSeg"></div>
+        </div>
+
         <div class="pop-body" id="popBody"></div>
+        <div class="pop-body pop-page" id="popDetailPage" hidden>
+          <div class="pop-page-toolbar" id="popDetailToolbar"></div>
+        </div>
+        <div class="pop-body pop-page" id="popSettingsPage" hidden></div>
 
         <div class="pop-footer">
           <span class="tabular" id="popUpdatedTime">更新 14:28</span>
@@ -3259,7 +3277,8 @@ const QUOTA_HISTORY_DATA = {
 // Application State
 // =========================================================
 const state = {
-  view: 'popover',       // menubar | popover | dashboard | settings
+  view: 'popover',       // menubar | popover
+  popPage: 'cards',      // cards | detail | settings — pages inside the popover
   theme: 'dark',         // light | dark
   appearance: 'system',  // system | light | dark (app setting; theme is what renders)
   appState: 'normal',    // normal | stale | syncing | error
@@ -5156,13 +5175,66 @@ document.querySelectorAll('#popRangeSeg .seg-btn').forEach(b => {
 document.querySelectorAll('#popDeviceSeg .seg-btn').forEach(b => {
   b.addEventListener('click', () => {
     state.popDevice = b.dataset.dev;
+    state.dashDevice = b.dataset.dev;
     document.querySelectorAll('#popDeviceSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
-    renderPopover();
+    renderPopPage();
   });
 });
-document.getElementById('popOpenDash').addEventListener('click', () => setView('dashboard'));
-document.getElementById('btnDashFooter').addEventListener('click', () => setView('dashboard'));
-document.getElementById('popOpenSettings').addEventListener('click', () => setView('settings'));
+// The detail and settings panes live inside the popover; reuse the window renderers by moving their nodes.
+(function mountPopoverPages() {
+  const detail = document.getElementById('popDetailPage');
+  const toolbar = document.getElementById('popDetailToolbar');
+  ['dashRangeSeg', 'btnShareImg', 'btnRunDiag'].forEach(id => toolbar.appendChild(document.getElementById(id)));
+  document.querySelectorAll('.dash-pane').forEach(p => detail.appendChild(p));
+  const settings = document.getElementById('popSettingsPage');
+  document.querySelectorAll('.settings-pane').forEach(p => settings.appendChild(p));
+  const root = document.getElementById('popoverRoot');
+  root.appendChild(document.getElementById('diagSheet'));
+  root.appendChild(document.getElementById('winToast'));
+})();
+
+const POP_PAGES = {
+  detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['projects', '按项目'], ['heatmap', '热力图'], ['quota', '额度历史']] },
+  settings: { key: 'settingsTab', items: [['general', '通用'], ['tools', '工具卡片'], ['menubar', '菜单栏'], ['sync', '多设备同步']] },
+};
+
+function renderPopPage() {
+  const page = state.popPage;
+  const root = document.getElementById('popoverRoot');
+  root.classList.toggle('pop-wide', page !== 'cards' || state.popColumns === 2);
+  document.querySelector('#popRangeSeg').parentElement.hidden = page !== 'cards';
+  document.getElementById('popBody').hidden = page !== 'cards';
+  document.getElementById('popPageControls').hidden = page === 'cards';
+  document.getElementById('popDetailPage').hidden = page !== 'detail';
+  document.getElementById('popSettingsPage').hidden = page !== 'settings';
+  document.getElementById('popOpenDash').classList.toggle('active', page === 'detail');
+  document.getElementById('popOpenSettings').classList.toggle('active', page === 'settings');
+  document.querySelector('.pop-brand').classList.toggle('clickable', page !== 'cards');
+  if (page === 'cards') return renderPopover();
+  const cfg = POP_PAGES[page];
+  const seg = document.getElementById('popPageSeg');
+  seg.innerHTML = cfg.items.map(([id, label]) =>
+    `<button class="seg-btn ${state[cfg.key] === id ? 'active' : ''}" data-page-item="${id}">${label}</button>`).join('');
+  seg.querySelectorAll('[data-page-item]').forEach(b => b.addEventListener('click', () => {
+    state[cfg.key] = b.dataset.pageItem;
+    renderPopPage();
+  }));
+  if (page === 'detail') renderDashboard(); else renderSettings();
+}
+
+// Clicking the active page's button again, or the brand, returns to the cards.
+function setPopPage(page) {
+  state.popPage = state.popPage === page ? 'cards' : page;
+  renderPopPage();
+}
+document.getElementById('popOpenDash').addEventListener('click', () => setPopPage('detail'));
+document.getElementById('btnDashFooter').addEventListener('click', () => setPopPage('detail'));
+document.getElementById('popOpenSettings').addEventListener('click', () => setPopPage('settings'));
+document.querySelector('.pop-brand').addEventListener('click', (e) => {
+  if (e.target.closest('.update-pill') || state.popPage === 'cards') return;
+  state.popPage = 'cards';
+  renderPopPage();
+});
 document.getElementById('btnKeepAwake').addEventListener('click', () => {
   state.keepAwake = !state.keepAwake;
   renderTopMenuBar();
