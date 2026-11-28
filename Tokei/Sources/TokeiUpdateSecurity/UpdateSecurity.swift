@@ -143,7 +143,10 @@ public enum UpdateInstaller {
 }
 
 public enum UpdateSecurity {
-    public static let metadataURL = URL(string: "https://api.github.com/repos/pepsile/meterly/releases/latest")!
+    /// A release asset rather than api.github.com: anonymous API calls are capped at 60 an hour
+    /// per IP, and shared proxy exits used up that allowance before Meterly could check.
+    /// The file mirrors the API's release JSON, so `validatedRelease` reads both.
+    public static let metadataURL = URL(string: "https://github.com/pepsile/meterly/releases/latest/download/latest.json")!
     private static let downloadSourceHosts: Set<String> = ["github.com"]
     private static let downloadRedirectHosts: Set<String> = [
         "release-assets.githubusercontent.com",
@@ -175,8 +178,14 @@ public enum UpdateSecurity {
     }
 
     public static func isAllowedMetadataURL(_ url: URL) -> Bool {
-        isAllowedHTTPSURL(url, hosts: ["api.github.com"])
-            && url.path == metadataURL.path && url.query == nil
+        // GitHub redirects /latest/download/ to the tagged asset, then to its signed CDN URL.
+        if isAllowedHTTPSURL(url, hosts: downloadRedirectHosts) { return true }
+        guard isAllowedHTTPSURL(url, hosts: downloadSourceHosts), url.query == nil else { return false }
+        if url.path == metadataURL.path { return true }
+        let parts = url.path.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count == 7 && parts[0].isEmpty
+            && parts[1...4].elementsEqual(["pepsile", "meterly", "releases", "download"])
+            && versionParts(String(parts[5])) != nil && parts[6] == "latest.json"
     }
 
     public static func isAllowedDownloadSourceURL(_ url: URL) -> Bool {

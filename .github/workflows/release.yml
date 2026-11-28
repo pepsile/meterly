@@ -103,4 +103,11 @@ jobs:
             echo "GitHub's asset digest does not match the local DMG. Release left as a draft." >&2
             exit 1
           fi
+          # The app reads this through /releases/latest/download/, which is not subject to the
+          # 60-per-hour anonymous API limit. Same shape as the API's release JSON.
+          jq -n --arg tag "$tag" --arg name "$asset" --arg digest "$actual" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset" \
+            '{tag_name: $tag, assets: [{name: $name, browser_download_url: $url, digest: $digest}]}' \
+            > latest.json
+          gh release upload "$tag" latest.json --clobber
           gh release edit "$tag" --draft=false

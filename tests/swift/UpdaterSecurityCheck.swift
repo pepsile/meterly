@@ -48,10 +48,18 @@ struct UpdaterSecurityCheck {
         try expect(UpdateSecurity.validatedRelease(from: [
             "tag_name": "v1.1.1", "download_url": downloadURL, "sha256": digest,
         ]) == nil, "Reject metadata without GitHub assets")
-        try expect(UpdateSecurity.isAllowedMetadataURL(UpdateSecurity.metadataURL), "Accept only the latest-release API URL")
-        for invalid in ["https://api.github.com/repos/other/repo/releases/latest",
+        for valid in [UpdateSecurity.metadataURL.absoluteString,
+                      "https://github.com/pepsile/meterly/releases/download/v1.1.2/latest.json",
+                      "https://release-assets.githubusercontent.com/github-production-release-asset/1?sig=x"] {
+            try expect(UpdateSecurity.isAllowedMetadataURL(URL(string: valid)!), "Accept latest.json and its redirects")
+        }
+        for invalid in ["https://api.github.com/repos/pepsile/meterly/releases/latest",
                         "https://github.com/pepsile/meterly/releases/latest",
-                        "https://api.github.com/repos/pepsile/meterly/releases/latest?other=1"] {
+                        "https://github.com/other/repo/releases/latest/download/latest.json",
+                        "https://github.com/pepsile/meterly/releases/download/latest/latest.json",
+                        "https://github.com/pepsile/meterly/releases/download/v1.1.2/other.json",
+                        "https://github.com/pepsile/meterly/releases/latest/download/latest.json?other=1",
+                        "http://github.com/pepsile/meterly/releases/latest/download/latest.json"] {
             try expect(!UpdateSecurity.isAllowedMetadataURL(URL(string: invalid)!), "Reject other metadata URLs")
         }
         try expect(UpdateSecurity.isAllowedDownloadResponseURL(

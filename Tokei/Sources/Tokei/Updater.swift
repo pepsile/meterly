@@ -32,9 +32,8 @@ final class Updater: NSObject, ObservableObject, URLSessionDownloadDelegate {
 
         lastCheckUserInitiated = userInitiated
         state = .checking
-        var request = URLRequest(url: UpdateSecurity.metadataURL, cachePolicy: .reloadIgnoringLocalCacheData,
+        let request = URLRequest(url: UpdateSecurity.metadataURL, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: 10)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         session.dataTask(with: request) { [weak self] data, response, _ in
             DispatchQueue.main.async {
                 self?.finishCheck(data: data, response: response)
@@ -48,7 +47,7 @@ final class Updater: NSObject, ObservableObject, URLSessionDownloadDelegate {
             state = .failed(L("网络不可用"))
             return
         }
-        // GitHub returns 404 for a public repository with no published release.
+        // 404 means no published release carries latest.json yet.
         if http.statusCode == 404 {
             setTransientState(.upToDate, delay: 3)
             return
