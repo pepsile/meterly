@@ -28,7 +28,7 @@ struct ProjectTrailView: View {
     @AppStorage("pinnedProjects") private var pinnedRaw = ""
 
     private var projects: [TrailProject] { fixture ?? cached ?? [] }
-    private var palette: WindowPalette { WindowPalette(scheme: scheme) }
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
     private var pinned: Set<String> {
         Set(pinnedRaw.split(separator: "\n").map(String.init))
@@ -90,7 +90,7 @@ struct ProjectTrailView: View {
             HStack(spacing: 7) {
                 searchBar.frame(maxWidth: 240)
                 Button(action: loadData) { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(WindowButtonStyle())
+                    .buttonStyle(PopoverButtonStyle())
                     .accessibilityLabel(L("刷新"))
                     .help(L("刷新"))
                 Spacer()

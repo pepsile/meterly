@@ -27,12 +27,10 @@ enum InterfaceAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-struct WindowPalette {
+struct PopoverPalette {
     let scheme: ColorScheme
 
     private var dark: Bool { scheme == .dark }
-    var background: Color { dark ? rgb(0x202125) : rgb(0xf2f2f5) }
-    var sidebar: Color { dark ? rgb(0x1b1c20) : rgb(0xebedf1) }
     var surface: Color { dark ? rgb(0x2c2d31) : .white }
     var control: Color { dark ? rgb(0x343539) : .white }
     var sunken: Color { dark ? .black.opacity(0.26) : .black.opacity(0.045) }
@@ -63,7 +61,7 @@ struct InsetSurface: ViewModifier {
     var radius: CGFloat = 12
 
     func body(content: Content) -> some View {
-        let palette = WindowPalette(scheme: scheme)
+        let palette = PopoverPalette(scheme: scheme)
         let shape = RoundedRectangle(cornerRadius: radius)
         content
             .background(palette.surface, in: shape)
@@ -71,13 +69,13 @@ struct InsetSurface: ViewModifier {
     }
 }
 
-struct WindowButtonStyle: ButtonStyle {
+struct PopoverButtonStyle: ButtonStyle {
     var prominent = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
 
     func makeBody(configuration: Configuration) -> some View {
-        let palette = WindowPalette(scheme: scheme)
+        let palette = PopoverPalette(scheme: scheme)
         let shape = RoundedRectangle(cornerRadius: 6)
         configuration.label
             .font(.system(size: Theme.fontSize(11.5), weight: .medium))
@@ -109,26 +107,37 @@ struct RelativeSyncTime: View {
     }
 }
 
-enum MeterlyWindow {
-    @MainActor
-    static func make<Content: View>(
-        title: String, size: CGSize, minimum: CGSize, content: Content
-    ) -> NSWindow {
-        let window = NSWindow(
-            contentRect: CGRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered, defer: false
-        )
-        window.title = title
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        let host = NSHostingController(rootView: content.ignoresSafeArea(.container, edges: .top))
-        host.sizingOptions = []
-        window.contentViewController = host
-        window.contentMinSize = minimum
-        window.setContentSize(size)
-        return window
+struct IconButton: View {
+    var icon: String
+    var label: String
+    var selected = false
+    var iconOnly = false
+    var action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: Theme.fontSize(10), weight: .semibold))
+                if !iconOnly {
+                    Text(label)
+                        .font(.system(size: Theme.fontSize(11), weight: .medium))
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(selected ? PopoverPalette(scheme: scheme).accent : hover ? Color.primary : Color.secondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(hover || selected ? 0.10 : 0))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityLabel(label)
+        .help(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

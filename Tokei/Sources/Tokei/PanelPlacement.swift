@@ -1,6 +1,14 @@
 import AppKit
 import Combine
 
+enum PanelPage {
+    case cards, detail, settings
+
+    func width(cardWidth: CGFloat) -> CGFloat {
+        self == .cards ? cardWidth : 720
+    }
+}
+
 enum PanelPlacement {
     static let verticalMargin: CGFloat = 40
     /// 面板最多占屏幕可见高度的多少。
@@ -51,6 +59,7 @@ enum PanelPlacement {
 }
 
 final class PanelLayoutContext: ObservableObject {
+    @Published var page: PanelPage = .cards
     @Published private(set) var contentSize: CGSize
 
     init(contentSize: CGSize = PanelPlacement.provisionalSize) {

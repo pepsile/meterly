@@ -108,12 +108,12 @@ struct PopoverAnchorCheck {
         try expect(abs(popupWindow.frame.midX - initialPopup.midX + 80) < 1,
                    "the native popover follows the horizontal anchor")
         let beforeResize = anchorWindow.frame
-        for width: CGFloat in [640, 322, 640, 322] {
+        for width: CGFloat in [720, 360, 720, 360] {
             popover.contentSize = NSSize(width: width, height: 240)
-            popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
             settle()
             try expect(popover.isShown && anchorWindow.frame == beforeResize,
                        "switching to a wider page reuses the stable anchor")
+            try expect(abs(controller.view.frame.width - width) < 1, "the shown popover adopts the page width")
             try expect(abs(popupWindow.frame.maxY - initialPopup.maxY) < 1,
                        "page resizing stays below the same menu-bar position")
         }

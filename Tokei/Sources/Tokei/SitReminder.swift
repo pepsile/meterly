@@ -141,7 +141,7 @@ struct ReminderHUDView: View {
         }
         .padding(12)
         .frame(width: 320, height: 80, alignment: .leading)
-        .background(WindowPalette(scheme: scheme).surface)
+        .background(PopoverPalette(scheme: scheme).surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
             .strokeBorder(Theme.claude.opacity(0.3), lineWidth: 0.75))

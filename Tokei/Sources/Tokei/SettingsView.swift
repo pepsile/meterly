@@ -14,23 +14,15 @@ struct SettingsView: View {
             case .sync: L("多设备同步")
             }
         }
-        var icon: String {
-            switch self {
-            case .general: "gearshape"
-            case .tools: "square.grid.2x2"
-            case .menubar: "menubar.rectangle"
-            case .sync: "arrow.triangle.2.circlepath"
-            }
-        }
     }
 
     @ObservedObject var store: Store
     @ObservedObject private var cycleDetail = QuotaDetailRepository.shared
     @Environment(\.colorScheme) private var scheme
-    @State var tab: Tab = .general
+    let tab: Tab
     var preview = false
 
-    private var palette: WindowPalette { WindowPalette(scheme: scheme) }
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
     @AppStorage(MainPanelLayout.defaultsKey) private var mainPanelLayout = MainPanelLayout.double.rawValue
     @AppStorage("showClaude") private var showClaude = true
@@ -80,69 +72,30 @@ struct SettingsView: View {
     @State private var revealSyncToken = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabs
-            Rectangle().fill(palette.rule).frame(height: 0.5)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    switch tab {
-                    case .general:
-                        generalSettings
-                    case .tools:
-                        toolSettings
-                    case .menubar:
-                        menuBarSettings
-                    case .sync:
-                        syncSettings
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                switch tab {
+                case .general:
+                    generalSettings
+                case .tools:
+                    toolSettings
+                case .menubar:
+                    menuBarSettings
+                case .sync:
+                    syncSettings
                 }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 18)
-                .id(tab)
             }
+            .padding(.bottom, 2)
         }
+        .id(tab)
         .font(.system(size: Theme.fontSize(13)))
         .monospacedDigit()
         .tint(palette.accentFill)
         .foregroundStyle(palette.primary)
-        .background(palette.background)
-        .id(appLanguage)
         .onAppear(perform: loadSyncSettings)
         .onChange(of: appearance) { _ in
             (NSApp.delegate as? AppDelegate)?.applyInterfaceAppearance()
         }
-    }
-
-    private var tabs: some View {
-        VStack(spacing: 10) {
-            Text(tab.title)
-                .font(.system(size: Theme.fontSize(13), weight: .semibold))
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 6) {
-                ForEach(Tab.allCases) { item in
-                    Button { tab = item } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: item.icon)
-                                .font(.system(size: Theme.fontSize(17)))
-                            Text(item.title)
-                                .font(.system(size: Theme.fontSize(11.5), weight: tab == item ? .semibold : .medium))
-                        }
-                        .frame(minWidth: 78)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 7)
-                        .foregroundStyle(tab == item ? palette.accent : palette.secondary)
-                        .background(tab == item ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(tab == item ? .isSelected : [])
-                }
-            }
-        }
-        .padding(.top, 11)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background(palette.sidebar)
     }
 
     private var generalSettings: some View {
@@ -486,7 +439,7 @@ struct SettingsView: View {
                         .disabled(store.syncing)
                         .frame(width: 180)
                         Button(revealSyncToken ? L("隐藏") : L("显示")) { revealSyncToken.toggle() }
-                            .buttonStyle(WindowButtonStyle())
+                            .buttonStyle(PopoverButtonStyle())
                             .disabled(syncToken.isEmpty || store.syncing)
                     }
                     rule
@@ -514,11 +467,11 @@ struct SettingsView: View {
                                     store.refresh()
                                 }
                             }
-                            .buttonStyle(WindowButtonStyle())
+                            .buttonStyle(PopoverButtonStyle())
                             Button(store.syncing ? L("同步中") : L("立即同步")) {
                                 if saveSync() { store.doSync() }
                             }
-                            .buttonStyle(WindowButtonStyle(prominent: true))
+                            .buttonStyle(PopoverButtonStyle(prominent: true))
                         }
                         .disabled(store.syncing || syncURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
@@ -636,7 +589,7 @@ struct SettingsView: View {
 
     private func settingsActionButton(title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(WindowButtonStyle())
+            .buttonStyle(PopoverButtonStyle())
     }
 
     private static var buildVersion: String {
@@ -826,7 +779,7 @@ private struct ConnectionFieldStyle: ViewModifier {
     let scheme: ColorScheme
 
     func body(content: Content) -> some View {
-        let palette = WindowPalette(scheme: scheme)
+        let palette = PopoverPalette(scheme: scheme)
         let shape = RoundedRectangle(cornerRadius: 6)
         content
             .labelsHidden()
@@ -844,7 +797,7 @@ private struct SettingsSwitchStyle: ToggleStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let palette = WindowPalette(scheme: scheme)
+        let palette = PopoverPalette(scheme: scheme)
         Button {
             configuration.isOn.toggle()
         } label: {

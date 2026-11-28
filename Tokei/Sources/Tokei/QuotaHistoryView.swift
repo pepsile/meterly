@@ -66,7 +66,7 @@ struct QuotaHistoryView: View {
     var localOnly = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
-    private var palette: WindowPalette { WindowPalette(scheme: scheme) }
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
     private var cycleTool: String {
         switch tool {
         case .claude: "claude"

@@ -265,56 +265,62 @@ struct CostHeadline: View {
     }
 }
 
-// 自定义滑动分段控件(替代原生 segmented),选中态滑动高亮。
-struct SegmentedTabs: View {
-    @Binding var sel: RangeKey
-    // 高亮跟着 sel 走会等数据重载完才动,点下去像没反应。本地状态先动,再回同步。
-    @State private var highlighted: RangeKey
+struct SegmentedTabs<Item: Identifiable & Equatable>: View {
+    @Binding var selection: Item
+    let items: [Item]
+    let title: (Item) -> String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @State private var highlighted: Item
     @Namespace private var ns
 
-    init(sel: Binding<RangeKey>) {
-        _sel = sel
-        _highlighted = State(initialValue: sel.wrappedValue)
+    private var selectionFill: AnyShapeStyle {
+        scheme == .dark ? AnyShapeStyle(Color.white.opacity(0.14)) : AnyShapeStyle(.ultraThinMaterial)
+    }
+
+    init(selection: Binding<Item>, items: [Item], title: @escaping (Item) -> String) {
+        _selection = selection
+        self.items = items
+        self.title = title
+        _highlighted = State(initialValue: selection.wrappedValue)
     }
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(RangeKey.displayCases) { k in
-                let on = k == highlighted
-                Text(k.label)
-                    .font(.system(size: Theme.fontSize(12), weight: on ? .semibold : .regular))
-                    .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .background {
-                        if on {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(.ultraThinMaterial)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
-                                .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
-                                .matchedGeometryEffect(id: "seg", in: ns)
-                        }
+            ForEach(items) { item in
+                let on = item == highlighted
+                Button {
+                    guard selection != item else { return }
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82)) {
+                        highlighted = item
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        guard sel != k else { return }
-                        // 高亮块照常做弹簧动画，但页面切换本身必须留在动画之外。
-                        //
-                        // 两者写在同一个闭包里时，SwiftUI 会把它们并进同一个事务，
-                        // 于是整块面板的布局跟着弹簧一起动。面板是挂在菜单栏按钮上的
-                        // NSPopover，开着的时候做动画式布局会让 AppKit 重新挑选屏幕和
-                        // 锚点——在全屏 Space 与外接显示器下会把面板甩到屏幕边上。
-                        // main.swift 里的 sizingOptions = [] 与 animates = false 堵的是
-                        // 同一件事的另外两个入口，这里是第三个。
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                            highlighted = k
+                    // Animating the page layout can make AppKit move the popover off its anchor.
+                    var pageChange = Transaction()
+                    pageChange.disablesAnimations = true
+                    withTransaction(pageChange) { selection = item }
+                } label: {
+                    Text(title(item))
+                        .font(.system(size: Theme.fontSize(12), weight: on ? .semibold : .regular))
+                        .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(selectionFill)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
+                                    .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                                    .matchedGeometryEffect(id: "seg", in: ns)
+                            }
                         }
-                        var pageChange = Transaction()
-                        pageChange.disablesAnimations = true
-                        withTransaction(pageChange) { sel = k }
-                    }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(3)
@@ -322,35 +328,9 @@ struct SegmentedTabs: View {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(Color.primary.opacity(0.06))
         )
-        .onChange(of: sel) { value in
+        .onChange(of: selection) { value in
             guard highlighted != value else { return }
             highlighted = value
         }
-    }
-}
-
-// 底部图标按钮,带 hover 高亮。
-struct IconButton: View {
-    var icon: String
-    var label: String
-    var action: () -> Void
-    @State private var hover = false
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: Theme.fontSize(10), weight: .semibold))
-                Text(label).font(.system(size: Theme.fontSize(11), weight: .medium))
-            }
-            .foregroundStyle(hover ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.primary.opacity(hover ? 0.10 : 0))
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
     }
 }

@@ -143,15 +143,6 @@ struct DashboardView: View {
             case .quota: L("额度历史")
             }
         }
-        var icon: String {
-            switch self {
-            case .summary: "square.grid.2x2"
-            case .models: "square.3.layers.3d"
-            case .projects: "folder"
-            case .heatmap: "square.grid.3x3"
-            case .quota: "chart.xyaxis.line"
-            }
-        }
     }
 
     private enum ModelSort: String, CaseIterable, Identifiable {
@@ -170,10 +161,7 @@ struct DashboardView: View {
     @ObservedObject var store: Store
     @ObservedObject private var repository = DashboardRepository.shared
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(AppLanguage.defaultsKey) private var language = ""
-    @AppStorage(PanelFontSize.defaultsKey) private var fontSize = PanelFontSize.small.rawValue
-    @AppStorage("deviceName") private var deviceName = ""
-    @State var pane: Pane = .summary
+    @Binding var pane: Pane
     @State private var range: RangeKey = .month
     @State private var projectCache: [TrailProject]?
     @State private var quotaTool: QuotaHistoryTool = .claude
@@ -188,7 +176,7 @@ struct DashboardView: View {
     var fixture: DashboardPayload?
     var projectFixture: [TrailProject]?
 
-    private var palette: WindowPalette { WindowPalette(scheme: scheme) }
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
     private var allDevices: Bool { hasPeers && store.showAllDevices }
     private var hasPeers: Bool { store.syncEnabled && !store.peers.isEmpty }
     private var payload: DashboardPayload? { fixture ?? repository.payload(for: .all) }
@@ -202,169 +190,75 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            Rectangle().fill(palette.rule).frame(width: 0.5)
-            VStack(spacing: 0) {
-                toolbar
-                Rectangle().fill(palette.rule).frame(height: 0.5)
-                ScrollView {
-                    paneContent
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 16)
-                        .id(pane)
-                }
+        VStack(spacing: 12) {
+            toolbar
+            ScrollView {
+                paneContent
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 2)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if let toast {
-                    Label(toast.message, systemImage: toast.succeeded ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                        .foregroundStyle(toast.succeeded ? palette.ok : palette.primary)
-                        .font(.system(size: Theme.fontSize(12), weight: .medium))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-                        .modifier(InsetSurface(radius: 9))
-                        .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
-                        .padding(16)
-                        .accessibilityAddTraits(.updatesFrequently)
+            .id(pane)
+        }
+        .accessibilityHidden(diagnostics)
+        .disabled(diagnostics)
+        .overlay {
+            if diagnostics {
+                Color.black.opacity(0.28)
+                    .onTapGesture { diagnostics = false }
+                    .accessibilityHidden(true)
+                DiagnosticsView(store: store, onClose: { diagnostics = false }) {
+                    showToast(L("已复制诊断"))
                 }
+                .frame(maxWidth: 540, maxHeight: 390)
+                .padding(10)
             }
         }
-        .background(palette.background)
+        .overlay(alignment: .bottomTrailing) {
+            if let toast {
+                Label(toast.message, systemImage: toast.succeeded ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    .foregroundStyle(toast.succeeded ? palette.ok : palette.primary)
+                    .font(.system(size: Theme.fontSize(12), weight: .medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .modifier(InsetSurface(radius: 9))
+                    .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+                    .padding(16)
+                    .allowsHitTesting(false)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
         .foregroundStyle(palette.primary)
         .font(.system(size: Theme.fontSize(13)))
         .monospacedDigit()
-        .id(language)
-        .id(fontSize)
         .onAppear { loadDashboard() }
-        .onChange(of: pane) { _ in loadDashboard() }
+        .onChange(of: pane) { _ in
+            diagnostics = false
+            loadDashboard()
+        }
         .onChange(of: store.lastUpdated) { _ in loadDashboard() }
         .onDisappear { toastTask?.cancel() }
-        .sheet(isPresented: $diagnostics) {
-            DiagnosticsView(store: store) { showToast(L("已复制诊断")) }
-        }
-    }
-
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(L("统计"))
-                .font(.system(size: Theme.fontSize(11), weight: .semibold))
-                .foregroundStyle(palette.tertiary)
-                .padding(.horizontal, 8)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(Pane.allCases) { item in
-                Button { pane = item } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: item.icon).frame(width: 16)
-                        Text(item.title)
-                        Spacer(minLength: 0)
-                    }
-                    .font(.system(size: Theme.fontSize(12.5), weight: pane == item ? .semibold : .medium))
-                    .padding(.horizontal, 9)
-                    .frame(minHeight: 30)
-                    .foregroundStyle(pane == item ? palette.accent : palette.secondary)
-                    .background(pane == item ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 7))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(pane == item ? .isSelected : [])
-            }
-            Spacer(minLength: 12)
-            if hasPeers {
-                Rectangle().fill(palette.rule).frame(height: 0.5)
-                Text(L("已合并设备"))
-                    .font(.system(size: Theme.fontSize(11), weight: .semibold))
-                    .foregroundStyle(palette.tertiary)
-                    .padding(.top, 6)
-                deviceRow(deviceName.isEmpty ? L("本机") : deviceName)
-                ScrollView {
-                    VStack(spacing: 5) {
-                        ForEach(store.peers) { peer in
-                            deviceRow(peer.deviceId, time: peer.lastSync)
-                        }
-                    }
-                }
-                .frame(maxHeight: min(CGFloat(store.peers.count) * 20, 100))
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 49)
-        .padding(.bottom, 14)
-        .frame(width: 196)
-        .background(palette.sidebar)
-    }
-
-    private func deviceRow(_ name: String, time: Date? = nil) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(palette.ok).frame(width: 6, height: 6)
-            Text(name).lineLimit(1)
-            Spacer(minLength: 3)
-            if let time {
-                RelativeSyncTime(date: time).font(.system(size: Theme.fontSize(10.5)))
-                    .foregroundStyle(palette.tertiary)
-                    .lineLimit(1)
-            }
-        }
-        .font(.system(size: Theme.fontSize(11.5)))
-        .foregroundStyle(palette.secondary)
     }
 
     private var toolbar: some View {
-        ViewThatFits(in: .horizontal) {
-            toolbarRow(compact: false)
-            toolbarRow(compact: true)
-        }
-        .padding(.horizontal, 20)
-        .frame(minHeight: 48)
-    }
-
-    private func toolbarRow(compact: Bool) -> some View {
         HStack(spacing: 8) {
-            Text(pane.title).font(.system(size: Theme.fontSize(14), weight: .semibold))
-                .fixedSize()
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 4)
-            if hasPeers {
-                let scope = Binding(get: { store.showAllDevices }, set: { value in
-                    store.showAllDevices = value
-                    store.applyDisplayMode()
-                })
-                Picker(L("数据范围"), selection: scope) {
-                    Text(L("全部设备")).tag(true)
-                    Text(L("仅本机")).tag(false)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
-                .controlSize(.small)
-            }
             if pane == .summary || pane == .models {
-                if compact { rangePicker.pickerStyle(.menu) }
-                else { rangePicker.pickerStyle(.segmented) }
+                SegmentedTabs(selection: $range, items: RangeKey.displayCases, title: \.label)
+                    .frame(maxWidth: 270)
+                    .accessibilityLabel(L("时间范围"))
             }
-            Rectangle().fill(palette.rule).frame(width: 1, height: 16)
-            toolbarButton(L("分享图"), icon: "square.and.arrow.up", compact: compact, action: share)
+            Spacer(minLength: 0)
+            toolbarButton(L("分享图"), icon: "square.and.arrow.up", action: share)
                 .disabled(scopedUsage == nil)
-            toolbarButton(L("诊断"), icon: "waveform.path", compact: compact) { diagnostics = true }
+            toolbarButton(L("诊断"), icon: "waveform.path") { diagnostics = true }
         }
     }
 
-    private var rangePicker: some View {
-        Picker(L("时间范围"), selection: $range) {
-            ForEach(RangeKey.displayCases) { Text($0.label).tag($0) }
-        }
-        .labelsHidden()
-        .fixedSize()
-        .controlSize(.small)
-    }
-
-    private func toolbarButton(_ title: String, icon: String, compact: Bool, action: @escaping () -> Void) -> some View {
+    private func toolbarButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .labelStyle(WindowToolbarLabelStyle(compact: compact))
                 .fixedSize()
         }
-        .buttonStyle(WindowButtonStyle())
+        .buttonStyle(PopoverButtonStyle())
         .help(title)
     }
 
@@ -1021,7 +915,7 @@ struct DashboardView: View {
         if repository.failed.contains(WrappedPeriod.all.rawValue) {
             HStack {
                 Text(L("加载失败")).foregroundStyle(palette.tertiary)
-                Button(L("重试")) { repository.load(.all) }.buttonStyle(WindowButtonStyle())
+                Button(L("重试")) { repository.load(.all) }.buttonStyle(PopoverButtonStyle())
             }
         } else {
             ProgressView().controlSize(.small)
@@ -1238,17 +1132,6 @@ struct DashboardView: View {
         m.in + m.out + m.cr + m.cw + (reasonIncludedInOutput ? 0 : m.reason)
     }
 
-}
-
-private struct WindowToolbarLabelStyle: LabelStyle {
-    let compact: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) {
-            configuration.icon
-            if !compact { configuration.title }
-        }
-    }
 }
 
 private extension MenuBarQuotaSource {

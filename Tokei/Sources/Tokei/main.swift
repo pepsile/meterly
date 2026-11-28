@@ -295,13 +295,12 @@ final class Store: ObservableObject {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let store = Store()
     let panelLayout = PanelLayoutContext()
     var statusItem: NSStatusItem!
     var popover = NSPopover()
-    private var detailWindow: NSWindow?
-    private var settingsWindow: NSWindow?
+    private var pageObserver: AnyCancellable?
     /// 每次右键现建，跟随当前界面语言。
     var statusMenu: NSMenu {
         let menu = NSMenu()
@@ -360,19 +359,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 self?.updateStatusTitle()
             }
 
-        let host = NSHostingController(rootView: PanelView(
-            store: store,
-            layout: panelLayout,
-            openDetails: { [weak self] in self?.openDetails() },
-            openSettings: { [weak self] in self?.openSettings() }
-        ))
-        // Keep AppKit from resizing and reanchoring the popover during a session.
+        let host = NSHostingController(rootView: PanelView(store: store, layout: panelLayout))
+        // Only explicit page switches may resize the frame while it is visible.
         host.sizingOptions = []
         popover.contentViewController = host
         popover.contentSize = panelLayout.contentSize
         popover.behavior = .applicationDefined
         popover.animates = false
         popover.delegate = self
+        pageObserver = panelLayout.$page.removeDuplicates().dropFirst().sink { [weak self] page in
+            guard let self, self.popover.isShown else { return }
+            let rawLayout = UserDefaults.standard.string(forKey: MainPanelLayout.defaultsKey) ?? ""
+            let cards = MainPanelLayout(rawValue: rawLayout) ?? .double
+            let size = CGSize(width: page.width(cardWidth: cards.width), height: self.panelLayout.contentSize.height)
+            if self.popover.contentSize != size { self.popover.contentSize = size }
+        }
 
         applyInterfaceAppearance()
         SyncManager.setAntigravityQuotaEnabled(UserDefaults.standard.object(forKey: "showGemini") as? Bool ?? true)
@@ -625,48 +626,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func applyInterfaceAppearance() {
         // The status item inherits the menu bar's appearance independently.
-        let appearance = InterfaceAppearance.current.appearance
-        popover.appearance = appearance
-        detailWindow?.appearance = appearance
-        settingsWindow?.appearance = appearance
-    }
-
-    @MainActor
-    private func openDetails() {
-        let window = detailWindow ?? MeterlyWindow.make(
-            title: L("明细"), size: CGSize(width: 920, height: 680),
-            minimum: CGSize(width: 760, height: 420), content: DashboardView(store: store)
-        )
-        if detailWindow == nil { window.center() }
-        detailWindow = window
-        show(window)
-    }
-
-    @MainActor
-    private func openSettings() {
-        let window = settingsWindow ?? MeterlyWindow.make(
-            title: L("设置"), size: CGSize(width: 620, height: 620),
-            minimum: CGSize(width: 540, height: 390), content: SettingsView(store: store)
-        )
-        if settingsWindow == nil { window.center() }
-        settingsWindow = window
-        show(window)
-    }
-
-    private func show(_ window: NSWindow) {
-        popover.performClose(nil)
-        window.delegate = self
-        applyInterfaceAppearance()
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        // Closing settings discards unsaved connection fields, including the access key.
-        if window === settingsWindow { settingsWindow = nil }
-        if window === detailWindow { detailWindow = nil }
+        popover.appearance = InterfaceAppearance.current.appearance
     }
 
     private func updatePanelLayout(for button: NSStatusBarButton) {
@@ -686,7 +646,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     /// 滚动视图、也不把自己钉到 layout 的尺寸上，所以报出来的就是内容本身要多大。
     /// 直接问正在显示的 host 是问不出来的：它被固定画布钉死，只会回答画布的尺寸。
     ///
-    /// 只在打开之前调用，开着的时候绝不重量——见 `PanelPlacement.contentSize`。
+    /// Height is measured before opening so switching pages keeps the header and footer in place.
     private func measuredPanelSize(ceiling: CGFloat) -> CGSize {
         let previousRange = PanelView.initialRange
         defer { PanelView.initialRange = previousRange }
@@ -714,6 +674,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func popoverDidClose(_ notification: Notification) {
         store.popoverVisible = false
+        panelLayout.page = .cards
         stopFollowingAnchorWindow()
         popoverAnchor.close()
     }
