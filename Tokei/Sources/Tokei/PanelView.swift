@@ -29,6 +29,7 @@ struct PanelView: View {
         var active: Bool { usage.tokens > 0 || usage.sessions > 0 || hasQuota }
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(MainPanelLayout.defaultsKey) private var mainPanelLayout = MainPanelLayout.double.rawValue
     var layoutOverride: MainPanelLayout? = nil
@@ -306,6 +307,7 @@ struct PanelView: View {
             }
             .buttonStyle(.plain)
             .tip(L("主页"))
+            updatePill
             if store.syncFailStreak >= 3 {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: Theme.fontSize(11)))
@@ -1376,6 +1378,91 @@ struct PanelView: View {
         }
     }
 
+    @State private var updateSpin = false
+
+    private var updateRing: some View {
+        Circle()
+            .strokeBorder(
+                AngularGradient(colors: [.cyan, .blue, .purple, .cyan],
+                               center: .center),
+                lineWidth: 2
+            )
+            .frame(width: 26, height: 26)
+    }
+
+    @ViewBuilder
+    private var updatePill: some View {
+        switch updater.state {
+        case .available(let tag, _, _):
+            Button { updater.performUpdate() } label: {
+                ZStack {
+                    // Stop the repeating animation while the retained popover is hidden.
+                    if store.popoverVisible && !reduceMotion {
+                        updateRing
+                            .rotationEffect(.degrees(updateSpin ? 360 : 0))
+                            .onAppear {
+                                withAnimation(.linear(duration: 2.5).repeatForever(autoreverses: false)) {
+                                    updateSpin = true
+                                }
+                            }
+                            .onDisappear { updateSpin = false }
+                    } else {
+                        updateRing
+                    }
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: Theme.fontSize(10), weight: .bold))
+                        .foregroundStyle(panelPrimary)
+                }
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("升级 %@", tag))
+            .tip(L("升级 %@", tag))
+        case .downloading(let p):
+            ZStack {
+                Circle()
+                    .stroke(Color.primary.opacity(0.1), lineWidth: 2)
+                    .frame(width: 26, height: 26)
+                Circle()
+                    .trim(from: 0, to: p)
+                    .stroke(Color.cyan, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: 26, height: 26)
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int(p * 100))")
+                    .font(.system(size: Theme.fontSize(7), weight: .bold, design: .monospaced))
+                    .foregroundStyle(panelSecondary)
+            }
+            .accessibilityLabel(L("下载中 %@%%", Int(p * 100)))
+        case .installing:
+            ZStack {
+                Circle()
+                    .strokeBorder(
+                        AngularGradient(colors: [.clear, Theme.claude], center: .center),
+                        lineWidth: 2
+                    )
+                    .frame(width: 26, height: 26)
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: Theme.fontSize(9), weight: .bold))
+                    .foregroundStyle(Theme.claude)
+            }
+            .accessibilityLabel(L("正在安装"))
+        case .failed:
+            Button { updater.checkForUpdate(userInitiated: true) } label: {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: Theme.fontSize(11), weight: .medium))
+                    .foregroundStyle(.red)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("重试"))
+            .tip(L("重试"))
+        default:
+            EmptyView()
+        }
+    }
+
+    @ObservedObject private var updater = Updater.shared
     @ObservedObject private var loginItem = (Shot.isOffline || Shot.isPanelPreview) ? Shot.offlineLoginItem : LoginItemManager.shared
     @State private var priceUpdating = false
     @State private var priceResult = ""
@@ -1417,6 +1504,7 @@ struct PanelView: View {
                 VStack(alignment: .leading, spacing: 11) {
                     settingsAppearanceSection
                     settingsMenuBarSection
+                    settingsUpdateSection
                     settingsPrivacySection
                     settingsSystemSection
                     settingsReminderSection
@@ -1641,6 +1729,70 @@ struct PanelView: View {
         }
         .onChange(of: menuBarTokenDigest) { _ in
             (NSApp.delegate as? AppDelegate)?.updateStatusTitle()
+        }
+    }
+
+    var settingsUpdateSection: some View {
+        settingsSection("arrow.triangle.2.circlepath", L("版本与更新")) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("当前版本 %@", AppVersion.releaseTag))
+                        .font(.system(size: Theme.fontSize(10), weight: .medium))
+                        .foregroundStyle(Theme.tPrimary)
+                    Text(Updater.isLocalBuild ? L("本地验证版不自动检查，可手动检查") : L("启动时自动检查，也可在这里手动检查"))
+                        .font(.system(size: Theme.fontSize(8.5)))
+                        .foregroundStyle(Theme.tTertiary)
+                }
+                Spacer()
+                Group {
+                    switch updater.state {
+                    case .idle:
+                        settingsActionButton(icon: "arrow.triangle.2.circlepath", title: L("检查更新")) {
+                            updater.checkForUpdate(userInitiated: true)
+                        }
+                    case .checking:
+                        HStack(spacing: 5) {
+                            ProgressView().controlSize(.small)
+                            Text(L("正在检查"))
+                        }
+                        .font(.system(size: Theme.fontSize(9), weight: .medium))
+                        .foregroundStyle(Theme.tTertiary)
+                    case .upToDate:
+                        Label(L("已是最新版本"), systemImage: "checkmark.circle.fill")
+                            .font(.system(size: Theme.fontSize(9), weight: .medium))
+                            .foregroundStyle(.green)
+                    case .available(let tag, _, _):
+                        settingsActionButton(icon: "arrow.down.circle.fill", title: L("升级到 %@", tag)) {
+                            updater.performUpdate()
+                        }
+                    case .downloading(let progress):
+                        Text(L("下载中 %@%%", Int(progress * 100)))
+                            .font(.system(size: Theme.fontSize(9), weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.tSecondary)
+                    case .installing:
+                        HStack(spacing: 5) {
+                            ProgressView().controlSize(.small)
+                            Text(L("正在安装"))
+                        }
+                        .font(.system(size: Theme.fontSize(9), weight: .medium))
+                        .foregroundStyle(Theme.tSecondary)
+                    case .failed(let message):
+                        VStack(alignment: .trailing, spacing: 3) {
+                            settingsActionButton(icon: "arrow.clockwise", title: L("重试")) {
+                                updater.checkForUpdate(userInitiated: true)
+                            }
+                            Text(message)
+                                .font(.system(size: Theme.fontSize(8)))
+                                .foregroundStyle(.red.opacity(0.85))
+                                .lineLimit(2)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.04)))
         }
     }
 
@@ -1980,6 +2132,7 @@ struct PanelView: View {
                     Text("\(AppVersion.releaseTag) · \(Self.buildVersion)")
                         .font(.system(size: Theme.fontSize(9), design: .monospaced))
                         .foregroundStyle(Theme.tTertiary)
+                    headerUpdateControl
                 }
                 Text(L("显示、同步和诊断"))
                     .font(.system(size: Theme.fontSize(9.5)))
@@ -1999,6 +2152,68 @@ struct PanelView: View {
             .tip(L("关闭设置"))
         }
         .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private var headerUpdateControl: some View {
+        let font = Font.system(size: Theme.fontSize(9), weight: .semibold)
+        switch updater.state {
+        case .idle:
+            headerUpdateButton(L("检查更新"), icon: "arrow.triangle.2.circlepath", tint: Theme.tSecondary) {
+                updater.checkForUpdate(userInitiated: true)
+            }
+            .tip(Updater.isLocalBuild ? L("本地验证版不自动检查，可手动检查") : L("启动时自动检查，也可在这里手动检查"))
+        case .checking:
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini)
+                Text(L("正在检查"))
+            }
+            .font(font)
+            .foregroundStyle(Theme.tTertiary)
+        case .upToDate:
+            Label(L("已是最新版本"), systemImage: "checkmark.circle.fill")
+                .font(font)
+                .foregroundStyle(.green)
+        case .available(let tag, _, _):
+            headerUpdateButton(L("升级到 %@", tag), icon: "arrow.down.circle.fill", tint: .cyan) {
+                updater.performUpdate()
+            }
+        case .downloading(let progress):
+            Text(L("下载中 %@%%", Int(progress * 100)))
+                .font(.system(size: Theme.fontSize(9), weight: .semibold, design: .monospaced))
+                .foregroundStyle(Theme.tSecondary)
+        case .installing:
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini)
+                Text(L("正在安装"))
+            }
+            .font(font)
+            .foregroundStyle(Theme.tSecondary)
+        case .failed(let message):
+            headerUpdateButton(L("重试"), icon: "exclamationmark.triangle.fill", tint: .orange) {
+                updater.checkForUpdate(userInitiated: true)
+            }
+            .tip(message)
+        }
+    }
+
+    private func headerUpdateButton(_ title: String, icon: String, tint: Color,
+                                    action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: Theme.fontSize(8), weight: .bold))
+                Text(title)
+                    .font(.system(size: Theme.fontSize(9), weight: .semibold))
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(Capsule().fill(Color.primary.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     func settingsSection<C: View>(_ icon: String, _ title: String, @ViewBuilder content: () -> C) -> some View {

@@ -9,6 +9,38 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
+LOCAL_BUILD="${TOKEI_LOCAL_BUILD:-0}"
+if [[ "$LOCAL_BUILD" != 0 && "$LOCAL_BUILD" != 1 ]]; then
+    echo "TOKEI_LOCAL_BUILD must be 0 or 1." >&2
+    exit 1
+fi
+RELEASE_SIGNER="179DB3FE8B760ECE94A5EBB3D559C2E26C66B022"
+IDENTITY_ARGS=()
+if [ -n "${TOKEI_CODESIGN_KEYCHAIN:-}" ]; then
+    IDENTITY_ARGS=("$TOKEI_CODESIGN_KEYCHAIN")
+fi
+if [ "${TOKEI_CODESIGN_IDENTITY+x}" = x ]; then
+    CODESIGN_IDENTITY="$TOKEI_CODESIGN_IDENTITY"
+else
+    # Omit -v so security includes the self-signed release identity.
+    CODESIGN_IDENTITY="$(security find-identity -p codesigning "${IDENTITY_ARGS[@]}" |
+        sed -nE 's/^[[:space:]]*[0-9]+\) ([0-9A-F]+) "Meterly Release".*/\1/p' |
+        awk -v pin="$RELEASE_SIGNER" '$0 == pin { print; exit }')"
+    CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+fi
+if [ "$LOCAL_BUILD" = 0 ]; then
+    case "$CODESIGN_IDENTITY" in
+        "Meterly Release"|"$RELEASE_SIGNER"|179db3fe8b760ece94a5ebb3d559c2e26c66b022)
+            # Use the fingerprint so a different certificate with the same name cannot sign a release.
+            CODESIGN_IDENTITY="$RELEASE_SIGNER"
+            ;;
+        *)
+            echo "Release builds require the pinned Meterly Release identity." >&2
+            exit 1
+            ;;
+    esac
+fi
+
 # 只记录本次打包日期，不把它混入正式版本号或 CFBundleVersion。
 # 允许测试和可复现打包显式指定日期。
 BUILD_DATE="${TOKEI_BUILD_DATE:-$(date '+%Y.%m.%d')}"
@@ -50,7 +82,8 @@ for arch in $ARCHS; do
         arm64|x86_64) ;;
         *) echo "TOKEI_ARCHS 只支持 arm64 / x86_64: $arch" >&2; exit 1 ;;
     esac
-    swift build -c release --arch "$arch" --jobs "$BUILD_JOBS"
+    # Keep slices separate because SwiftPM can report the same output path for both architectures.
+    swift build -c release --arch "$arch" --scratch-path ".build/package-$arch" --jobs "$BUILD_JOBS"
 done
 
 APP="Meterly.app"
@@ -63,7 +96,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 merge_arches() {
     local product="$1" output="$2" slices=() arch
     for arch in $ARCHS; do
-        slices+=("$(swift build -c release --arch "$arch" --show-bin-path)/$product")
+        slices+=("$(swift build -c release --arch "$arch" --scratch-path ".build/package-$arch" --show-bin-path)/$product")
     done
     lipo -create "${slices[@]}" -output "$output"
     for arch in $ARCHS; do
@@ -95,6 +128,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>com.tokei.app</string>
     <key>CFBundleVersion</key><string>${VERSION}</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+    $(if [ "$LOCAL_BUILD" = 1 ]; then echo '<key>TokeiLocalBuild</key><true/>'; fi)
     <key>TokeiBuildDate</key><string>${BUILD_DATE}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>Tokei</string>
@@ -109,41 +143,23 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# A stable local signing identity keeps macOS Keychain ACLs valid across
-# rebuilds. Prefer Developer ID, then Apple Development; CI can force ad-hoc
-# signing with TOKEI_CODESIGN_IDENTITY=-.
-# 注意：自动探测只服务本地开发。release.sh 固定传 TOKEI_CODESIGN_IDENTITY=-,
-# 发布产物不会带上构建机上的个人证书。
-CODESIGN_IDENTITY="${TOKEI_CODESIGN_IDENTITY:-auto}"
-if [ "$CODESIGN_IDENTITY" = "auto" ]; then
-    CODESIGN_IDENTITY=""
-    if command -v security &>/dev/null; then
-        IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
-        CODESIGN_IDENTITY="$(echo "$IDENTITIES" \
-            | sed -nE 's/^[[:space:]]*[0-9]+\) [0-9A-F]+ "(Developer ID Application:[^"]+)".*/\1/p' \
-            | head -n 1)"
-        if [ -z "$CODESIGN_IDENTITY" ]; then
-            CODESIGN_IDENTITY="$(echo "$IDENTITIES" \
-                | sed -nE 's/^[[:space:]]*[0-9]+\) [0-9A-F]+ "(Apple Development:[^"]+)".*/\1/p' \
-                | head -n 1)"
-        fi
-    fi
-    [ -n "$CODESIGN_IDENTITY" ] || CODESIGN_IDENTITY="-"
+SIGNING_ARGS=()
+if [ -n "${TOKEI_CODESIGN_KEYCHAIN:-}" ]; then
+    SIGNING_ARGS=(--keychain "$TOKEI_CODESIGN_KEYCHAIN")
 fi
-
-if [ "$CODESIGN_IDENTITY" = "-" ]; then
-    echo "未找到稳定签名证书，使用 ad-hoc 签名；后续重编译可能需要重新保存 Provider 密钥"
-else
-    echo "使用代码签名: $CODESIGN_IDENTITY"
+codesign --force --deep --timestamp=none "${SIGNING_ARGS[@]}" --sign "$CODESIGN_IDENTITY" "$APP"
+VERIFY_ARGS=()
+if [ "$LOCAL_BUILD" = 0 ]; then
+    # Check the final signature against the same leaf and identifier pinned by the updater.
+    VERIFY_ARGS=(-R '=identifier "com.tokei.app" and certificate leaf = H"179db3fe8b760ece94a5ebb3d559c2e26c66b022"')
 fi
-codesign --force --deep --sign "$CODESIGN_IDENTITY" "$APP"
-codesign --verify --deep --strict "$APP"
+codesign --verify --deep --strict "${VERIFY_ARGS[@]}" "$APP"
 xattr -cr "$APP" 2>/dev/null || true
 echo "Built: $(pwd)/$APP"
 
 # 打包 DMG（含自定义背景 + 图标布局）
-if [[ "${TOKEI_LOCAL_BUILD:-0}" != "1" ]] && command -v hdiutil &>/dev/null; then
-    DMG="Meterly.dmg"
+if [ "$LOCAL_BUILD" = 0 ]; then
+    DMG="Meterly-v$VERSION.dmg"
     rm -f "$DMG"
 
     # 生成背景图
@@ -173,7 +189,7 @@ Meterly 安装说明
 
 3. 重新打开 Meterly.app 即可
 
-更多信息: https://tokei.lanshuagent.com
+更多信息: https://github.com/pepsile/meterly/releases
 INSTALL
 
     # 复制背景图到隐藏目录
@@ -252,6 +268,4 @@ APPLE
     rm -f "$TMP_DMG"
     echo "DMG: $(pwd)/$DMG"
 
-    /bin/bash generate_update_metadata.sh "$VERSION" "$DMG" latest.json
-    echo "Update metadata: $(pwd)/latest.json"
 fi

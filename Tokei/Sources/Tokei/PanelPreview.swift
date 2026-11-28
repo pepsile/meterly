@@ -22,6 +22,7 @@ enum PanelPreview {
         QuotaDetailRepository.fixtureMode = true
         OffscreenRender.suppressTips = true
         L10n.forcedLanguage = .zh
+        Updater.shared.showAvailableUpdateForPreview()
 
         let defaults = UserDefaults(suiteName: "com.tokei.panel-preview.\(UUID())")!
         defaults.register(defaults: ["syncEnabled": true, "showAllDevices": true])
