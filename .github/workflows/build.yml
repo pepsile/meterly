@@ -1,0 +1,27 @@
+name: Build
+
+# The release runner's Swift can reject code the local Command Line Tools accept,
+# so compile every push to main with the same image before anyone tags a release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Build release configuration
+        working-directory: Tokei
+        run: swift build -c release --arch arm64

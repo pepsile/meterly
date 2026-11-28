@@ -415,7 +415,8 @@ struct DashboardView: View {
                 .sorted { ($0.tokens ?? 0) > ($1.tokens ?? 0) }
         } ?? []
         let total = UsageSummaryBuilder.totals(for: lines)
-        let performance = lines.compactMap { performance(for: $0.id)?.overall }
+        // Not named `performance`: Xcode 26.6's Swift rejects a local that shadows the method it calls.
+        let overallPerf = lines.compactMap { performance(for: $0.id)?.overall }
             .reduce(nil as PerfModelStat?) { total, value in total.map { $0.merged(with: value) } ?? value }
         let cacheSamples = lines.compactMap { line in
             line.hit.map { (value: $0, input: (line.input ?? 0) + (line.cacheRead ?? 0) + (line.cacheWrite ?? 0)) }
@@ -432,8 +433,8 @@ struct DashboardView: View {
                     statTile(L("估算总花费"), nativeMoney(total.cost, total.cost_cny))
                     statTile(L("Token 总量"), Fmt.human(total.tokens),
                              caption: L("%@ 会话", total.sessions))
-                    statTile(L("输出速度 · TTFT"), speed(performance?.tps),
-                             caption: performance?.ttft.map { "TTFT \(latency($0))" })
+                    statTile(L("输出速度 · TTFT"), speed(overallPerf?.tps),
+                             caption: overallPerf?.ttft.map { "TTFT \(latency($0))" })
                     statTile(L("缓存命中率"), percent(hit), caption: activity)
                 }
             }
