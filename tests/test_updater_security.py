@@ -1,3 +1,5 @@
+import os
+import pwd
 import shutil
 import subprocess
 import sys
@@ -32,11 +34,15 @@ class UpdaterSecurityTests(unittest.TestCase):
 
             # Real signing and disk image operations can take longer on hosted macOS runners.
             try:
+                # Other test modules point HOME at a sandbox; the keychain search list the
+                # harness edits lives under the real home, which is where codesign reads it.
+                real_home = pwd.getpwuid(os.getuid()).pw_dir
                 run_result = subprocess.run(
                     [str(binary)],
                     capture_output=True,
                     text=True,
                     timeout=120,
+                    env={**os.environ, "HOME": real_home},
                 )
             except subprocess.TimeoutExpired as error:
                 output = error.stderr or b""
