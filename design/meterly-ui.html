@@ -601,6 +601,20 @@ button {
   color: var(--color-text-tertiary);
 }
 
+.update-pill {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent;
+  display: inline-grid; place-items: center; color: var(--color-text-primary); cursor: pointer;
+  /* Gradient ring: opaque fill on the padding box, conic gradient showing through the transparent border. */
+  background:
+    linear-gradient(var(--color-bg-popover), var(--color-bg-popover)) padding-box,
+    conic-gradient(#22d3ee, #3b82f6, #a855f7, #22d3ee) border-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .update-pill { animation: update-spin 2.5s linear infinite; }
+  .update-pill svg { animation: update-spin 2.5s linear infinite reverse; }
+}
+@keyframes update-spin { to { transform: rotate(360deg); } }
+
 .pop-header-actions {
   display: flex;
   align-items: center;
@@ -2676,6 +2690,10 @@ button {
             </svg>
             <span class="pop-title">Meterly</span>
             <span class="pop-sync-badge" id="popSyncBadge"></span>
+            <!-- Shown only when a newer GitHub release exists; the app also has downloading/installing/failed states. -->
+            <button class="update-pill" title="升级 v1.1.1" aria-label="升级 v1.1.1">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+            </button>
           </div>
           <div class="pop-header-actions">
             <div class="seg seg-sm" id="popDeviceSeg">
