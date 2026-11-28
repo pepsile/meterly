@@ -1211,7 +1211,18 @@ button {
 .rc-big small { font-size: 11px; font-weight: 550; color: var(--color-text-secondary); margin-inline-start: 2px; letter-spacing: 0; }
 
 .rc-models { display: flex; flex-direction: column; gap: 7px; }
-.rc-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 38px 36px 72px; align-items: center; column-gap: 8px; font-size: 12px; }
+.rc-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 36px 32px 50px 62px; align-items: center; column-gap: 6px; font-size: 12px; }
+/* Model rows expand in place to show the token breakdown and unit prices. */
+button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.rc-mlabel-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.rc-chev { width: 9px; height: 9px; flex: none; color: var(--color-text-tertiary); transition: transform 140ms; }
+.rc-mrow[aria-expanded="true"] .rc-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .rc-chev { transition: none; } }
+/* Breakdown rows reuse the table grid so Token and 花费 line up with the model row above. */
+.rc-mdetail { display: flex; flex-direction: column; gap: 4px; margin-block: -2px 2px; margin-inline-start: 4px; padding-inline-start: 9px; border-inline-start: 1.5px solid color-mix(in oklch, var(--c) 35%, transparent); }
+.rc-msub { font-size: 11px; color: var(--color-text-secondary); }
+.rc-msub .rc-mprice { grid-column: 2 / 4; text-align: end; color: var(--color-text-tertiary); white-space: nowrap; }
+.rc-msub .rc-mv { font-weight: 550; }
 .rc-mrow > span:not(:first-child) { text-align: end; }
 .rc-mhead { font-size: 10.5px; color: var(--color-text-tertiary); }
 .rc-mname { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -2970,7 +2981,7 @@ const TOOLS = [
     ranges: {
       today: { tokens: 28400000, cost: 46.20, cny: 0, hit: 92, sessions: 7, in: 1920000, out: 640000, cr: 25840000, cw: 0, reason: 280000, tps: 121, ttft: 1.0,
         models: [
-          { name: 'GPT-6.1 Sol', tokens: 22600000, cost: 38.40, hit: 93, in: 1480000, out: 510000, cr: 20610000, reason: 240000, tps: 118, ttft: 1.1, pin: 2.5, pout: 10, pcr: 0.25 },
+          { name: 'GPT-6.1 Sol', tokens: 22600000, cost: 38.40, hit: 93, in: 1480000, out: 510000, cr: 20610000, reason: 240000, tps: 118, ttft: 1.1, pin: 10, pout: 26, pcr: 0.5 },
           { name: 'GPT-6.2 Sol', tokens: 4300000, cost: 5.10, hit: 89, in: 320000, out: 98000, cr: 3882000, reason: 40000, tps: 146, ttft: 0.7, pin: 0.8, pout: 3.2, pcr: 0.08 },
           { name: 'GPT-6.1 Terra', tokens: 1500000, cost: 2.70, hit: 90, in: 120000, out: 32000, cr: 1348000, reason: 0, tps: 94, ttft: 1.4, pin: 2.0, pout: 8.0, pcr: 0.2 }
         ]
@@ -3285,6 +3296,7 @@ const state = {
   popRange: 'today',     // today | yesterday | week | month
   popDevice: 'all',      // all | local
   expandedTools: new Set(),
+  expandedCardModels: new Set(['codex:GPT-6.1 Sol']),
   antigravityAllWindows: false,
   idleOpen: false,
   keepAwake: false,
@@ -3768,7 +3780,7 @@ function renderPopover() {
 
       const hasPerf = range.tokens > 0 && range.tps > 0;
 
-      const maxTps = Math.max(1, ...range.models.map(m => m.tps));
+      const maxModelTokens = Math.max(1, ...range.models.map(m => m.tokens));
       const metricCells = [
         { icon: 'dollar', l: '≈ 成本', v: range.tokens > 0 ? fmtMoney(range.cost, range.cny) : '—' },
         { ring: true, l: 'Cache Hit', v: `${range.hit}%` },
@@ -3794,18 +3806,44 @@ function renderPopover() {
 
           ${range.models.length ? `
             <div class="rc-models tabular">
-              <div class="rc-mrow rc-mhead"><span>模型</span><span>TTFT</span><span>tok/s</span><span>花费</span></div>
-              ${range.models.map(m => `
-                <div class="rc-mrow">
+              <div class="rc-mrow rc-mhead"><span>模型</span><span>TTFT</span><span>tok/s</span><span>Token</span><span>花费</span></div>
+              ${range.models.map(m => {
+                const key = `${tool.id}:${m.name}`;
+                const open = state.expandedCardModels.has(key);
+                return `
+                <button class="rc-mrow" data-card-model="${key}" aria-expanded="${open}">
                   <span class="rc-mname">
-                    <span class="rc-mlabel">${m.name}</span>
-                    <span class="rc-mbar"><i style="width:${Math.round(m.tps / maxTps * 100)}%"></i></span>
+                    <span class="rc-mlabel-wrap">
+                      <svg class="rc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                      <span class="rc-mlabel">${m.name}</span>
+                    </span>
+                    <span class="rc-mbar"><i style="width:${Math.round(m.tokens / maxModelTokens * 100)}%"></i></span>
                   </span>
                   <span class="rc-mv">${m.ttft.toFixed(1)}s</span>
                   <span class="rc-mv">${m.tps}</span>
+                  <span class="rc-mv">${fmtTokens(m.tokens)}</span>
                   <span class="rc-mcost">${fmtMoney(m.cost, m.cny)}</span>
-                </div>
-              `).join('')}
+                </button>
+                ${open ? `
+                  <div class="rc-mdetail tabular">
+                    ${[['输入', m.in, m.pin], ['输出', m.out, m.pout], ['缓存读', m.cr, m.pcr], ['缓存写', m.cw || 0, m.pcw]]
+                      .filter(([, n]) => n > 0)
+                      .map(([label, n, price]) => `
+                        <div class="rc-mrow rc-msub">
+                          <span>${label}</span>
+                          <span class="rc-mprice">${price != null ? `$${price}/M` : ''}</span>
+                          <span class="rc-mv">${fmtTokens(n)}</span>
+                          <span class="rc-mcost">${price != null ? fmtMoney(n * price / 1e6, 0) : '—'}</span>
+                        </div>`).join('')}
+                    ${m.reason ? `
+                      <div class="rc-mrow rc-msub">
+                        <span>推理</span>
+                        <span class="rc-mprice">计入输出</span>
+                        <span class="rc-mv">${fmtTokens(m.reason)}</span>
+                        <span></span>
+                      </div>` : ''}
+                  </div>` : ''}`;
+              }).join('')}
             </div>` : ''}
 
           <div class="rc-metrics tabular">
@@ -3858,6 +3896,12 @@ function renderPopover() {
   body.innerHTML = parts.join('');
 
   // Bind popover events
+  body.querySelectorAll('[data-card-model]').forEach(el => el.addEventListener('click', () => {
+    const key = el.dataset.cardModel;
+    if (state.expandedCardModels.has(key)) state.expandedCardModels.delete(key);
+    else state.expandedCardModels.add(key);
+    renderPopover();
+  }));
   body.querySelectorAll('[data-expand-tool]').forEach(el => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-toggle-ag]')) return;
