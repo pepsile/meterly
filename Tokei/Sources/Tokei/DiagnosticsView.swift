@@ -21,7 +21,6 @@ struct DiagnosticsView: View {
     }
 
     @ObservedObject var store: Store
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var running = false
     @State private var report = ""
@@ -29,9 +28,10 @@ struct DiagnosticsView: View {
     @State private var elapsed: TimeInterval?
     @State private var checks: [Check] = []
     @State private var copied = false
+    var onClose: () -> Void
     var onCopy: () -> Void
 
-    private var palette: WindowPalette { WindowPalette(scheme: scheme) }
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,8 +40,8 @@ struct DiagnosticsView: View {
                     .font(.system(size: Theme.fontSize(15), weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark") }
-                    .buttonStyle(WindowButtonStyle())
+                Button(action: onClose) { Image(systemName: "xmark") }
+                    .buttonStyle(PopoverButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityLabel(L("关闭"))
             }
@@ -88,16 +88,16 @@ struct DiagnosticsView: View {
                     copied = NSPasteboard.general.setString(report, forType: .string)
                     if copied { onCopy() }
                 }
-                .buttonStyle(WindowButtonStyle())
+                .buttonStyle(PopoverButtonStyle())
                 .disabled(running || report.isEmpty)
                 Button(L("重新诊断"), action: run)
-                    .buttonStyle(WindowButtonStyle(prominent: true))
+                    .buttonStyle(PopoverButtonStyle(prominent: true))
                     .disabled(running)
             }
             .padding(16)
         }
-        .frame(width: 540, height: 390)
-        .background(palette.background)
+        .modifier(InsetSurface())
+        .shadow(color: .black.opacity(0.24), radius: 12, y: 4)
         .foregroundStyle(palette.primary)
         .onAppear(perform: run)
     }

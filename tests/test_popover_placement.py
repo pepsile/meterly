@@ -46,16 +46,21 @@ class PopoverPlacementTests(unittest.TestCase):
         self.assertNotIn("PanelContentSizeKey", panel_source)
         self.assertNotIn("NSScreen.main?.visibleFrame", panel_source)
 
-    def test_opening_a_window_closes_the_cards_popover(self):
-        app_source = (ROOT / "Tokei/Sources/Tokei/main.swift").read_text()
-        panel_source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
+    def test_detail_and_settings_share_the_existing_popover(self):
+        sources = ROOT / "Tokei/Sources/Tokei"
+        app_source = (sources / "main.swift").read_text()
+        panel_source = (sources / "PanelView.swift").read_text()
+        dashboard_source = (sources / "DashboardView.swift").read_text()
+
         self.assertEqual(app_source.count("popover.show(relativeTo: "), 1)
-        self.assertNotIn("enum PanelMode", panel_source)
-        show_window = app_source.split("private func show(_ window: NSWindow)", 1)[1]
-        self.assertLess(show_window.index("popover.performClose(nil)"),
-                        show_window.index("window.makeKeyAndOrderFront(nil)"))
-        self.assertIn("detailWindow ?? MeterlyWindow.make", app_source)
-        self.assertIn("settingsWindow ?? MeterlyWindow.make", app_source)
+        for old_window in ("detailWindow", "settingsWindow", "MeterlyWindow.make"):
+            self.assertNotIn(old_window, app_source)
+        self.assertIn("panelLayout.$page", app_source)
+        self.assertIn("height: self.panelLayout.contentSize.height", app_source)
+        self.assertIn("DashboardView(store: store, pane: $detailPane", panel_source)
+        self.assertIn("SettingsView(store: store, tab: settingsTab", panel_source)
+        self.assertIn("DiagnosticsView(store: store, onClose:", dashboard_source)
+        self.assertNotIn(".sheet(", dashboard_source)
 
     def test_open_panel_follows_the_status_item_when_its_width_changes(self):
         """面板开着时在设置里切到「仅图标」，菜单栏按钮变窄、图标挪了位置，箭头却还指着原处。
@@ -111,7 +116,7 @@ class PopoverPlacementTests(unittest.TestCase):
         app_source = (ROOT / "Tokei/Sources/Tokei/main.swift").read_text()
 
         self.assertIn("pageChange.disablesAnimations = true", design)
-        self.assertIn("withTransaction(pageChange) { sel = k }", design)
+        self.assertIn("withTransaction(pageChange) { selection = item }", design)
         # 同一件事的另外两个入口，一并守住
         self.assertIn("host.sizingOptions = []", app_source)
         self.assertIn("popover.animates = false", app_source)

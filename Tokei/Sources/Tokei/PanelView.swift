@@ -6,8 +6,11 @@ struct PanelView: View {
     @ObservedObject var layout: PanelLayoutContext = PanelLayoutContext()
     @ObservedObject private var cycleDetail = QuotaDetailRepository.shared
     var scrollable = true
-    var openDetails: () -> Void = {}
-    var openSettings: () -> Void = {}
+    @State var detailPane: DashboardView.Pane = .summary
+    @State var settingsTab: SettingsView.Tab = .general
+    var dashboardFixture: DashboardPayload?
+    var projectFixture: [TrailProject]?
+    var preview = false
     /// 一次性量尺寸的 probe 从哪个页签画起；平时的面板总是从「今日」开始。
     static var initialRange: RangeKey = .today
     @State private var sel: RangeKey = PanelView.initialRange
@@ -62,12 +65,11 @@ struct PanelView: View {
     private var hasMultipleDevices: Bool { store.syncEnabled && !store.peers.isEmpty }
 
     var body: some View {
-        cardsPage
-            .frame(width: cardLayout.width)
+        panel
+            .frame(width: layout.page.width(cardWidth: cardLayout.width))
             .id(appLanguage)
             .id(fontSize)
             .frame(
-                width: scrollable ? layout.contentSize.width : nil,
                 height: scrollable ? layout.contentSize.height : nil,
                 alignment: .top
             )
@@ -95,23 +97,49 @@ struct PanelView: View {
             }
     }
 
-    private var cardsPage: some View {
+    private var panel: some View {
         VStack(spacing: 12) {
             VStack(spacing: 10) {
                 header
-                SegmentedTabs(sel: $sel)
+                pageControls
             }
-            if scrollable {
-                ScrollView(.vertical) {
-                    cardsContent
-                }
-            } else {
-                cardsContent
-            }
-            cardsFooter
+            pageBody
+            footer
         }
         .padding(Theme.outerPad)
         .fixedSize(horizontal: false, vertical: !scrollable)
+    }
+
+    @ViewBuilder
+    private var pageControls: some View {
+        switch layout.page {
+        case .cards:
+            SegmentedTabs(selection: $sel, items: RangeKey.displayCases, title: \.label)
+        case .detail:
+            SegmentedTabs(selection: $detailPane, items: DashboardView.Pane.allCases, title: \.title)
+        case .settings:
+            SegmentedTabs(selection: $settingsTab, items: SettingsView.Tab.allCases, title: \.title)
+        }
+    }
+
+    @ViewBuilder
+    private var pageBody: some View {
+        switch layout.page {
+        case .cards:
+            if scrollable {
+                ScrollView(.vertical) { cardsContent }
+            } else {
+                cardsContent
+            }
+        case .detail:
+            DashboardView(store: store, pane: $detailPane, fixture: dashboardFixture, projectFixture: projectFixture)
+        case .settings:
+            SettingsView(store: store, tab: settingsTab, preview: preview)
+        }
+    }
+
+    private func togglePage(_ page: PanelPage) {
+        layout.page = layout.page == page ? .cards : page
     }
 
     @ViewBuilder
@@ -163,25 +191,15 @@ struct PanelView: View {
 
     var header: some View {
         HStack(spacing: 9) {
-            HStack(spacing: 9) {
-                BrandMark(ink: Theme.panelPrimary)
-                    .frame(width: Theme.fontSize(21))
-                    .overlay(alignment: .topTrailing) {
-                        if let e = Self.festiveEmoji() {
-                            Text(e).font(.system(size: Theme.fontSize(11))).offset(x: 7, y: -7)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Meterly")
-                        .font(.system(size: Theme.fontSize(15), weight: .bold, design: .rounded))
-                        .tracking(0.5)
-                        .lineLimit(1)
-                    Text(L("AI 用量"))
-                        .font(.system(size: Theme.fontSize(9)))
-                        .foregroundStyle(panelTertiary)
-                        .lineLimit(1)
+            if layout.page == .cards {
+                brand
+            } else {
+                Button {
+                    layout.page = .cards
+                } label: {
+                    brand
                 }
-                .fixedSize(horizontal: true, vertical: false)
+                .buttonStyle(.plain)
             }
             updatePill
             if store.syncFailStreak >= 3 {
@@ -191,13 +209,57 @@ struct PanelView: View {
                     .help(L("多设备同步已连续失败 %@ 次：%@\n%@", store.syncFailStreak, store.syncStatus, store.syncDetail))
             }
             Spacer()
-            if hasMultipleDevices { cardsDevicePicker }
-            IconButton(icon: "chart.bar", label: L("明细"), action: openDetails)
-            IconButton(icon: "gearshape", label: L("设置"), action: openSettings)
+            if hasMultipleDevices { devicePicker }
+            ViewThatFits(in: .horizontal) {
+                pageButtons(iconOnly: false)
+                pageButtons(iconOnly: true)
+            }
         }
     }
 
-    private var cardsDevicePicker: some View {
+    private func pageButtons(iconOnly: Bool) -> some View {
+        HStack(spacing: 9) {
+            detailButton(iconOnly: iconOnly)
+            IconButton(icon: "gearshape", label: L("设置"),
+                       selected: layout.page == .settings, iconOnly: iconOnly) {
+                togglePage(.settings)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func detailButton(iconOnly: Bool = false) -> some View {
+        IconButton(icon: "chart.bar", label: L("明细"),
+                   selected: layout.page == .detail, iconOnly: iconOnly) {
+            togglePage(.detail)
+        }
+    }
+
+    private var brand: some View {
+        HStack(spacing: 9) {
+            BrandMark(ink: Theme.panelPrimary)
+                .frame(width: Theme.fontSize(21))
+                .overlay(alignment: .topTrailing) {
+                    if let e = Self.festiveEmoji() {
+                        Text(e).font(.system(size: Theme.fontSize(11))).offset(x: 7, y: -7)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Meterly")
+                    .font(.system(size: Theme.fontSize(15), weight: .bold, design: .rounded))
+                    .tracking(0.5)
+                    .lineLimit(1)
+                Text(L("AI 用量"))
+                    .font(.system(size: Theme.fontSize(9)))
+                    .foregroundStyle(panelTertiary)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var devicePicker: some View {
         HStack(spacing: 2) {
             deviceScopeButton(true, title: L("全部"))
             deviceScopeButton(false, title: L("本机"))
@@ -1070,20 +1132,20 @@ struct PanelView: View {
         .help(help)
     }
 
-    private var cardsFooter: some View {
+    private var footer: some View {
         VStack(spacing: 7) {
             thinDivider
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 5) {
                     updateStatus.fixedSize()
                     Spacer(minLength: 0)
-                    cardsFooterActions.fixedSize()
+                    footerActions.fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 5) {
                     updateStatus
                     HStack {
                         Spacer(minLength: 0)
-                        cardsFooterActions
+                        footerActions
                     }
                 }
             }
@@ -1101,14 +1163,14 @@ struct PanelView: View {
             .minimumScaleFactor(0.8)
     }
 
-    private var cardsFooterActions: some View {
+    private var footerActions: some View {
         HStack(spacing: 2) {
             KeepAwakeMenu(ka: store.keepAwake)
             IconButton(icon: "arrow.clockwise", label: L("刷新")) {
                 DataLoader.requestClaudeQuotaRefresh()
                 store.refresh()
             }
-            IconButton(icon: "chart.bar", label: L("明细"), action: openDetails)
+            detailButton()
             footerIcon(copyFeedback ? "checkmark" : "photo.on.rectangle",
                        label: copyFeedback ? L("已复制") : L("复制"), action: copyUsageImage)
             footerIcon("power", label: L("退出")) { NSApp.terminate(nil) }

@@ -53,51 +53,67 @@ enum PanelPreview {
         defer { store.quotaHistory.flushPendingWrites() }
 
         for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
-            for layout in MainPanelLayout.allCases {
-                let content = PanelView(store: store, scrollable: false, layoutOverride: layout)
+            let layout = PanelLayoutContext()
+            let visibleFrame = NSRect(x: 0, y: 0, width: 1440, height: 960)
+            for cards in MainPanelLayout.allCases {
+                let probe = PanelView(store: store, scrollable: false, layoutOverride: cards)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
-                let renderer = ImageRenderer(content: content)
-                renderer.scale = 2
-                guard let image = renderer.cgImage else { throw CocoaError(.fileWriteUnknown) }
-                try write(NSBitmapImageRep(cgImage: image), to: output, name: "panel-\(layout.rawValue)-\(name)")
+                let host = NSHostingController(rootView: probe)
+                host.view.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                let fitting = host.sizeThatFits(in: CGSize(width: cards.width, height: .greatestFiniteMagnitude))
+                layout.update(fitting: fitting, anchorVisibleFrame: visibleFrame, fallbackVisibleFrame: nil)
+                let content = PanelView(store: store, layout: layout, layoutOverride: cards)
+                    .defaultAppStorage(defaults)
+                    .environment(\.colorScheme, scheme)
+                try renderPanel(content, size: layout.contentSize, scheme: scheme,
+                                to: output, name: "panel-\(cards.rawValue)-\(name)")
             }
+            let wideSize = CGSize(width: PanelPage.detail.width(cardWidth: layout.contentSize.width),
+                                  height: layout.contentSize.height)
             for pane in DashboardView.Pane.allCases {
-                let content = DashboardView(
-                    store: store, pane: pane, fixture: dashboard, projectFixture: projectFixture(now: now))
+                layout.page = .detail
+                let content = PanelView(
+                    store: store, layout: layout, detailPane: pane,
+                    dashboardFixture: dashboard, projectFixture: projectFixture(now: now), preview: true)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
-                try renderWindow(content, size: CGSize(width: 920, height: 680), scheme: scheme,
-                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
+                try renderPanel(content, size: wideSize, scheme: scheme,
+                                to: output, name: "detail-\(pane.rawValue)-\(name)")
             }
             for tab in SettingsView.Tab.allCases {
-                let content = SettingsView(store: store, tab: tab, preview: true)
+                layout.page = .settings
+                let content = PanelView(store: store, layout: layout, settingsTab: tab, preview: true)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
-                try renderWindow(content, size: CGSize(width: 620, height: 620), scheme: scheme,
-                                 to: output, name: "settings-\(tab.rawValue)-\(name)")
+                try renderPanel(content, size: wideSize, scheme: scheme,
+                                to: output, name: "settings-\(tab.rawValue)-\(name)")
             }
         }
         try renderMenuBarMarks(to: output.appendingPathComponent("menubar-marks.png"))
     }
 
     @MainActor
-    private static func renderWindow<Content: View>(
+    private static func renderPanel<Content: View>(
         _ content: Content, size: CGSize, scheme: ColorScheme, to output: URL, name: String
     ) throws {
-        // AppKit-backed controls need a hosting view for accurate offscreen drawing.
-        let window = MeterlyWindow.make(title: name, size: size, minimum: size, content: content)
+        // AppKit-backed controls need a window to draw, even when the preview stays offscreen.
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                              styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        guard let frameView = window.contentView?.superview else { throw CocoaError(.fileWriteUnknown) }
-        frameView.layoutSubtreeIfNeeded()
+        let backdrop = scheme == .dark ? Theme.mainPanelSurface(.dark) : Theme.mainPanelLightBackground
+        let host = NSHostingView(rootView: content.background(backdrop))
+        host.sizingOptions = []
+        window.contentView = host
+        window.setContentSize(size)
+        host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.03))
-        frameView.layoutSubtreeIfNeeded()
-        guard let bitmap = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else {
+        host.layoutSubtreeIfNeeded()
+        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        frameView.cacheDisplay(in: frameView.bounds, to: bitmap)
+        host.cacheDisplay(in: host.bounds, to: bitmap)
         try write(bitmap, to: output, name: name)
-        window.orderOut(nil)
     }
 
     private static func write(_ bitmap: NSBitmapImageRep, to output: URL, name: String) throws {

@@ -355,12 +355,10 @@
 "上次检查 %@ · 耗时 %@" = "Dernier contrôle %@ · durée %@";
 "主面板" = "Panneau principal";
 "主面板显示的工具" = "Outils affichés dans le panneau principal";
-"仅本机" = "Ce Mac";
 "估算总花费" = "Coût total estimé";
 "估算花费" = "Coût estimé";
 "信息密度" = "Densité";
 "偏大" = "Plus grand";
-"全部设备" = "Tous les appareils";
 "共 %@ 个项目" = "%@ projets";
 "关闭" = "Fermer";
 "其他" = "Autres";
@@ -374,7 +372,6 @@
 "启用多设备同步" = "Activer la synchronisation";
 "复制日志" = "Copier le journal";
 "工具卡片" = "Cartes d’outils";
-"已合并设备" = "Appareils inclus";
 "已同步设备" = "Appareils synchronisés";
 "已启用 %@ / %@" = "%@ / %@ activés";
 "已复制用量分享图" = "Image d’utilisation copiée";
@@ -404,7 +401,6 @@
 "界面外观" = "Apparence";
 "立即同步" = "Synchroniser";
 "系统与外观" = "Système et apparence";
-"统计" = "Statistiques";
 "维护与版本" = "Maintenance et version";
 "缓存命中" = "Cache";
 "缓存命中率" = "Taux de cache";

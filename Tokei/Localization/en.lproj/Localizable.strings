@@ -411,12 +411,10 @@
 "上次检查 %@ · 耗时 %@" = "Last checked %@ · took %@";
 "主面板" = "Main panel";
 "主面板显示的工具" = "Tools shown in the main panel";
-"仅本机" = "This Mac";
 "估算总花费" = "Estimated total cost";
 "估算花费" = "Est. cost";
 "信息密度" = "Density";
 "偏大" = "Larger";
-"全部设备" = "All devices";
 "共 %@ 个项目" = "%@ projects";
 "关闭" = "Close";
 "其他" = "Other";
@@ -430,7 +428,6 @@
 "启用多设备同步" = "Enable device sync";
 "复制日志" = "Copy log";
 "工具卡片" = "Tool cards";
-"已合并设备" = "Included devices";
 "已同步设备" = "Synced devices";
 "已启用 %@ / %@" = "%@ / %@ enabled";
 "已复制用量分享图" = "Usage image copied";
@@ -460,7 +457,6 @@
 "界面外观" = "Appearance";
 "立即同步" = "Sync now";
 "系统与外观" = "System & appearance";
-"统计" = "Statistics";
 "维护与版本" = "Maintenance & version";
 "缓存命中" = "Cache hit";
 "缓存命中率" = "Cache hit rate";

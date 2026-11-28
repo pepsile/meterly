@@ -15,7 +15,7 @@ PANEL_FILES = [
     "Design.swift",
     "SettingsView.swift",
     "DiagnosticsView.swift",
-    "WindowDesign.swift",
+    "PopoverDesign.swift",
 ]
 
 
