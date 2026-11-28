@@ -3259,6 +3259,7 @@ const QUOTA_HISTORY_DATA = {
 const state = {
   view: 'popover',       // menubar | popover | dashboard | settings
   theme: 'dark',         // light | dark
+  appearance: 'system',  // system | light | dark (app setting; theme is what renders)
   appState: 'normal',    // normal | stale | syncing | error
   popRange: 'today',     // today | yesterday | week | month
   popDevice: 'all',      // all | local
@@ -3307,6 +3308,7 @@ const state = {
   claudeCLIQuota: true,
   sitReminder: false,
   sitInterval: 60,
+  autoSync: true,
   syncEnabled: true,
   deviceName: 'Mac',
   syncServer: 'https://sync.tinydocklab.top',
@@ -4694,9 +4696,10 @@ function renderSettingsGeneral() {
         </div>
         <div class="form-row">
           <div class="form-row-label"><span class="form-label">界面外观</span></div>
-          <div class="seg seg-sm" style="width:168px;">
-            <button class="seg-btn ${state.theme === 'light' ? 'active' : ''}" data-set-theme="light">浅色</button>
-            <button class="seg-btn ${state.theme === 'dark' ? 'active' : ''}" data-set-theme="dark">深色</button>
+          <div class="seg seg-sm" style="width:210px;">
+            <button class="seg-btn ${state.appearance === 'system' ? 'active' : ''}" data-set-theme="system">跟随系统</button>
+            <button class="seg-btn ${state.appearance === 'light' ? 'active' : ''}" data-set-theme="light">浅色</button>
+            <button class="seg-btn ${state.appearance === 'dark' ? 'active' : ''}" data-set-theme="dark">深色</button>
           </div>
         </div>
         <div class="form-row">
@@ -4733,6 +4736,7 @@ function renderSettingsGeneral() {
               <div class="seg seg-sm" style="width:136px;">
                 ${[45, 60, 90].map(m => `<button class="seg-btn ${state.sitInterval === m ? 'active' : ''}" data-set-sit="${m}">${m}m</button>`).join('')}
               </div>
+              <button class="mac-btn pressable">测试</button>
             ` : ''}
             ${switchHTML('sitReminder', state.sitReminder)}
           </div>
@@ -4748,7 +4752,10 @@ function renderSettingsGeneral() {
             <span class="form-label">模型价格表</span>
             ${state.priceNote ? `<span class="form-caption" style="color:var(--color-status-ok);">${state.priceNote}</span>` : ''}
           </div>
-          <button class="mac-btn pressable" id="btnUpdatePrice">更新价格表</button>
+          <div style="display:flex;gap:6px;">
+            <button class="mac-btn pressable" id="btnFillPrice">查漏补缺</button>
+            <button class="mac-btn pressable" id="btnUpdatePrice">全量更新</button>
+          </div>
         </div>
         <div class="form-row">
           <div class="form-row-label">
@@ -4767,7 +4774,8 @@ function renderSettingsGeneral() {
     renderSettingsGeneral();
   }));
   el.querySelectorAll('[data-set-theme]').forEach(b => b.addEventListener('click', () => {
-    setTheme(b.dataset.setTheme);
+    state.appearance = b.dataset.setTheme;
+    if (state.appearance !== 'system') setTheme(state.appearance);
     renderSettingsGeneral();
   }));
   el.querySelectorAll('[data-set-fs]').forEach(b => b.addEventListener('click', () => {
@@ -4780,6 +4788,10 @@ function renderSettingsGeneral() {
   }));
   document.getElementById('setLang').addEventListener('change', (e) => {
     state.language = e.target.value;
+  });
+  document.getElementById('btnFillPrice').addEventListener('click', () => {
+    state.priceNote = '所有模型已匹配';
+    renderSettingsGeneral();
   });
   document.getElementById('btnUpdatePrice').addEventListener('click', () => {
     state.priceNote = '已更新 · 所有模型均已匹配';
@@ -4794,6 +4806,19 @@ function renderSettingsTools() {
   const el = document.getElementById('stab-tools');
   const enabledCount = Object.values(state.toolVisible).filter(Boolean).length;
   el.innerHTML = `
+    <div>
+      <div class="form-group-title">主面板</div>
+      <div class="form-group">
+        <div class="form-row">
+          <span class="form-label">卡片布局</span>
+          <div class="seg seg-sm" style="width:120px;">
+            <button class="seg-btn ${state.popColumns === 2 ? 'active' : ''}" data-set-cols="2">双列</button>
+            <button class="seg-btn ${state.popColumns === 1 ? 'active' : ''}" data-set-cols="1">单列</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div>
       <div class="form-group-title" style="display:flex;justify-content:space-between;">
         <span>主面板显示的工具</span>
@@ -4824,6 +4849,10 @@ function renderSettingsTools() {
     state.toolVisible[id] = !state.toolVisible[id];
     renderSettingsTools();
     renderPopover();
+  }));
+  el.querySelectorAll('[data-set-cols]').forEach(b => b.addEventListener('click', () => {
+    setColumns(Number(b.dataset.setCols));
+    renderSettingsTools();
   }));
 }
 
@@ -4974,9 +5003,14 @@ function renderSettingsSync() {
             </div>
           </div>
           <div class="form-row">
-            <span class="form-label">自动同步间隔</span>
-            <div class="seg seg-sm" style="width:198px;">
-              ${[1, 5, 15].map(m => `<button class="seg-btn ${state.syncInterval === m ? 'active' : ''}" data-sync-iv="${m}">${m} 分钟</button>`).join('')}
+            <span class="form-label">自动同步</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${state.autoSync ? `
+                <div class="seg seg-sm" style="width:198px;">
+                  ${[1, 5, 15].map(m => `<button class="seg-btn ${state.syncInterval === m ? 'active' : ''}" data-sync-iv="${m}">${m} 分钟</button>`).join('')}
+                </div>
+              ` : ''}
+              ${switchHTML('autoSync', state.autoSync)}
             </div>
           </div>
           <div class="form-row">
@@ -4986,7 +5020,10 @@ function renderSettingsSync() {
                 : `<span class="dev-dot" style="margin:0;"></span><span>上次同步：${state.syncLastText}</span>`
               }
             </span>
-            <button class="mac-btn primary pressable" id="btnSyncNow" ${state.syncRunning ? 'disabled' : ''}>${state.syncRunning ? '同步中' : '立即同步'}</button>
+            <div style="display:flex;gap:6px;">
+              <button class="mac-btn pressable">保存</button>
+              <button class="mac-btn primary pressable" id="btnSyncNow" ${state.syncRunning ? 'disabled' : ''}>${state.syncRunning ? '同步中' : '立即同步'}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -5015,8 +5052,8 @@ function renderSettingsSync() {
     ` : ''}
   `;
 
-  el.querySelectorAll('[data-sw="syncEnabled"]').forEach(sw => sw.addEventListener('click', () => {
-    state.syncEnabled = !state.syncEnabled;
+  el.querySelectorAll('[data-sw="syncEnabled"], [data-sw="autoSync"]').forEach(sw => sw.addEventListener('click', () => {
+    state[sw.dataset.sw] = !state[sw.dataset.sw];
     renderSettingsSync();
   }));
   const devIn = document.getElementById('inpDevName');
