@@ -284,9 +284,9 @@ private func shareHeader(
     title: String, subtitle: String, tint: Color, sessions: Int? = nil
 ) -> some View {
     HStack(spacing: 9) {
-        Image(systemName: "timer")
-            .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(tint)
+        // Needles take the tool colour so the shared card still says which tool it is.
+        BrandMark(ink: Theme.tPrimary, accent: tint)
+            .frame(width: 20)
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(title)

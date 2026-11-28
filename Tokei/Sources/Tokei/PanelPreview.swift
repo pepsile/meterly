@@ -55,6 +55,37 @@ enum PanelPreview {
                 print(url.path)
             }
         }
+        try renderMenuBarMarks(to: output.appendingPathComponent("menubar-marks.png"))
+    }
+
+    /// Menu bar glyphs at 8x on light and dark bars: monochrome, coloured, and with the keep-awake dot.
+    @MainActor
+    private static func renderMenuBarMarks(to url: URL) throws {
+        let zoom: CGFloat = 8, cell: CGFloat = 26 * zoom
+        let rows: [(NSColor, NSColor)] = [(.init(white: 0.93, alpha: 1), .black), (.init(white: 0.13, alpha: 1), .white)]
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(cell * 4), pixelsHigh: Int(cell * 2),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        for (row, (background, ink)) in rows.enumerated() {
+            let y = CGFloat(1 - row) * cell
+            background.setFill()
+            NSRect(x: 0, y: y, width: cell * 4, height: cell).fill()
+            let marks = [MenuBarArtwork.brand(color: ink), MenuBarArtwork.brand(color: ink, active: true),
+                         MenuBarArtwork.signature(), MenuBarArtwork.signature(active: true)]
+            for (column, mark) in marks.enumerated() {
+                let side = 18 * zoom
+                mark.draw(in: NSRect(x: CGFloat(column) * cell + (cell - side) / 2, y: y + (cell - side) / 2,
+                                     width: side, height: side))
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+        try png.write(to: url, options: .atomic)
+        print(url.path)
     }
 
     private static func fixture(now: Int) throws -> Usage {

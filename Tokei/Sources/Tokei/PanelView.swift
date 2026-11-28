@@ -283,9 +283,8 @@ struct PanelView: View {
                 if mode != .cards { withAnimation(.easeInOut(duration: 0.35)) { mode = .cards } }
             } label: {
                 HStack(spacing: 9) {
-                    Image(systemName: "timer")
-                        .font(.system(size: Theme.fontSize(16), weight: .bold))
-                        .foregroundStyle(Theme.brand)
+                    BrandMark(ink: Theme.panelPrimary)
+                        .frame(width: Theme.fontSize(21))
                         .overlay(alignment: .topTrailing) {
                             if let e = Self.festiveEmoji() {
                                 Text(e).font(.system(size: Theme.fontSize(11))).offset(x: 7, y: -7)

@@ -24,6 +24,8 @@ class UsageSummaryBuilderTests(unittest.TestCase):
                     str(TOKEI_SRC / "PanelTypography.swift"),
                     str(TOKEI_SRC / "UsageSummaryBuilder.swift"),
                     str(TOKEI_SRC / "UsageShareImage.swift"),
+                    str(TOKEI_SRC / "BrandMark.swift"),
+                    str(TOKEI_SRC / "BrandMarkGeometry.swift"),
                     str(ROOT / "tests/swift/UsageSummaryBuilderCheck.swift"),
                     "-o",
                     str(binary),

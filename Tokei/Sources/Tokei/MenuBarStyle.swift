@@ -254,116 +254,35 @@ struct MenuBarMetric {
 }
 
 enum MenuBarArtwork {
-    private static let signatureInk = NSColor(red: 0.15, green: 0.08, blue: 0.18, alpha: 1)
-    private static let signatureRose = NSColor(red: 0.91, green: 0.29, blue: 0.43, alpha: 1)
-    private static let signatureStem = NSColor(red: 0.96, green: 0.68, blue: 0.22, alpha: 1)
-    private static let signatureJade = NSColor(red: 0.16, green: 0.72, blue: 0.58, alpha: 1)
-    private static let signatureActive = NSColor(red: 0.98, green: 0.93, blue: 0.82, alpha: 1)
+    /// Monochrome template mark; AppKit tints it to match the menu bar.
     static func brand(color: NSColor? = nil, active: Bool = false) -> NSImage {
-        ribbonT(
-            ink: color ?? .black,
-            crossbarColors: [color ?? .black],
-            stem: color ?? .black,
-            activeColor: color ?? .black,
-            active: active,
-            layered: false,
-            template: color == nil
-        )
+        mark(ink: color ?? .black, accent: color ?? .black, active: active, template: color == nil)
     }
 
+    /// Coloured mark for the colourful menu bar style. Needles share the ink colour because
+    /// at 18 pt they are only a few pixels and a second colour turns into noise.
     static func signature(active: Bool = false) -> NSImage {
-        ribbonT(
-            ink: signatureInk,
-            crossbarColors: [signatureRose, signatureStem, signatureJade],
-            stem: signatureStem,
-            activeColor: signatureActive,
-            active: active,
-            layered: true,
-            template: false
-        )
+        mark(ink: BrandMarkGeometry.accent, accent: BrandMarkGeometry.accent, active: active, template: false)
     }
 
-    private static func ribbonT(ink: NSColor, crossbarColors: [NSColor], stem: NSColor,
-                                activeColor: NSColor,
-                                active: Bool, layered: Bool, template: Bool) -> NSImage {
+    private static func mark(ink: NSColor, accent: NSColor, active: Bool, template: Bool) -> NSImage {
         let size: CGFloat = 18
-        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.setAllowsAntialiasing(true)
             context.setShouldAntialias(true)
-            context.setLineCap(.round)
-            context.setLineJoin(.round)
-
-            context.saveGState()
-            context.translateBy(x: 9, y: 9)
-            context.scaleBy(x: 1.18, y: 1.18)
-            context.translateBy(x: -9, y: -9)
-
-            func drawStroke(_ path: CGPath, color: NSColor) {
-                if layered {
-                    context.setStrokeColor(ink.cgColor)
-                    context.setLineWidth(3.55)
-                    context.addPath(path)
-                    context.strokePath()
-                }
-                context.setStrokeColor(color.cgColor)
-                context.setLineWidth(layered ? 2.0 : 2.2)
-                context.addPath(path)
-                context.strokePath()
-            }
-
-            let crossbarPath = CGMutablePath()
-            crossbarPath.move(to: CGPoint(x: 3.85, y: 12.55))
-            crossbarPath.addCurve(to: CGPoint(x: 14.15, y: 12.55),
-                                  control1: CGPoint(x: 6.0, y: 15.15),
-                                  control2: CGPoint(x: 12.0, y: 15.15))
-            if layered {
-                context.setStrokeColor(ink.cgColor)
-                context.setLineWidth(3.55)
-                context.addPath(crossbarPath)
-                context.strokePath()
-
-                context.saveGState()
-                context.setLineWidth(2.0)
-                context.addPath(crossbarPath)
-                context.replacePathWithStrokedPath()
-                context.clip()
-                let gradient = CGGradient(
-                    colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                    colors: crossbarColors.map(\.cgColor) as CFArray,
-                    locations: [0, 0.5, 1]
-                )
-                if let gradient {
-                    context.drawLinearGradient(
-                        gradient,
-                        start: CGPoint(x: 3.85, y: 12.55),
-                        end: CGPoint(x: 14.15, y: 12.55),
-                        options: []
-                    )
-                }
-                context.restoreGState()
-            } else if let crossbarColor = crossbarColors.first {
-                drawStroke(crossbarPath, color: crossbarColor)
-            }
-
-            let stemPath = CGMutablePath()
-            stemPath.move(to: CGPoint(x: 9.15, y: 13.65))
-            stemPath.addCurve(to: CGPoint(x: 8.65, y: 5.3),
-                              control1: CGPoint(x: 8.65, y: 10.8),
-                              control2: CGPoint(x: 9.35, y: 7.35))
-            drawStroke(stemPath, color: stem)
-            context.restoreGState()
-
+            BrandMarkGeometry.draw(in: CGRect(x: 1.5, y: 1.5, width: 15, height: 15),
+                                   context: context, ink: ink.cgColor, accent: accent.cgColor)
             if active {
-                context.setFillColor(activeColor.cgColor)
-                context.fillEllipse(in: CGRect(x: 14.0, y: 1.8, width: 2.2, height: 2.2))
+                // Keep-awake indicator in the top-right corner, the only spot the m leaves free.
+                context.setFillColor(ink.cgColor)
+                context.fillEllipse(in: CGRect(x: 15.2, y: 0.6, width: 2.4, height: 2.4))
             }
             return true
         }
         image.isTemplate = template
         return image
     }
-
 }
 
 enum MenuBarTitleRenderer {
