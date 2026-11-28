@@ -26,7 +26,10 @@ class SyncSnapshotSafetyTests(unittest.TestCase):
         self.assertIn('@Published var syncStatus = ""', main)
         self.assertIn("enum Status: Int32", sync)
         loader = (root / "Tokei/Sources/Tokei/DataLoader.swift").read_text()
-        self.assertIn('runScriptRaw(args: ["--sync"]', loader)
+        self.assertIn('args: ["--sync"]', loader)
+        # The app hands the collector its token so /usr/bin/security never prompts per sync.
+        self.assertIn('"METERLY_SYNC_TOKEN"', loader)
+        self.assertIn("SecKeychainSetUserInteractionAllowed(false)", sync)
         self.assertNotIn("transactionScript", sync)
 
     def test_replaces_destination_symlink_without_touching_its_target(self):

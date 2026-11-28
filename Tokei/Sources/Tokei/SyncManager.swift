@@ -630,6 +630,27 @@ final class SyncManager {
         ]
     }
 
+    /// Returns nil instead of prompting, so items this app cannot read silently
+    /// (e.g. ones created with the security CLI) fall back to the collector's own lookup.
+    static func readTokenSilently(host: String) -> String? {
+        var query = tokenQuery(host: host)
+        query[kSecReturnData as String] = true
+        // kSecUseAuthenticationUIFail is ignored by the file-based login keychain;
+        // only this switch stops an ACL/partition prompt from blocking the sync.
+        var wasAllowed = DarwinBoolean(true)
+        SecKeychainGetUserInteractionAllowed(&wasAllowed)
+        SecKeychainSetUserInteractionAllowed(false)
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        SecKeychainSetUserInteractionAllowed(wasAllowed.boolValue)
+        guard status == errSecSuccess,
+              let data = item as? Data,
+              let token = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !token.isEmpty else { return nil }
+        return token
+    }
+
     static func hasSavedToken(host: String) -> Bool {
         SecItemCopyMatching(tokenQuery(host: host) as CFDictionary, nil) == errSecSuccess
     }

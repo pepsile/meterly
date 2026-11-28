@@ -699,7 +699,8 @@ final class DataLoader {
     spec.loader.exec_module(module)
     """
 
-    static func runScriptRaw(args: [String] = ["--json", "--no-sync-snapshot"], timeout: TimeInterval = 8) -> ScriptResult {
+    static func runScriptRaw(args: [String] = ["--json", "--no-sync-snapshot"], timeout: TimeInterval = 8,
+                             extraEnvironment: [String: String] = [:]) -> ScriptResult {
         let deepSeekSessions = prepareDeepSeekHarnessSessions()
         let proc = Process()
         if pythonPath == "/usr/bin/env" {
@@ -716,6 +717,7 @@ final class DataLoader {
         } else {
             environment.removeValue(forKey: "TOKEI_CLAUDE_QUOTA_JSON")
         }
+        environment.merge(extraEnvironment) { _, new in new }
         proc.environment = environment
         let outPipe = Pipe()
         let errPipe = Pipe()
@@ -754,7 +756,15 @@ final class DataLoader {
 extension SyncManager {
     func synchronize(completion: @escaping (SyncResult) -> Void) {
         DispatchQueue.global(qos: .utility).async {
-            let script = DataLoader.runScriptRaw(args: ["--sync"], timeout: 120)
+            // The collector would otherwise read the token through /usr/bin/security, which sits
+            // outside the item's keychain partition and triggers a login-password prompt per sync.
+            let token = Self.loadConfig()?.sync_url
+                .flatMap(Self.serverHost)
+                .flatMap(Self.readTokenSilently)
+            let script = DataLoader.runScriptRaw(
+                args: ["--sync"], timeout: 120,
+                extraEnvironment: token.map { ["METERLY_SYNC_TOKEN": $0] } ?? [:]
+            )
             let result = Self.result(exitCode: script.exitCode, timedOut: script.timedOut,
                                      output: script.exitCode == 0 ? script.stdout : script.stderr)
             DispatchQueue.main.async { completion(result) }
