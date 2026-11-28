@@ -816,49 +816,6 @@ enum ShareShot {
     }
 }
 
-// 品牌 Logo(用于 app icon / 通知图标):珊瑚渐变 squircle + 白色知度符号。
-struct LogoView: View {
-    var body: some View {
-        ZStack {
-            ZStack {
-                RoundedRectangle(cornerRadius: 185, style: .continuous)
-                    .fill(LinearGradient(colors: [
-                        Color(red: 0.97, green: 0.64, blue: 0.50),
-                        Color(red: 0.90, green: 0.46, blue: 0.37),
-                        Color(red: 0.82, green: 0.38, blue: 0.33)],
-                        startPoint: .top, endPoint: .bottom))
-                RoundedRectangle(cornerRadius: 185, style: .continuous)
-                    .fill(LinearGradient(colors: [.white.opacity(0.28), .clear],
-                        startPoint: .top, endPoint: .center))
-                Image(systemName: "timer")
-                    .font(.system(size: 440, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.20), radius: 22, y: 10)
-            }
-            .frame(width: 824, height: 824)
-            .shadow(color: .black.opacity(0.28), radius: 34, y: 20)
-        }
-        .frame(width: 1024, height: 1024)
-    }
-}
-
-enum Icon {
-    static func run(path: String) {
-        _ = NSApplication.shared
-        MainActor.assumeIsolated {
-            let r = ImageRenderer(content: LogoView())
-            r.scale = 1
-            if let cg = r.cgImage {
-                let rep = NSBitmapImageRep(cgImage: cg)
-                if let png = rep.representation(using: .png, properties: [:]) {
-                    try? png.write(to: URL(fileURLWithPath: path))
-                }
-            }
-        }
-        exit(0)
-    }
-}
-
 #if DEBUG
 if let index = CommandLine.arguments.firstIndex(of: "--panel-preview") {
     guard CommandLine.arguments.count > index + 1 else {
@@ -874,12 +831,6 @@ if let index = CommandLine.arguments.firstIndex(of: "--panel-preview") {
 
 if LoginItemCommandLine.runIfRequested() {
     exit(0)
-}
-
-if let idx = CommandLine.arguments.firstIndex(of: "--make-icon") {
-    let out = CommandLine.arguments.count > idx + 1
-        ? CommandLine.arguments[idx + 1] : "/tmp/tokei_icon.png"
-    Icon.run(path: out)
 }
 
 if let idx = CommandLine.arguments.firstIndex(of: "--lang"),

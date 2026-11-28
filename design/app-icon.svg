@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Meterly app icon: a lowercase m whose two arches are half dials. Source for Tokei/AppIcon.icns. -->
+  <defs>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".25"/>
+    </filter>
+  </defs>
+  <g filter="url(#sh)"><rect x="100" y="100" width="824" height="824" rx="185" fill="#F4EEE4"/></g>
+  <path d="M282 716 V540 A115 115 0 0 1 512 540 V716 M512 540 A115 115 0 0 1 742 540 V716" fill="none" stroke="#1E2230" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="397" y1="566" x2="430" y2="512" stroke="#E8613C" stroke-width="38" stroke-linecap="round"/>
+  <line x1="627" y1="566" x2="666" y2="546" stroke="#E8613C" stroke-width="38" stroke-linecap="round"/>
+  <circle cx="397" cy="566" r="28" fill="#E8613C"/>
+  <circle cx="627" cy="566" r="28" fill="#E8613C"/>
+</svg>
