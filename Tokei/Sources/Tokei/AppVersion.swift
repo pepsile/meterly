@@ -1,3 +1,3 @@
 enum AppVersion {
-    static let releaseTag = "v1.0.56"
+    static let releaseTag = "v1.1.0"
 }

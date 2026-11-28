@@ -16,6 +16,10 @@ class UniversalBuildTests(unittest.TestCase):
         self.assertEqual(default.group(1).split(), ["arm64", "x86_64"])
         self.assertIn('swift build -c release --arch "$arch"', self.script)
 
+    def test_architectures_use_separate_swiftpm_outputs(self):
+        self.assertIn('--scratch-path ".build/package-$arch" --jobs', self.script)
+        self.assertIn('--scratch-path ".build/package-$arch" --show-bin-path', self.script)
+
     def test_every_shipped_binary_is_merged_and_verified(self):
         self.assertIn('merge_arches Tokei "$APP/Contents/MacOS/Tokei"', self.script)
         self.assertIn("lipo -create", self.script)

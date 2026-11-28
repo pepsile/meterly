@@ -391,6 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         store.primeCachedUsage()
         store.refresh()
         store.sitReminder.updateRunning()
+        Updater.shared.checkForUpdate()
         autoFetchPricing()
         // 用 .common 模式而不是 Timer.scheduledTimer 的默认 .default：
         // 后者在你滚动或拖动面板时 runloop 进入 .eventTracking，定时器直接停摆——
@@ -407,6 +408,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         RunLoop.main.add(tick, forMode: .common)
         timer = tick
+        if !Updater.isLocalBuild {
+            Timer.scheduledTimer(withTimeInterval: Updater.automaticCheckInterval, repeats: true) { _ in
+                Updater.shared.checkForUpdate()
+            }
+        }
 
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self = self, self.popover.isShown else { return }

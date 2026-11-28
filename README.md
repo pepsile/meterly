@@ -16,7 +16,7 @@ Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议�
   <img src="https://img.shields.io/badge/python-3.8+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
   <a href="https://github.com/cclank/tokei/stargazers"><img src="https://img.shields.io/github/stars/cclank/tokei?style=flat-square&color=yellow" alt="Stars"></a>
-  <a href="https://github.com/cclank/tokei/releases"><img src="https://img.shields.io/github/v/release/cclank/tokei?style=flat-square&color=blue" alt="Release"></a>
+  <a href="https://github.com/pepsile/meterly/releases"><img src="https://img.shields.io/github/v/release/pepsile/meterly?style=flat-square&color=blue" alt="Release"></a>
 </p>
 
 <h1 align="center">Meterly</h1>
@@ -103,7 +103,15 @@ TOKEI_LOCAL_BUILD=1 TOKEI_ARCHS=arm64 bash package.sh
 open Meterly.app
 ```
 
-`package.sh` 默认构建 Apple Silicon 和 Intel 通用包。它会优先使用本机的 Developer ID 或 Apple Development 证书，也可用 `TOKEI_CODESIGN_IDENTITY=-` 使用 ad-hoc 签名。Meterly 沿用 `com.tokei.app` 和 `~/.tokei` 中的本地历史。
+`package.sh` 默认构建 Apple Silicon 和 Intel 通用包。它优先使用 `TOKEI_CODESIGN_IDENTITY` 指定的身份，其次使用本机的 Meterly Release 证书，最后使用 ad-hoc 签名。Meterly 沿用 `com.tokei.app` 和 `~/.tokei` 中的本地历史。
+
+正式版可从 [GitHub Releases](https://github.com/pepsile/meterly/releases) 下载。应用启动时及每 6 小时检查一次，有新版时可点击主面板的升级按钮，也可在「设置 → 版本与更新」里检查。本地验证版仅在手动点击时检查。此前的 Meterly 构建需要手动安装一次包含更新器的版本。
+
+## 发布 macOS 版本
+
+修改 `Tokei/Sources/Tokei/AppVersion.swift` 的 `releaseTag`，将提交合入 `origin/main`。在与远端一致、工作区干净的提交上运行 `./release.sh`。脚本只创建并推送版本标签，GitHub Actions 会运行测试、使用 Meterly Release 证书签名、打包 `Meterly-vX.Y.Z.dmg`，并在核对 GitHub 返回的 SHA-256 后发布。需要重新运行时，可以在 Actions 中选择对应版本标签手动触发。
+
+发布工作流使用仓库的 `MACOS_SIGNING_P12`（Base64 编码）和 `MACOS_SIGNING_P12_PASSWORD`。安装更新前，应用会校验 DMG 的 SHA-256 和应用签名中的证书指纹。
 
 ## 多设备同步配置
 
@@ -154,8 +162,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-collector.ps1
 
 ## 更新日志
 
-### Unreleased
+### v1.1.0
 
+- Meterly 首次发布。主面板和设置支持从 GitHub 检查并安装更新。
 
 - fix(antigravity): 兼容新版会话库把生成时间迁移到 `steps.metadata` 后的 Token 解析
 - feat(antigravity): 在现有 Gemini / Antigravity 卡片中读取本机 language server 额度
