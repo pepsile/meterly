@@ -477,3 +477,8 @@
 "诊断日志" = "Diagnostic log";
 "采集脚本" = "Collector script";
 "%@ 额度读数" = "%@ quota readings";
+
+"计入输出" = "Included in output";
+"已展开" = "Expanded";
+"已收起" = "Collapsed";
+"%@，TTFT %@，%@ tok/s，%@ Token，花费 %@" = "%@, TTFT %@, %@ tok/s, %@ Token, cost %@";

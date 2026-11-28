@@ -3,6 +3,8 @@ import AppKit
 import SwiftUI
 
 enum PanelPreview {
+    private static let expandedModel = "GPT-6.1 Sol"
+
     @MainActor
     static func run(directory: String) -> Never {
         do {
@@ -56,14 +58,16 @@ enum PanelPreview {
             let layout = PanelLayoutContext()
             let visibleFrame = NSRect(x: 0, y: 0, width: 1440, height: 960)
             for cards in MainPanelLayout.allCases {
-                let probe = PanelView(store: store, scrollable: false, layoutOverride: cards)
+                let probe = PanelView(store: store, scrollable: false,
+                                      initiallyExpandedCodexModel: expandedModel, layoutOverride: cards)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
                 let host = NSHostingController(rootView: probe)
                 host.view.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
                 let fitting = host.sizeThatFits(in: CGSize(width: cards.width, height: .greatestFiniteMagnitude))
                 layout.update(fitting: fitting, anchorVisibleFrame: visibleFrame, fallbackVisibleFrame: nil)
-                let content = PanelView(store: store, layout: layout, layoutOverride: cards)
+                let content = PanelView(store: store, layout: layout,
+                                        initiallyExpandedCodexModel: expandedModel, layoutOverride: cards)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
                 try renderPanel(content, size: layout.contentSize, scheme: scheme,
@@ -232,32 +236,51 @@ enum PanelPreview {
 
         let claudeEmpty: JSON = ["in": 0, "out": 0, "cr": 0, "cw": 0, "hit": 0, "cost": 0, "models": [], "sessions": 0]
         let claude: JSON = [
-            "in": 264000, "out": 820000, "cr": 68540000, "cw": 7120000, "hit": 90.3,
-            "cost": 48.65, "sessions": 23,
-            "models": [model("Claude Opus 4.7", cost: 35.30), model("Claude Sonnet 4.6", cost: 13.35)],
+            "in": 780_000, "out": 210_000, "cr": 9_400_000, "cw": 790_000, "hit": 85.7,
+            "cost": 14.85, "sessions": 4,
+            "models": [
+                ["name": "Opus 5.5", "in": 490_000, "out": 130_000, "cr": 5_720_000, "cw": 560_000,
+                 "cost": 10.60, "pin": 4, "pout": 20, "pcr": 0.2],
+                ["name": "Sonnet 5.5", "in": 290_000, "out": 80_000, "cr": 3_680_000, "cw": 230_000,
+                 "cost": 4.25, "pin": 2, "pout": 10, "pcr": 0.2],
+            ],
             "perf": [
-                "tps": 54.2, "ttft": 1.84, "n": 86, "tn": 72,
+                "tps": 69.0, "ttft": 1.5, "n": 86, "tn": 72,
                 "models": [
-                    "Claude Opus 4.7": ["tps": 48.1, "ttft": 2.04, "n": 34],
-                    "Claude Sonnet 4.6": ["tps": 67.4, "ttft": 1.19, "n": 52],
+                    "Opus 5.5": ["tps": 58.0, "ttft": 1.8, "n": 34],
+                    "Sonnet 5.5": ["tps": 84.0, "ttft": 1.2, "n": 52],
                 ],
             ],
         ]
+        func codexModel(_ name: String, input: Int, output: Int, cached: Int, reasoning: Int) -> JSON {
+            let cost = (Double(input) * 10 + Double(output) * 26 + Double(cached) * 0.5) / 1_000_000
+            return ["name": name, "in": input, "out": output, "cr": cached, "reason": reasoning,
+                    "cost": cost, "pin": 10, "pout": 26, "pcr": 0.5]
+        }
+
+        let codexModels = [
+            codexModel(expandedModel, input: 1_480_000, output: 510_000, cached: 20_620_000, reasoning: 240_000),
+            codexModel("GPT-6.2 Sol", input: 180_000, output: 50_000, cached: 4_070_000, reasoning: 31_000),
+            codexModel("GPT-6.1 Terra", input: 100_000, output: 40_000, cached: 1_360_000, reasoning: 20_000),
+        ]
         let codex: JSON = [
-            "in": 2610000, "out": 710000, "cached": 29600000, "reason": 440000,
-            "hit": 91.9, "cost": 29.43, "sessions": 41,
-            "models": [model("GPT-5.6 Sol", cost: 24.35), model("GPT-5.6 Luna", cost: 5.08)],
+            "in": 1_760_000, "out": 600_000, "cached": 26_050_000, "reason": 291_000,
+            "hit": 93.7, "cost": codexModels.compactMap { $0["cost"] as? Double }.reduce(0, +), "sessions": 41,
+            "models": codexModels,
             "perf": [
-                "tps": 97.4, "ttft": 0.82, "n": 155,
+                "tps": 118.0, "ttft": 1.1, "n": 155,
                 "models": [
-                    "GPT-5.6 Sol": ["tps": 84.8, "ttft": 1.12, "n": 120],
-                    "GPT-5.6 Luna": ["tps": 132.7, "ttft": 0.55, "n": 35],
+                    expandedModel: ["tps": 118.0, "ttft": 1.1, "n": 100],
+                    "GPT-6.2 Sol": ["tps": 146.0, "ttft": 0.7, "n": 35],
+                    "GPT-6.1 Terra": ["tps": 94.0, "ttft": 1.4, "n": 20],
                 ],
             ],
         ]
         let reserve: JSON = [
             "in": 83000, "out": 61000, "cached": 329000, "reason": 31000, "hit": 79.9,
-            "cost": 1.79, "sessions": 2, "models": [model("GPT-Reserve", cost: 1.79)],
+            "cost": 1.79, "sessions": 2,
+            "models": [["name": "GPT-Reserve", "in": 83_000, "out": 61_000, "cr": 329_000,
+                        "reason": 31_000, "cost": 1.79]],
         ]
         let geminiEmpty: JSON = ["in": 0, "out": 0, "cached": 0, "thoughts": 0, "hit": 0, "cost": 0, "models": [], "sessions": 0]
         let gemini: JSON = [
