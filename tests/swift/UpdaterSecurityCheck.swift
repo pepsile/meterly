@@ -106,6 +106,14 @@ struct UpdaterSecurityCheck {
         ])
         try requireSuccess("/usr/bin/security", ["create-keychain", "-p", password, keychain])
         defer { _ = try? run("/usr/bin/security", ["delete-keychain", keychain]) }
+        // GitHub's macOS runners ignore `codesign --keychain` unless that keychain is also in the
+        // user search list, so add it for the test and put the original list back afterwards.
+        let searchList = try run("/usr/bin/security", ["list-keychains", "-d", "user"]).output
+            .split(separator: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
+            .filter { !$0.isEmpty }
+        try requireSuccess("/usr/bin/security", ["list-keychains", "-d", "user", "-s", keychain] + searchList)
+        defer { _ = try? run("/usr/bin/security", ["list-keychains", "-d", "user", "-s"] + searchList) }
         try requireSuccess("/usr/bin/security", ["unlock-keychain", "-p", password, keychain])
         try requireSuccess("/usr/bin/security", [
             "import", p12, "-P", password, "-k", keychain, "-T", "/usr/bin/codesign",

@@ -61,6 +61,9 @@ jobs:
             -P "$MACOS_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s \
             -k "$keychain_password" "$TOKEI_CODESIGN_KEYCHAIN" >/dev/null
+          # Hosted runners only resolve `codesign --keychain` identities from the user search list.
+          security list-keychains -d user -s "$TOKEI_CODESIGN_KEYCHAIN" \
+            $(security list-keychains -d user | tr -d '"')
           rm -f "$signing_dir/signing.p12"
           unset MACOS_SIGNING_P12 MACOS_SIGNING_P12_PASSWORD
           Tokei/package.sh
