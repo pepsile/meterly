@@ -421,3 +421,8 @@
 "诊断日志" = "Journal de diagnostic";
 "采集脚本" = "Script de collecte";
 "%@ 额度读数" = "Mesures de quota %@";
+
+"计入输出" = "Inclus dans la sortie";
+"已展开" = "Développé";
+"已收起" = "Réduit";
+"%@，TTFT %@，%@ tok/s，%@ Token，花费 %@" = "%@, TTFT %@, %@ tok/s, %@ Token, coût %@";

@@ -11,6 +11,7 @@ struct PanelView: View {
     var dashboardFixture: DashboardPayload?
     var projectFixture: [TrailProject]?
     var preview = false
+    var initiallyExpandedCodexModel: String? = nil
     /// 一次性量尺寸的 probe 从哪个页签画起；平时的面板总是从「今日」开始。
     static var initialRange: RangeKey = .today
     @State private var sel: RangeKey = PanelView.initialRange
@@ -308,7 +309,8 @@ struct PanelView: View {
                     hit: claude.hit, input: claude.in, output: claude.out, cacheRead: claude.cr, cacheWrite: claude.cw,
                     cost: nativeMoney(claude.cost), perf: claude.perf),
                 models: claude.models.filter { $0.name != "合成" }.map { model in // l10n-ignore
-                    PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost), perf: claude.perf)
+                    PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
+                                  perf: claude.perf, usage: ModelUsageBreakdown(model))
                 },
                 hasQuota: u.claude.q5 != nil || u.claude.q7 != nil || u.claude.qf != nil,
                 logo: .claude))
@@ -319,7 +321,7 @@ struct PanelView: View {
                     hit: codexHit, input: input, output: codex.out + reserve.out, cacheRead: cached,
                     reasoning: codex.reason + reserve.reason, cost: nativeMoney(codex.cost + reserve.cost),
                     perf: PerfStat.merged(codex.perf, reserve.perf)),
-                models: tokenModelRows(codex.models, perf: codex.perf),
+                models: tokenModelRows(codex.models, perf: codex.perf, reasoningIncluded: true),
                 hasQuota: codexHasQuota, logo: .openAI, plan: u.codex.plan ?? u.codex.reserveQuota?.plan))
         }
         if showGemini {
@@ -330,7 +332,8 @@ struct PanelView: View {
                     cacheRead: geminiRange.cached, reasoning: geminiRange.thoughts,
                     cost: nativeMoney(geminiRange.cost), perf: geminiRange.perf),
                 models: geminiRange.models.map { model in
-                    PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost), perf: geminiRange.perf)
+                    PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
+                                  perf: geminiRange.perf, usage: ModelUsageBreakdown(model))
                 },
                 logo: .gemini, plan: u.antigravity.plan))
         }
@@ -362,7 +365,8 @@ struct PanelView: View {
                             models: tokenModelRows(r.models, perf: r.perf))
     }
 
-    private func tokenModelRows(_ models: [TokenModelStat], perf: PerfStat?) -> [PanelModelRow] {
+    private func tokenModelRows(_ models: [TokenModelStat], perf: PerfStat?,
+                                reasoningIncluded: Bool = false) -> [PanelModelRow] {
         let unpriced = Set(unpricedModels(models).map(\.id))
         return models.map { model in
             let cost: String
@@ -371,7 +375,8 @@ struct PanelView: View {
             } else {
                 cost = unpriced.contains(model.id) ? "—" : nativeMoney(model.cost, model.cost_cny)
             }
-            return PanelModelRow(id: model.id, name: model.name, cost: cost, perf: perf)
+            return PanelModelRow(id: model.id, name: model.name, cost: cost, perf: perf,
+                                 usage: ModelUsageBreakdown(model, reasoningIncluded: reasoningIncluded))
         }
     }
 
@@ -443,7 +448,7 @@ struct PanelView: View {
         let reserveRows: [PanelModelRow] = item.id == "codex"
             ? u.codex.reserveRanges.map { ranges in
                 let range = ranges.get(sel)
-                return tokenModelRows(range.models, perf: range.perf)
+                return tokenModelRows(range.models, perf: range.perf, reasoningIncluded: true)
             } ?? [] : []
         return PanelCardSurface(tint: item.tint, logo: item.logo) {
             VStack(alignment: .leading, spacing: 12) {
@@ -473,7 +478,8 @@ struct PanelView: View {
                             : L("输出 token 总数 ÷ 生成总时长，来自 %@ 个请求；拿不到首字时间的请求按整个请求的耗时算", $0.n)
                     } ?? "")
 
-                PanelModelTable(models: item.models, reserveModels: reserveRows, tint: item.tint)
+                PanelModelTable(models: item.models, reserveModels: reserveRows, tint: item.tint,
+                                initiallyExpanded: item.id == "codex" ? initiallyExpandedCodexModel : nil)
 
                 if !hasUsage {
                     usageEmptyHint(recent: recentUsageHint {

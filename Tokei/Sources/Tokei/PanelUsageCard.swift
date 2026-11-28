@@ -32,15 +32,17 @@ struct PanelModelRow: Identifiable {
     let name: String
     let cost: String
     let perf: PerfModelStat?
+    let usage: ModelUsageBreakdown
 
     var speed: Double? { perf.flatMap { $0.n > 0 && $0.tps > 0 ? $0.tps : nil } }
     var ttft: Double? { perf.flatMap { $0.n > 0 ? $0.ttft : nil } }
 
-    init(id: String, name: String, cost: String, perf: PerfStat?) {
+    init(id: String, name: String, cost: String, perf: PerfStat?, usage: ModelUsageBreakdown) {
         self.id = id
         self.name = name
         self.cost = cost
         self.perf = perf?.model(named: name)
+        self.usage = usage
     }
 }
 
@@ -163,69 +165,184 @@ struct PanelModelTable: View {
     let reserveModels: [PanelModelRow]
     let tint: Color
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expanded: Set<String>
+
+    private let spacing: CGFloat = 6
+    // Keep the numeric tracks stable so larger type still has room for model names.
+    private let ttftWidth: CGFloat = 36
+    private let speedWidth: CGFloat = 32
+    private let tokenWidth: CGFloat = 50
+    private let costWidth: CGFloat = 62
+
+    init(models: [PanelModelRow], reserveModels: [PanelModelRow], tint: Color, initiallyExpanded: String? = nil) {
+        self.models = models
+        self.reserveModels = reserveModels
+        self.tint = tint
+        _expanded = State(initialValue: Set(initiallyExpanded.map { [$0] } ?? []))
+    }
+
     var body: some View {
         if !models.isEmpty || !reserveModels.isEmpty {
-            let maxSpeed = (models + reserveModels).compactMap(\.speed).max() ?? 0
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 7) {
-                GridRow {
-                    Text(L("模型")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("TTFT").gridColumnAlignment(.trailing)
-                    Text("tok/s").gridColumnAlignment(.trailing)
-                    Text(L("花费")).gridColumnAlignment(.trailing)
+            let maxTokens = max(1, (models + reserveModels).map(\.usage.tokens).max() ?? 0)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: spacing) {
+                    leadingCell { Text(L("模型")) }
+                    heading("TTFT", width: ttftWidth)
+                    heading("tok/s", width: speedWidth)
+                    heading("Token", width: tokenWidth)
+                    heading(L("花费"), width: costWidth)
                 }
                 .font(.system(size: Theme.fontSize(10.5)))
                 .foregroundStyle(Theme.panelTertiary)
+                .accessibilityHidden(true)
 
                 ForEach(models) { model in
-                    row(model, maxSpeed: maxSpeed)
+                    row(model, key: model.id, maxTokens: maxTokens)
                 }
                 if !reserveModels.isEmpty {
-                    GridRow {
-                        Text("Reserve")
-                            .font(.system(size: Theme.fontSize(10.5), weight: .medium))
-                            .foregroundStyle(Theme.panelTertiary)
-                            .gridCellColumns(4)
-                    }
+                    Text("Reserve")
+                        .font(.system(size: Theme.fontSize(10.5), weight: .medium))
+                        .foregroundStyle(Theme.panelTertiary)
                     ForEach(reserveModels) { model in
-                        row(model, maxSpeed: maxSpeed)
+                        row(model, key: "reserve:\(model.id)", maxTokens: maxTokens)
                     }
                 }
             }
-            .font(.system(size: Theme.fontSize(11.5), weight: .medium))
             .monospacedDigit()
             .foregroundStyle(Theme.panelPrimary)
         }
     }
 
-    private func row(_ model: PanelModelRow, maxSpeed: Double) -> some View {
-        GridRow {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.data(model.name))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(L10n.data(model.name))
-                GeometryReader { geometry in
-                    Capsule()
-                        .fill(Color.primary.opacity(0.09))
-                        .overlay(alignment: .leading) {
-                            if let speed = model.speed, maxSpeed > 0 {
-                                Capsule().fill(tint)
-                                    .frame(width: geometry.size.width * (speed / maxSpeed))
+    private func row(_ model: PanelModelRow, key: String, maxTokens: Int) -> some View {
+        let isExpanded = expanded.contains(key)
+        let name = L10n.data(model.name)
+        let ttft = model.ttft.map(Fmt.seconds) ?? "—"
+        let speed = model.speed.map { Fmt.tps($0).replacingOccurrences(of: " tok/s", with: "") } ?? "—"
+        let tokens = Fmt.human(model.usage.tokens)
+        return VStack(alignment: .leading, spacing: 5) {
+            Button {
+                if isExpanded { expanded.remove(key) } else { expanded.insert(key) }
+            } label: {
+                HStack(spacing: spacing) {
+                    leadingCell {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: Theme.fontSize(8), weight: .semibold))
+                                    .foregroundStyle(Theme.panelTertiary)
+                                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: isExpanded)
+                                    .frame(width: 9)
+                                    .accessibilityHidden(true)
+                                Text(name).lineLimit(1).truncationMode(.middle)
                             }
+                            GeometryReader { geometry in
+                                Capsule()
+                                    .fill(Color.primary.opacity(0.09))
+                                    .overlay(alignment: .leading) {
+                                        Capsule().fill(tint)
+                                            .frame(width: geometry.size.width * CGFloat(model.usage.tokens) / CGFloat(maxTokens))
+                                    }
+                            }
+                            .frame(height: 3)
+                            .accessibilityHidden(true)
                         }
+                    }
+                    cell(ttft, width: ttftWidth).fontWeight(.semibold)
+                    cell(speed, width: speedWidth).fontWeight(.semibold)
+                    cell(tokens, width: tokenWidth).fontWeight(.semibold)
+                    costCell(model.cost)
                 }
-                .frame(height: 3)
-                .accessibilityHidden(true)
+                .frame(minHeight: 24)
+                .contentShape(Rectangle())
             }
-            Text(model.ttft.map(Fmt.seconds) ?? "—")
-            Text(model.speed.map { Fmt.tps($0).replacingOccurrences(of: " tok/s", with: "") } ?? "—")
-            Text(model.cost)
-                .foregroundStyle(Theme.panelSecondary)
-                .lineLimit(2)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 94, alignment: .trailing)
-                .help(model.cost)
+            .buttonStyle(.plain)
+            .font(.system(size: Theme.fontSize(11.5), weight: .medium))
+            .accessibilityLabel(name)
+            .accessibilityValue(L("%@，TTFT %@，%@ tok/s，%@ Token，花费 %@",
+                                  isExpanded ? L("已展开") : L("已收起"), ttft, speed, tokens, model.cost))
+            .help(name)
+
+            if isExpanded && !model.usage.lines.isEmpty {
+                VStack(spacing: 4) {
+                    ForEach(model.usage.lines, content: detailRow)
+                }
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(tint.opacity(0.35))
+                        .frame(width: 1.5)
+                        .padding(.leading, 4)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
         }
+    }
+
+    private func detailRow(_ line: ModelUsageBreakdown.Line) -> some View {
+        let price = line.includedInOutput ? L("计入输出") : line.price.map {
+            "$\($0.formatted(.number.grouping(.never).precision(.fractionLength(0...6))))/M"
+        } ?? ""
+        let cost = line.includedInOutput ? "" : line.cost.map { nativeMoney($0) } ?? "—"
+        return HStack(spacing: spacing) {
+            leadingCell {
+                Text(line.id.label)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .foregroundStyle(Theme.panelSecondary)
+                    .padding(.leading, 13)
+            }
+            cell(price, width: ttftWidth + spacing + speedWidth)
+                .foregroundStyle(Theme.panelTertiary)
+            cell(Fmt.human(line.tokens), width: tokenWidth).fontWeight(.medium)
+            costCell(cost)
+        }
+        .font(.system(size: Theme.fontSize(11)))
         .accessibilityElement(children: .combine)
+    }
+
+    private func leadingCell<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content().frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func heading(_ value: String, width: CGFloat) -> some View {
+        Text(value)
+            .fixedSize()
+            .frame(width: width, alignment: .trailing)
+    }
+
+    private func cell(_ value: String, width: CGFloat) -> some View {
+        Text(value)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(width: width, alignment: .trailing)
+    }
+
+    private func costCell(_ value: String) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            let parts = value.components(separatedBy: " + ")
+            cell(parts[0], width: costWidth)
+            if parts.count > 1 {
+                cell("+ " + parts[1], width: costWidth)
+            }
+        }
+        .fontWeight(.regular)
+        .foregroundStyle(Theme.panelSecondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(value)
+        .accessibilityHidden(value.isEmpty)
+    }
+}
+
+private extension ModelUsageBreakdown.Line.Kind {
+    var label: String {
+        switch self {
+        case .input: L("输入")
+        case .output: L("输出")
+        case .cacheRead: L("缓存读")
+        case .cacheWrite: L("缓存写")
+        case .reasoning: L("推理")
+        }
     }
 }
