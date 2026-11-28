@@ -1,135 +1,79 @@
-# Meterly
-
-Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议）v1.0.56 二次开发的私人定制版，已与上游分开维护，不再合并上游更新。原项目的版权与许可归原作者所有；macOS 提供用量界面，Windows 提供后台采集器。
-
-与上游的差异：
-
-- Antigravity 输出速度按「思考 + 回复」÷ 流式时长计算（上游只算回复，速度偏低约 3–4 倍）。
-- Claude CLI 登录过期后自动接上续期的令牌；同一额度周期内套餐变更时切分周期。
-
----
-
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS_13+-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+">
-  <img src="https://img.shields.io/badge/collector-Windows-0078D6?style=flat-square" alt="Windows collector">
-  <img src="https://img.shields.io/badge/swift-5.9+-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.9+">
-  <img src="https://img.shields.io/badge/python-3.8+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.8+">
-  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
-  <a href="https://github.com/cclank/tokei/stargazers"><img src="https://img.shields.io/github/stars/cclank/tokei?style=flat-square&color=yellow" alt="Stars"></a>
-  <a href="https://github.com/pepsile/meterly/releases"><img src="https://img.shields.io/github/v/release/pepsile/meterly?style=flat-square&color=blue" alt="Release"></a>
+  <img src="design/app-icon.svg" width="128" height="128" alt="Meterly 图标">
 </p>
 
 <h1 align="center">Meterly</h1>
 
 <p align="center">
-  <strong>AI 编程用量监控</strong><br>
-  <sub>了然于心，掌控全局。</sub><br><br>
+  <strong>AI 编程工具用量监控（macOS 菜单栏）</strong><br>
+  <a href="https://github.com/pepsile/meterly/releases/latest">下载最新版</a>
 </p>
 
----
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-macOS_13+-black?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/collector-Windows-0078D6?style=flat-square" alt="Windows collector">
+  <a href="https://github.com/pepsile/meterly/releases"><img src="https://img.shields.io/github/v/release/pepsile/meterly?style=flat-square&color=blue" alt="Release"></a>
+  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
+</p>
 
-## 什么是 Meterly？
+Meterly 是基于 [cclank/tokei](https://github.com/cclank/tokei)（MIT 协议）v1.0.56 二次开发的个人定制版，已与上游分开维护，不再合并上游更新。原项目的版权归原作者所有。
 
-Meterly 是一款 **macOS 菜单栏应用**，实时追踪 7 款 AI 编程工具的用量、成本和额度。Token 统计以本地日志为主，额度查询使用对应工具已有的本机登录态。
+macOS 版在菜单栏显示 7 款 AI 编程工具的 Token 用量、响应速度、成本和额度；Windows 只运行后台采集器，数据同步到 Mac 上查看。
 
+<p align="center">
+  <img src="docs/images/main-panel.png" width="640" alt="Meterly 主面板（示例数据）">
+</p>
 
-### 支持的工具
+## 支持的工具
 
 | 工具 | 追踪指标 |
 |------|----------|
-| **Claude Code** | Token（输入/输出/缓存）、成本、配额、模型 |
-| **Codex CLI** | Token、成本、配额、会话 |
-| **Gemini / Antigravity CLI** | Token、思考量、成本、模型 |
+| **Claude Code** | Token（输入/输出/缓存）、成本、额度、模型 |
+| **Codex CLI** | Token、成本、额度、重置卡、会话 |
+| **Gemini / Antigravity CLI** | Token、思考量、成本、模型、本机额度 |
 | **ZCode** | Token（输入/输出/缓存/推理）、成本、模型 |
 | **Pi Coding Agent CLI** | Token、成本、缓存命中率、模型、项目 |
 | **DeepSeek Harness** | Token（输入/输出/缓存/推理）、成本、模型、项目 |
 | **OpenCode** | Token、成本、缓存命中率、模型 |
 
-## 功能一览
+## 功能
 
-### 实时监控
-- 30 秒自动刷新，菜单栏直接显示配额/用量
-- 菜单栏可选白色或彩色，每个额度数字旁显示对应工具标志
-- 双额度、单额度、仅图标 3 档信息量，最窄只占一个状态栏槽位
-- 按工具展示卡片，一眼掌握所有 AI 工具状态
+- **主面板**：默认双列卡片，可在「设置 → 界面」改成单列。顶部合计显示所有工具的总 Token、平均首字延迟（TTFT）和平均输出速度；每张工具卡显示该工具的 Token、TTFT、速度，按模型列出 TTFT、速度和花费，并附额度条。
+- **时间范围**：今日、昨日、本周、上周、本月、本年。
+- **菜单栏**：额度数字旁显示对应工具标志，可选白色或彩色，三档信息量。
+- **成本估算**：按 API 定价估算（不是订阅费），每天自动核对模型价格，可用 `pricing_overrides.json` 覆盖，详见[自动价格核对](docs/automatic-pricing.md)。
+- **明细窗口**：模型用量、项目排行、活跃热力图。
+- **多设备同步**：多台 Mac 和 Windows 采集器把快照发到自建 HTTPS 服务，Mac 上可查看全部设备或仅本机。
+- **自动更新**：启动时和每 6 小时检查 GitHub Releases，有新版时主面板标题旁出现升级按钮，点一下即可安装并重启。
+- **其他**：防休眠、久坐提醒。
 
-### 成本估算
-- 基于 API 实际定价估算成本（非订阅费用）
-- 后台每天更新 OpenRouter 模型目录，并核对 OpenAI 官网 Standard 价格；发现缺价模型时提前检查，Mac / Windows 共用
-- DeepSeek Harness 官方路由按请求时间使用工作日北京时间潮汐价格；OpenRouter 等其他路由仍按价格表计算
-- 核对结果保留来源与时间；价格变化后重算缓存费用，不清除 Token 历史，失败时继续使用上次有效价格
-- 本地价格覆盖（`pricing_overrides.json`），自定义值仍优先；安装时复制的内置默认值会跟随官方核价更新
-- 未知模型沿用同档位上一版或已有兜底价，Codex 模型明细会标明估算参照；详见[自动价格核对](docs/automatic-pricing.md)
+核心统计都在本机读取日志完成。额度查询复用各工具在本机已有的登录态；Antigravity 额度只连接本机已运行客户端的 language server，不会写入同步快照。
 
-### 数据面板
-- 每日成本折线图
-- 每周热力图
-- 工具用量占比分析
+## 安装
 
-### 时间维度
-- 今天 / 昨天 / 本周 / 上周 / 本月 / 今年
-- 随时切换，对比不同时段用量趋势
+1. 从 [Releases](https://github.com/pepsile/meterly/releases/latest) 下载 `Meterly-vX.Y.Z.dmg`，把 Meterly 拖进「应用程序」。
+2. 第一次打开时 macOS 会拦截：Meterly 用的是自签名证书，没有经过 Apple 公证。到「系统设置 → 隐私与安全性」，在页面底部点「仍要打开」。
+3. 之后的版本在 App 里点升级即可，不用再手动下载。
 
-### 项目追踪
-- 按项目维度查看 Claude Code / Codex / Pi / OpenCode / DeepSeek Harness 用量
-- 了解每个项目消耗了多少 Token 和成本
+Meterly 沿用原版的应用标识 `com.tokei.app` 和数据目录 `~/.tokei`，安装前请先退出并删除旧的 Tokei.app，历史数据会保留。
 
-### 多设备同步
-- 多台 Mac 和 Windows 采集器可通过同一个自建 HTTPS 服务同步。
-- 每台设备保留一份最新快照，Mac 端可汇总展示；自动同步间隔可选 1、5 或 15 分钟。
+## 多设备同步
 
-### 年度回顾（Wrapped）
-- 回顾你一整年的 AI 编程旅程
-- 总用量、总成本、高峰日、工具偏好等统计
+**macOS**：在「设置 → 多设备同步」填写服务器地址和访问密钥，点「保存」或「同步」。自动同步间隔可选 1、5 或 15 分钟。
 
-### 久坐提醒
-- 感知空闲状态，智能提醒休息
-- 可自定义间隔时间
-
-### 隐私优先
-- 核心 Token、成本和项目统计均在本机完成，开启同步后，采集器会把快照发往设置中指定的服务
-- Codex 额度使用本机 Codex 登录态读取官方接口；重置卡每天最多自动查询一次
-- Antigravity 额度只连接已运行客户端的 `127.0.0.1` language server，不会自动启动客户端；CSRF 凭据取自进程环境或 IDE 的 `daemon/ls_*.json`、`daemon/hub_*.json`，端口已失效的旧凭据会被丢弃；接口提供 Gemini 4 Argon 独立周额度时单独展示，与原有 Gemini 共享额度分开
-- Antigravity 的额度与账号标签只保存在本机缓存，不写入多设备同步快照
-- 模型价格表可自动或手动更新。
-
-## 快速开始
-
-在本仓库构建 macOS 应用：
-
-```bash
-cd Tokei
-TOKEI_LOCAL_BUILD=1 TOKEI_ARCHS=arm64 bash package.sh
-open Meterly.app
-```
-
-`package.sh` 默认构建 Apple Silicon 和 Intel 通用包。它优先使用 `TOKEI_CODESIGN_IDENTITY` 指定的身份，其次使用本机的 Meterly Release 证书，最后使用 ad-hoc 签名。Meterly 沿用 `com.tokei.app` 和 `~/.tokei` 中的本地历史。
-
-正式版可从 [GitHub Releases](https://github.com/pepsile/meterly/releases) 下载。应用启动时及每 6 小时检查一次，有新版时可点击主面板的升级按钮，也可在「设置 → 版本与更新」里检查。本地验证版仅在手动点击时检查。此前的 Meterly 构建需要手动安装一次包含更新器的版本。
-
-## 发布 macOS 版本
-
-修改 `Tokei/Sources/Tokei/AppVersion.swift` 的 `releaseTag`，将提交合入 `origin/main`。在与远端一致、工作区干净的提交上运行 `./release.sh`。脚本只创建并推送版本标签，GitHub Actions 会运行测试、使用 Meterly Release 证书签名、打包 `Meterly-vX.Y.Z.dmg`，并在核对 GitHub 返回的 SHA-256 后发布。需要重新运行时，可以在 Actions 中选择对应版本标签手动触发。
-
-发布工作流使用仓库的 `MACOS_SIGNING_P12`（Base64 编码）和 `MACOS_SIGNING_P12_PASSWORD`。安装更新前，应用会校验 DMG 的 SHA-256 和应用签名中的证书指纹。
-
-## 多设备同步配置
-
-**macOS** 在「设置 → 多设备同步」开启同步，填写服务器地址和访问密钥，选择「保存」或「同步」。已有密钥仅显示「已保存」。切换服务时沿用原设备名；旧的同步间隔会回落到 5 分钟。
-
-**Windows** 在仓库根目录运行 `scripts/windows/build-bundle.sh`，生成 `.build/Meterly-Windows-Collector.zip`。在目标机器解压完整 ZIP，确认 Python 3.10 或以上版本包含 `pythonw.exe`。以日常使用 AI 工具的 Windows 账户打开 PowerShell，在解压目录运行：
+**Windows**：在仓库根目录运行 `scripts/windows/build-bundle.sh`，生成 `.build/Meterly-Windows-Collector.zip`。在 Windows 上解压，确认已安装 Python 3.10 或以上版本（需包含 `pythonw.exe`），然后用日常使用 AI 工具的账户在解压目录运行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-collector.ps1
 ```
 
-按提示输入同步密钥。默认地址为 `https://sync.tinydocklab.top`，设备名为 `Windows`。安装器会显示首次同步结果，并在该账户登录期间每 5 分钟静默采集。另一个同步服务可用 `-SyncUrl` 指定。如果仍运行旧 Tokei Windows，请退出并卸载旧版，避免继续推送旧仓库。用同一条安装命令加 `-Uninstall` 卸载采集器。
+按提示输入同步密钥。默认服务器为 `https://sync.tinydocklab.top`，设备名为 `Windows`，可用 `-SyncUrl` 指定其他服务器。采集器在登录期间每 5 分钟静默运行一次；加 `-Uninstall` 可卸载。
 
-**其他无界面设备** 可用同一份 `usage.30s.py`、`pricing.json` 和 `pricing_overrides.json`。在 `~/.tokei/config.json` 中设置 `sync_url`、`device_id` 和可选的 `sync_dir`，通过 `METERLY_SYNC_TOKEN` 或仅当前用户可读的 `~/.tokei/sync-token` 提供密钥，然后定时执行 `python3 usage.30s.py --sync`。如果以前设置过 Git 同步计划任务，迁移后应停用旧任务。
+**其他无界面设备**：使用同一份 `usage.30s.py`、`pricing.json` 和 `pricing_overrides.json`。在 `~/.tokei/config.json` 中设置 `sync_url`、`device_id`，通过环境变量 `METERLY_SYNC_TOKEN` 或仅当前用户可读的 `~/.tokei/sync-token` 提供密钥，再定时执行 `python3 usage.30s.py --sync`。
+
+同步服务端的代码和部署方法见 [server/README.md](server/README.md)。
 
 ## 数据来源
-
-核心 Token、成本和项目统计来自 **本地日志文件**。额度查询使用对应工具已有的本机登录态；需联网的额度功能会在下表标明。
 
 | 工具 | 日志路径 |
 |------|----------|
@@ -137,166 +81,61 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-collector.ps1
 | Codex CLI | `~/.codex/sessions/YYYY/MM/DD/*.jsonl` |
 | Gemini / Antigravity CLI | `~/.gemini/antigravity-cli/conversations/*.db`、`~/.gemini/gemini-cli/conversations/*.json`、`${T3CODE_HOME:-~/.t3}/userdata/providers/antigravity/*/antigravity-acp/conversations/*.db` |
 | Pi Coding Agent CLI | `~/.pi/agent/sessions/<project>/*.jsonl` |
-| DeepSeek Harness | `~/.dsh/sessions/**/session.jsonl.zstd`（优先 App 解压缓存；无缓存平台由采集器直接流式解压） |
+| DeepSeek Harness | `~/.dsh/sessions/**/session.jsonl.zstd` |
 | OpenCode | `~/.local/share/opencode/opencode.db`，旧版回退 `storage/message/` |
 | ZCode | `~/.zcode/cli/db/db.sqlite` |
 
-## 对比 CodexBar
+计算口径见 [CALCULATION.md](CALCULATION.md)。
 
-| 功能 | Tokei | [CodexBar](https://github.com/steipete/CodexBar) |
-|------|:-----:|:---------:|
-| 支持工具 | 7 | 40+ |
-| Token 级用量分析 | ✅ | — |
-| 成本估算（317 模型） | ✅ | 部分 |
-| 数据面板（图表 + 热力图） | ✅ | — |
-| 多时间维度 | 6 个 | — |
-| 项目级追踪 | ✅ | — |
-| 多设备同步 | ✅ | — |
-| 年度回顾 | ✅ | — |
-| 防休眠 / 久坐提醒 | ✅ | — |
-| 需要联网 | 仅额度查询、更新等功能 | 是 |
-| 需要登录 | 核心统计否；外部额度卡复用已有登录态 | 是 |
-| 数据来源 | 本地日志为主；可选额度 API | 远程 API |
+## 开发
 
-> CodexBar 在提供商覆盖和配额可见性上表现出色。Tokei 更深入——核心 Token 分析、成本趋势、项目维度拆分与跨设备同步仍以本地日志为主；外部额度卡按需复用现有登录态。
+不需要完整的 Xcode，装好 Command Line Tools 即可：
+
+```bash
+cd Tokei
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build
+TOKEI_LOCAL_BUILD=1 TOKEI_ARCHS=arm64 ./package.sh   # 打出本地验证版 Meterly.app
+```
+
+运行测试：
+
+```bash
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk \
+  uv run --no-project --with pytest python -m pytest tests -q
+```
+
+改界面先改 [design/meterly-ui.html](design/meterly-ui.html) 原型，确认后再改 SwiftUI，流程见 [design/README.md](design/README.md)。App 图标的源文件是 [design/app-icon.svg](design/app-icon.svg)。
+
+## 发布新版本
+
+1. 修改 `Tokei/Sources/Tokei/AppVersion.swift` 里的 `releaseTag`，提交并推送到 `main`。
+2. 在与远端一致、工作区干净的状态下运行 `./release.sh`。它只负责打版本标签并推送。
+3. GitHub Actions 随后运行测试，用 Meterly Release 证书签名，打包 `Meterly-vX.Y.Z.dmg`，核对 SHA-256 后发布到 Releases。
+
+签名证书存在仓库 Secrets（`MACOS_SIGNING_P12`、`MACOS_SIGNING_P12_PASSWORD`）里。App 安装更新前会校验安装包的 SHA-256 和签名证书指纹，不是这张证书签的包一律拒绝。
 
 ## 更新日志
 
+### 未发布
+
+- 新的 App 图标：小写 m 的两个拱是两只表盘。
+
 ### v1.1.0
 
-- Meterly 首次发布。主面板和设置支持从 GitHub 检查并安装更新。
+Meterly 首个版本，相对上游 Tokei v1.0.56：
 
-- fix(antigravity): 兼容新版会话库把生成时间迁移到 `steps.metadata` 后的 Token 解析
-- feat(antigravity): 在现有 Gemini / Antigravity 卡片中读取本机 language server 额度
-- privacy: 外部 Provider 默认关闭，API Key 存入 macOS Keychain，账号额度不进入 Git 同步快照
-- feat(sync): 多设备同步时采用其他设备的 Claude 额度（本机读不到时用 peer 的，两边都有取更新的一份，按当前时间重算过期标记）
+- 只保留 7 款工具：Claude Code、Codex、Gemini / Antigravity、ZCode、Pi、DeepSeek Harness、OpenCode。
+- 重做主面板：彩色工具卡片，突出 Token、首字延迟和输出速度；合计区显示总 Token，不再显示总成本。
+- 菜单栏额度数字旁显示对应工具标志。
+- 多设备同步从 Git 仓库改为自建 HTTPS 服务，同步从约半小时缩短到分钟级。
+- Windows 版改为只采集、不显示界面的后台采集器。
+- 改为从本仓库的 GitHub Releases 自动更新，安装前校验签名证书；移除上游的更新服务和使用统计上报。
+- 修复：Antigravity 输出速度把思考 Token 也算进去（上游只算回复，速度偏低约 3–4 倍）；Claude CLI 登录续期后额度不再卡在旧值，套餐变更时切分额度周期。
 
-### v1.0.19
+更早的版本记录见上游 [cclank/tokei](https://github.com/cclank/tokei/releases)。
 
-- feat: Codex 卡片显示可用重置卡数量、最近到期时间及完整北京时间列表
-- feat: 新增最近 7 天额度历史轨迹，每分钟记录一次本地快照
-- fix: Codex 额度活动基线跨扫描间隙保持稳定，事件缓存拆分后刷新性能更平稳
-- privacy: 重置卡仅缓存数量和到期时间；按天或最近一张到期后更新，未登录及接口失败静默降级
+## 许可
 
-#### 社区贡献
+MIT。原始代码来自 [cclank/tokei](https://github.com/cclank/tokei)。
 
-- [**AMortalsOdyssey**](https://github.com/AMortalsOdyssey)：贡献 [额度历史轨迹 #37](https://github.com/cclank/tokei/pull/37)
-
-### v1.0.16
-- chore: 自动检查更新频率从 24 小时缩短为 6 小时
-
-### v1.0.15
-
-本版本吸收了 **12 个社区 PR** 的贡献，并完成了一轮安全、同步与性能加固。
-
-- feat: 新增 ZCode 和 Oh My Pi 的真实 Token 数据采集
-- feat: Codex 支持按真实模型统计，兼容新版 Gemini CLI、OpenCode SQLite和 Windows 日志路径
-- fix: 修正 Codex 分叉会话重复累计、Claude Code 用量少算
-- fix: 自动同步调整为每 30 分钟，增强多设备同时提交时的 Git 同步可靠性
-- security: 更新包增加域名白名单、SHA-256 校验、随机临时目录和安装失败回滚
-- perf: 优化刷新缓存、SQLite 数据读取、数据面板预热及菜单栏紧凑布局
-
-#### 社区贡献
-
-- [**Orime**](https://github.com/orime)：修复 [Codex 分叉会话重复统计 #24](https://github.com/cclank/tokei/pull/24)
-- [**Vuri**](https://github.com/vurihuang)：补充 [Oh My Pi 数据采集 #21](https://github.com/cclank/tokei/pull/21)
-- [**yanglinzhen**](https://github.com/yanglinzhen1022)：修复 [新版 Gemini CLI 统计 #14](https://github.com/cclank/tokei/pull/14)
-- [**阿**](https://github.com/proffitteoy)：贡献 [Windows 日志路径发现 #11](https://github.com/cclank/tokei/pull/11)
-
-### v1.0.13
-- feat: 各工具 token 按小时追踪（hours/day_hours），扩展作息分析维度
-- feat: 菜单栏新增 6 种可即时切换并持久保存的图标样式（含自绘星轨）
-- feat: 菜单栏新增双额度、单额度和仅图标模式，兼顾信息量与占用宽度
-- feat: 自绘 Tokei 菜单栏标记和额度刻度环，移除重复时钟与通用符号
-- fix: 恢复合并中误删的 _recalc_costs（本地价格表重算，防 GLM 等价格回退）
-
-### v1.0.12
-- feat: 开机自启动（设置页「登录时启动」开关）
-- fix: Codex token 快照去重，避免重复累计
-
-### v1.0.11
-- fix: Codex 跨 rollout 去重，避免子代理和分叉任务重复累计父任务 Token
-
-### v1.0.10
-- fix: Codex 实时配额抓取（plan / 周配额 / 重置时间）
-- fix: Codex 按时长检测配额窗口，跳过重复 token 快照
-- fix: 多设备同步稳定性
-
-### v1.0.9
-- fix: 多设备同步按日期边界对齐，修正跨设备采集时差导致的 range 串台
-
-### v1.0.8
-- feat: 点击模型行展开详情（输入/输出/缓存读写/命中率/单价）
-- feat: 回顾新增「Loop Engineering !!」「Loop滴神」成就（连续 24/7 活跃）
-- fix: GLM 5.2 价格映射修复（不再按 Opus 价计算）
-- fix: 同步数据成本自动修正（本地价格表重算对端模型成本）
-
-### v1.0.7
-
-### v1.0.6
-- perf: 脚本性能优化 10 倍（6.5s→0.6s），CPU 占用从 ~22% 降至 ~1%
-- fix: 首次加载失败自动重试 3 次，不再直接显示错误
-- fix: Python 路径探测，解决 GUI 应用 PATH 缺失问题
-
-### v1.0.5
-- fix: 彻底消除外部 zstd 二进制依赖，根治 Gatekeeper 拦截问题
-- fix: Swift 内置 CZstd 解压修复（帧边界精确定位）
-- feat: 设置关闭工具卡片后菜单栏同步隐藏对应额度
-- feat: 设置页手动检查更新按钮
-- fix: 移除过时的 zstd 安装提示
-
-### v1.0.4
-- feat: 回顾支持时间周期筛选（今日/本周/本月/今年/全部），模型用量联动
-- feat: 新增「永动机」成就（24h 全时段活跃）
-- fix: 成就命名优化（俱乐部→先生）
-- fix: Claude 额度条缺失时显示 zstd 安装提示
-
-### v1.0.3
-- feat: 主页顶部动态升级按钮，有新版本自动显示，一键升级
-- feat: 24 小时自动检查更新
-- feat: 品牌升级「時計」→「知度」(Token + Insight = Tokei)
-- fix: Claude Desktop 配额条不显示（zstd 路径发现 + 二进制打包）
-- fix: 下载超时保护（5 分钟）+ 失败自动恢复
-
-### v1.0.2
-- feat: 久坐提醒语音播报
-- feat: 按模型显示 token 总量 + 缓存命中率
-- feat: 设置页 GitHub 链接按钮
-- fix: 菜单栏无配额时兜底显示今日总 token 或品牌图标
-- fix: 3 处文件句柄泄漏（Claude/Gemini/Pi 扫描）
-- fix: OpenCode 成本纳入每日汇总
-
-### v1.0.1
-- fix: Claude Code 按 message ID 去重，修复重复计数问题
-- fix: Claude Code 扫描 subagent/workflow 日志（之前遗漏）
-- fix: Codex 额度过期后自动归零，解决刷新不及时问题
-- feat: 设置页增加「检查更新」按钮 + "已是最新"反馈
-- fix: 应用内自动更新支持
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#cclank/tokei&Date">
-    <img src="https://api.star-history.com/svg?repos=cclank/tokei&type=Date" width="600" alt="Star History Chart">
-  </a>
-</p>
-
----
-
-<a id="english"></a>
-
-## English
-
-Meterly is a **macOS menu bar app** that tracks usage, cost, and quotas across **seven AI coding tools** in real-time. Usage analytics are local-first; optional quota cards reuse an existing local sign-in.
-
-**Features:** Real-time monitoring (30s refresh, two menu bar styles, three density modes) · Cost estimation (317 models, OpenRouter pricing) · Dashboard (daily chart, weekly heatmap) · Time ranges (today/week/month/year) · Project-level tracking · HTTPS snapshot sync (Mac and Windows collector) · Annual Wrapped · Keep awake · Sit reminder · Privacy-first (local usage logs, explicit quota controls) · [Compare with CodexBar](https://tokei.lanshuagent.com#compare)
-
-**Supported tools:** Claude Code, Codex CLI, Gemini / Antigravity, Pi, OpenCode, ZCode, DeepSeek Harness
-
-For full documentation, visit [tokei.lanshuagent.com](https://tokei.lanshuagent.com).
-
-## License
-
-MIT
-
-菜单栏供应商图形取自 [Simple Icons](https://github.com/simple-icons/simple-icons)，图形资源按 [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) 提供。
+菜单栏工具图形取自 [Simple Icons](https://github.com/simple-icons/simple-icons)，按 [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) 提供。

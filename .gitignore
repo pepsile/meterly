@@ -12,3 +12,6 @@ Tokei-feature/
 
 # Local API credentials
 .env.local
+
+# README screenshots are committed on purpose.
+!docs/images/*.png
