@@ -22,40 +22,153 @@ enum PanelPreview {
         QuotaDetailRepository.fixtureMode = true
         OffscreenRender.suppressTips = true
         L10n.forcedLanguage = .zh
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let fixtures = FileManager.default.temporaryDirectory
+            .appendingPathComponent("meterly-preview-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: fixtures, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: fixtures) }
+        let now = Int(Date().timeIntervalSince1970)
+        let quotaFixture = fixtures.appendingPathComponent("quota-detail.json")
+        try JSONEncoder().encode(quotaDetail(now: now)).write(to: quotaFixture)
+        QuotaDetailRepository.fixtureURL = quotaFixture
         Updater.shared.showAvailableUpdateForPreview()
 
         let defaults = UserDefaults(suiteName: "com.tokei.panel-preview.\(UUID())")!
-        defaults.register(defaults: ["syncEnabled": true, "showAllDevices": true])
-        let store = Store(offline: true, defaults: defaults)
-        let now = Int(Date().timeIntervalSince1970)
+        defaults.register(defaults: ["syncEnabled": true, "showAllDevices": true,
+                                     "deviceName": "Preview Mac", "sitReminderOn": true])
+        let store = Store(offline: true, defaults: defaults, quotaHistoryURL: fixtures.appendingPathComponent("quota-history.json"))
         let usage = try fixture(now: now)
-        store.usage = usage
+        let dashboard = dashboardFixture(now: now)
         store.localUsage = usage
         store.allDevicesUsage = usage
-        store.peers = ["Preview A", "Preview B"].map {
-            PeerDevice(deviceId: $0, lastSync: Date(timeIntervalSince1970: Double(now)),
+        store.peers = ["Preview Home", "Preview Office"].enumerated().map { index, name in
+            PeerDevice(deviceId: name, lastSync: Date(timeIntervalSince1970: Double(now - (index + 1) * 120)),
                        usage: usage, rangeBounds: [:])
         }
+        store.applyDisplayMode(updateStatusTitle: false)
         store.lastUpdated = L("更新 %@", "14:28")
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        store.syncSucceeded = true
+        store.syncStatus = L("同步设置已保存")
+        seedHistory(store.quotaHistory, now: now)
+        defer { store.quotaHistory.flushPendingWrites() }
 
-        for layout in MainPanelLayout.allCases {
-            for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            for layout in MainPanelLayout.allCases {
                 let content = PanelView(store: store, scrollable: false, layoutOverride: layout)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
                 let renderer = ImageRenderer(content: content)
                 renderer.scale = 2
-                guard let image = renderer.cgImage,
-                      let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-                    throw CocoaError(.fileWriteUnknown)
-                }
-                let url = output.appendingPathComponent("panel-\(layout.rawValue)-\(name).png")
-                try png.write(to: url, options: .atomic)
-                print(url.path)
+                guard let image = renderer.cgImage else { throw CocoaError(.fileWriteUnknown) }
+                try write(NSBitmapImageRep(cgImage: image), to: output, name: "panel-\(layout.rawValue)-\(name)")
+            }
+            for pane in DashboardView.Pane.allCases {
+                let content = DashboardView(
+                    store: store, pane: pane, fixture: dashboard, projectFixture: projectFixture(now: now))
+                    .defaultAppStorage(defaults)
+                    .environment(\.colorScheme, scheme)
+                try renderWindow(content, size: CGSize(width: 920, height: 680), scheme: scheme,
+                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
+            }
+            for tab in SettingsView.Tab.allCases {
+                let content = SettingsView(store: store, tab: tab, preview: true)
+                    .defaultAppStorage(defaults)
+                    .environment(\.colorScheme, scheme)
+                try renderWindow(content, size: CGSize(width: 620, height: 620), scheme: scheme,
+                                 to: output, name: "settings-\(tab.rawValue)-\(name)")
             }
         }
         try renderMenuBarMarks(to: output.appendingPathComponent("menubar-marks.png"))
+    }
+
+    @MainActor
+    private static func renderWindow<Content: View>(
+        _ content: Content, size: CGSize, scheme: ColorScheme, to output: URL, name: String
+    ) throws {
+        // AppKit-backed controls need a hosting view for accurate offscreen drawing.
+        let window = MeterlyWindow.make(title: name, size: size, minimum: size, content: content)
+        window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        guard let frameView = window.contentView?.superview else { throw CocoaError(.fileWriteUnknown) }
+        frameView.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.03))
+        frameView.layoutSubtreeIfNeeded()
+        guard let bitmap = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        frameView.cacheDisplay(in: frameView.bounds, to: bitmap)
+        try write(bitmap, to: output, name: name)
+        window.orderOut(nil)
+    }
+
+    private static func write(_ bitmap: NSBitmapImageRep, to output: URL, name: String) throws {
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let url = output.appendingPathComponent(name + ".png")
+        try png.write(to: url, options: .atomic)
+        print(url.path)
+    }
+
+    private static func dashboardFixture(now: Int) -> DashboardPayload {
+        let today = Date(timeIntervalSince1970: Double(now))
+        let levels = [23, 49, 29, 18, 0, 52, 79, 37, 89, 26, 24, 61, 17, 57, 0, 43, 0]
+        let daily = (0..<91).reversed().compactMap { offset -> DailyCost? in
+            guard let day = Calendar.current.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let amount = Double(levels[offset % levels.count])
+            return DailyCost(date: dayKey(day), claude: amount * 0.24, codex: amount * 0.67,
+                             gemini: amount * 0.05, pi: amount * 0.04, total: amount,
+                             c_in: Int(amount * 17_000), c_out: Int(amount * 4_400),
+                             x_in: Int(amount * 36_000), x_out: Int(amount * 3_200),
+                             p_in: Int(amount * 8_000), tokens: Int(amount * 68_600))
+        }
+        return DashboardPayload(daily: daily, models: [], wrapped: WrappedData())
+    }
+
+    private static func projectFixture(now: Int) -> [TrailProject] {
+        let today = Date(timeIntervalSince1970: Double(now))
+        return ["meterly", "sync-dashboard", "workbench", "collector", "daily-report", "dotfiles"]
+            .enumerated().map { index, name in
+                let day = Calendar.current.date(byAdding: .day, value: -[0, 0, 1, 5, 13, 18][index], to: today) ?? today
+                return TrailProject(path: "~/work/" + name, name: name, last_active: dayKey(day),
+                                    sessions: 30 - index * 4, tokens: 204_500_000 / (index + 1),
+                                    cost: 524.80 / Double(index + 1),
+                                    top_model: index.isMultiple(of: 2) ? "GPT-5.6 Sol" : "Claude Opus 4.7",
+                                    tools: index.isMultiple(of: 2) ? ["codex", "claude"] : ["pi", "gemini"],
+                                    ports: index == 0 ? [5173] : index == 2 ? [3000, 4000] : nil)
+            }
+    }
+
+    private static func dayKey(_ day: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: day)
+    }
+
+    private static func quotaDetail(now: Int) -> QuotaDetailPayload {
+        let duration = 7 * 24 * 3_600
+        let end = now + 4 * 24 * 3_600
+        let cycles = (0..<5).flatMap { index -> [QuotaCycle] in
+            ["claude", "codex"].map { tool in
+                QuotaCycle(tool: tool, window: "week", start: end - (index + 1) * duration,
+                           end: end - index * duration, used_pct: index == 0 ? 17 : Double(55 + index * 8),
+                           tokens: 61_200_000 + index * 23_000_000, cost: 78.40 + Double(index) * 32,
+                           devices: ["本机": 38_400_000, "Preview Home": 15_600_000, "Preview Office": 7_200_000], // l10n-ignore
+                           approx: false, current: index == 0)
+            }
+        }
+        return QuotaDetailPayload(daily: [], cycles: cycles,
+                                  devices: ["本机", "Preview Home", "Preview Office"], missing: [], now: now) // l10n-ignore
+    }
+
+    private static func seedHistory(_ history: QuotaHistoryStore, now: Int) {
+        for step in (0...24).reversed() {
+            let date = Date(timeIntervalSince1970: Double(now - step * 3_600))
+            let used = Double(24 - step)
+            history.record(QuotaCapture(claudeFiveHourRemaining: 100 - (used.truncatingRemainder(dividingBy: 12) * 4),
+                                        claudeWeekRemaining: 100 - used * 0.7,
+                                        claudeFableWeekRemaining: 100 - used * 0.9,
+                                        codexWeekRemaining: 100 - used * 1.2), at: date)
+        }
     }
 
     /// Menu bar glyphs at 8x on light and dark bars: monochrome, coloured, and with the keep-awake dot.
@@ -151,11 +264,11 @@ enum PanelPreview {
                      "models": ["DeepSeek V4 Flash": ["tps": 63.1, "n": 25, "en": 25]]],
         ]
         let windows: [JSON] = [
-            ["id": "gemini-weekly", "title": "Gemini | 周", "used_pct": 38, "reset": now + 249000], // l10n-ignore
-            ["id": "gemini-5h", "title": "Gemini | 5h", "used_pct": 78, "reset": now + 4500],
-            ["id": "claude-gpt-weekly", "title": "Claude / GPT-OSS | 周", "used_pct": 74, "reset": now + 529000], // l10n-ignore
-            ["id": "claude-gpt-5h", "title": "Claude / GPT-OSS | 5h", "used_pct": 90, "reset": now - 120],
-            ["id": "gemini-argon-weekly", "title": "Gemini Argon | 周", "used_pct": 5, "reset": now + 249000], // l10n-ignore
+            ["id": "antigravity-gemini-weekly", "title": "Gemini | 周", "usage_known": true, "used_pct": 38, "reset": now + 249000], // l10n-ignore
+            ["id": "antigravity-gemini-5h", "title": "Gemini | 5h", "usage_known": true, "used_pct": 78, "reset": now + 4500],
+            ["id": "antigravity-3p-weekly", "title": "Claude / GPT-OSS | 周", "usage_known": true, "used_pct": 74, "reset": now + 529000], // l10n-ignore
+            ["id": "antigravity-3p-5h", "title": "Claude / GPT-OSS | 5h", "usage_known": true, "used_pct": 90, "reset": now - 120],
+            ["id": "antigravity-gemini-argon-weekly", "title": "Gemini Argon | 周", "usage_known": true, "used_pct": 5, "reset": now + 249000], // l10n-ignore
         ]
         let snapshot: JSON = [
             "claude": [
