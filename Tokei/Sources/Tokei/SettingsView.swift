@@ -21,6 +21,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     let tab: Tab
     var preview = false
+    let onRunDiagnostics: () -> Void
 
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
@@ -72,20 +73,27 @@ struct SettingsView: View {
     @State private var revealSyncToken = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                switch tab {
-                case .general:
-                    generalSettings
-                case .tools:
-                    toolSettings
-                case .menubar:
-                    menuBarSettings
-                case .sync:
-                    syncSettings
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    switch tab {
+                    case .general:
+                        generalSettings
+                    case .tools:
+                        toolSettings
+                    case .menubar:
+                        menuBarSettings
+                    case .sync:
+                        syncSettings
+                    }
+                }
+                .padding(.bottom, 2)
+            }
+            .onAppear {
+                if preview && tab == .general {
+                    reader.scrollTo("maintenance", anchor: .bottom)
                 }
             }
-            .padding(.bottom, 2)
         }
         .id(tab)
         .font(.system(size: Theme.fontSize(13)))
@@ -189,7 +197,12 @@ struct SettingsView: View {
                     updateControl
                 }
                 .help(Updater.isLocalBuild ? L("本地验证版不自动检查，可手动检查") : L("启动时自动检查，也可在这里手动检查"))
+                rule
+                formRow(L("采集与额度诊断")) {
+                    settingsActionButton(title: L("运行诊断"), action: onRunDiagnostics)
+                }
             }
+            .id("maintenance")
         }
     }
 

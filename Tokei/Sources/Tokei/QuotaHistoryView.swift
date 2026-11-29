@@ -557,16 +557,58 @@ struct QuotaHistoryView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 9) {
-            Picker(L("工具"), selection: $tool) {
-                ForEach(QuotaHistoryTool.allCases) { item in
-                    Text(item.rawValue).tag(item)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                toolChips
+                Spacer(minLength: 10)
+                rangeControls
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .fixedSize()
+            VStack(alignment: .leading, spacing: 10) {
+                toolChips
+                rangeControls.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    private var toolChips: some View {
+        HStack(spacing: 6) {
+            ForEach(QuotaHistoryTool.allCases) { item in
+                let selected = item == tool
+                let shape = RoundedRectangle(cornerRadius: 9)
+                Button {
+                    tool = item
+                } label: {
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(item.tint.opacity(selected ? 1 : 0.55))
+                            .frame(width: 7, height: 7)
+                        Text(item.rawValue)
+                            .font(.system(size: Theme.fontSize(13), weight: selected ? .semibold : .medium))
+                            .foregroundStyle(selected ? palette.primary : palette.secondary)
+                    }
+                    .padding(.leading, 12)
+                    .padding(.trailing, 14)
+                    .frame(height: 32)
+                    .background(selected ? palette.surface : palette.sunken, in: shape)
+                    .overlay {
+                        if selected {
+                            shape.fill(item.tint.opacity(0.13))
+                            shape.strokeBorder(item.tint.opacity(0.4), lineWidth: 1)
+                        }
+                    }
+                    .contentShape(shape)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("工具"))
+    }
+
+    private var rangeControls: some View {
+        HStack(spacing: 8) {
             if tool == .antigravity {
                 Picker("Antigravity", selection: $antigravityWindow) {
                     ForEach(AntigravityHistoryWindow.allCases) { window in Text(L(window.title)).tag(window) }
@@ -575,15 +617,10 @@ struct QuotaHistoryView: View {
                 .controlSize(.small)
                 .fixedSize()
             }
-            Spacer(minLength: 0)
-            Picker(L("时间范围"), selection: $span) {
-                ForEach(availableSpans) { item in Text(item.label).tag(item) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .fixedSize()
+            SegmentedTabs(selection: $span, items: availableSpans, style: .wide, title: \.label)
+                .accessibilityLabel(L("时间范围"))
         }
+        .fixedSize()
     }
 
     private func quotaChart(_ frame: QuotaHistoryFrame) -> some View {
