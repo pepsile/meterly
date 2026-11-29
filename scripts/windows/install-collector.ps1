@@ -41,7 +41,12 @@ foreach ($candidate in @('py', 'python')) {
     $prefix = @()
     if ($candidate -eq 'py') { $prefix = @('-3') }
     # ASCII output keeps non-ASCII profile paths intact through Windows PowerShell's native pipe.
-    $encoded = & $command.Source @prefix -c 'import base64, sys; print(base64.b64encode(sys.executable.encode("utf-8")).decode("ascii")) if sys.version_info >= (3, 10) else sys.exit(1)' 2>$null
+    # No quotes inside the code: Windows PowerShell 5.1 strips embedded double quotes from native arguments.
+    # With $ErrorActionPreference = 'Stop', 5.1 also turns any stderr line into a terminating error,
+    # so a broken candidate must be skipped here instead of aborting the install.
+    try {
+        $encoded = & $command.Source @prefix -c 'import base64, sys; print(base64.b64encode(sys.executable.encode()).decode()) if sys.version_info >= (3, 10) else sys.exit(1)' 2>$null
+    } catch { continue }
     if ($LASTEXITCODE -ne 0 -or !$encoded) { continue }
     try { $probe = $utf8.GetString([Convert]::FromBase64String([string]$encoded)) }
     catch [FormatException] { continue }
@@ -121,7 +126,8 @@ function Set-PrivateAcl([string]$Path) {
 
 function Install-File([string]$Source, [string]$Destination) {
     if ([IO.File]::Exists($Destination)) {
-        [IO.File]::Replace($Source, $Destination, $null)
+        # A plain $null reaches .NET as "" (an invalid backup path); NullString passes a real null.
+        [IO.File]::Replace($Source, $Destination, [NullString]::Value)
     } else {
         [IO.File]::Move($Source, $Destination)
     }
