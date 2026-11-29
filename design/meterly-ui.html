@@ -451,6 +451,43 @@ button {
   font-size: 11px;
 }
 
+/* Filter-level picker inside detail pages: same height as tool tabs so the row reads as one band. */
+.seg-lg { padding: 3px; border-radius: 9px; }
+.seg-lg .seg-btn {
+  height: 26px;
+  min-width: 44px;
+  padding-inline: 10px;
+  font-size: 12.5px;
+}
+
+/* Tool switcher: separate chips tinted with the tool color, so it reads as
+   "which tool" rather than another range picker. */
+.tool-tabs { display: flex; gap: 6px; }
+.tool-tab {
+  height: 32px;
+  padding-inline: 12px 14px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition-property: background-color, color, box-shadow;
+  transition-duration: 140ms;
+}
+.tool-tab .tool-dot { background: var(--tool); opacity: 0.55; }
+.tool-tab:hover { color: var(--color-text-primary); }
+.tool-tab.active {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  background: color-mix(in oklch, var(--tool) 13%, var(--color-bg-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tool) 40%, transparent);
+}
+.tool-tab.active .tool-dot { opacity: 1; }
+
 /* ========================
    VIEW 1: Menu Bar Showcase
    ======================== */
@@ -2826,7 +2863,7 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
               <button class="seg-btn active" data-dev="all">全部设备</button>
               <button class="seg-btn" data-dev="local">仅本机</button>
             </div>
-            <div class="seg seg-sm" id="dashRangeSeg">
+            <div class="seg seg-lg" id="dashRangeSeg">
               <button class="seg-btn" data-range="today">今日</button>
               <button class="seg-btn" data-range="yesterday">昨日</button>
               <button class="seg-btn" data-range="week">本周</button>
@@ -2834,19 +2871,6 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
               <button class="seg-btn active" data-range="month">本月</button>
               <button class="seg-btn" data-range="year">本年</button>
             </div>
-            <span class="toolbar-sep" aria-hidden="true"></span>
-            <button class="toolbar-btn pressable" id="btnShareImg" title="复制用量分享图">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
-              </svg>
-              <span id="btnShareImgLabel">分享图</span>
-            </button>
-            <button class="toolbar-btn pressable" id="btnRunDiag" title="运行诊断">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-              </svg>
-              <span>诊断</span>
-            </button>
           </div>
         </div>
 
@@ -3945,9 +3969,9 @@ function renderDashboard() {
   const titles = { summary: '汇总', models: '按模型', projects: '按项目', heatmap: '热力图', quota: '额度历史' };
   document.getElementById('dashToolbarTitle').textContent = titles[state.dashPane];
 
-  // Show/hide range segmented control (not relevant for heatmap/quota which have own controls)
-  document.getElementById('dashRangeSeg').style.display =
-    (state.dashPane === 'summary' || state.dashPane === 'models') ? 'inline-flex' : 'none';
+  // The toolbar only carries the range picker; other panes have their own controls, so drop the row.
+  document.getElementById('popDetailToolbar').hidden =
+    !(state.dashPane === 'summary' || state.dashPane === 'models');
 
   document.querySelectorAll('#dashRangeSeg .seg-btn').forEach(x => {
     x.classList.toggle('active', x.dataset.range === state.dashRange);
@@ -4580,9 +4604,14 @@ function renderDashQuota() {
     `;
   }).join('');
 
-  const xLabels = state.quotaSpan === '1周'
-    ? ['11-22', '11-24', '11-26', '11-28']
-    : ['00:00', '06:00', '12:00', '14:28'];
+  const xLabels = {
+    '1h': ['13:28', '13:48', '14:08', '14:28'],
+    '6h': ['08:28', '10:28', '12:28', '14:28'],
+    '24h': ['00:00', '06:00', '12:00', '14:28'],
+    '1周': ['11-22', '11-24', '11-26', '11-28'],
+    '1月': ['10-29', '11-08', '11-18', '11-28'],
+    '1年': ['2025-12', '2026-04', '2026-08', '2026-11'],
+  }[state.quotaSpan];
 
   const xTicks = xLabels.map((lbl, i) => {
     const x = padL + (i / (xLabels.length - 1)) * plotW;
@@ -4593,10 +4622,12 @@ function renderDashQuota() {
 
   pane.innerHTML = `
     <div class="filter-row">
-      <div class="seg seg-sm" id="qToolSeg">
-        <button class="seg-btn ${state.quotaTool === 'claude' ? 'active' : ''}" data-qt="claude">Claude Code</button>
-        <button class="seg-btn ${state.quotaTool === 'codex' ? 'active' : ''}" data-qt="codex">Codex</button>
-        <button class="seg-btn ${state.quotaTool === 'antigravity' ? 'active' : ''}" data-qt="antigravity">Antigravity</button>
+      <div class="tool-tabs" id="qToolSeg" role="tablist">
+        ${['claude', 'codex', 'antigravity'].map(t => `
+          <button class="tool-tab pressable ${state.quotaTool === t ? 'active' : ''}" role="tab"
+                  aria-selected="${state.quotaTool === t}" data-qt="${t}" style="--tool:${QUOTA_HISTORY_DATA[t].color};">
+            <span class="tool-dot"></span>${QUOTA_HISTORY_DATA[t].name}
+          </button>`).join('')}
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         ${state.quotaTool === 'antigravity' ? `
@@ -4606,8 +4637,8 @@ function renderDashQuota() {
             ).join('')}
           </select>
         ` : ''}
-        <div class="seg seg-sm" id="qSpanSeg">
-          ${['6h', '24h', '1周'].map(sp => `<button class="seg-btn ${state.quotaSpan === sp ? 'active' : ''}" data-qs="${sp}">${sp}</button>`).join('')}
+        <div class="seg seg-lg" id="qSpanSeg">
+          ${['1h', '6h', '24h', '1周', '1月', '1年'].map(sp => `<button class="seg-btn ${state.quotaSpan === sp ? 'active' : ''}" data-qs="${sp}">${sp}</button>`).join('')}
         </div>
       </div>
     </div>
@@ -4829,6 +4860,10 @@ function renderSettingsGeneral() {
           </div>
           <button class="mac-btn pressable" id="btnCheckUpdate">检查更新</button>
         </div>
+        <div class="form-row">
+          <div class="form-row-label"><span class="form-label">采集与额度诊断</span></div>
+          <button class="mac-btn pressable" id="btnRunDiag">运行诊断</button>
+        </div>
       </div>
     </div>
   `;
@@ -4864,6 +4899,10 @@ function renderSettingsGeneral() {
   });
   document.getElementById('btnCheckUpdate').addEventListener('click', (e) => {
     e.currentTarget.textContent = '已是最新';
+  });
+  document.getElementById('btnRunDiag').addEventListener('click', () => {
+    state.diagOpen = true;
+    renderDiagSheet();
   });
 }
 
@@ -5228,7 +5267,7 @@ document.querySelectorAll('#popDeviceSeg .seg-btn').forEach(b => {
 (function mountPopoverPages() {
   const detail = document.getElementById('popDetailPage');
   const toolbar = document.getElementById('popDetailToolbar');
-  ['dashRangeSeg', 'btnShareImg', 'btnRunDiag'].forEach(id => toolbar.appendChild(document.getElementById(id)));
+  toolbar.appendChild(document.getElementById('dashRangeSeg'));
   document.querySelectorAll('.dash-pane').forEach(p => detail.appendChild(p));
   const settings = document.getElementById('popSettingsPage');
   document.querySelectorAll('.settings-pane').forEach(p => settings.appendChild(p));
@@ -5311,27 +5350,7 @@ document.querySelectorAll('#dashDeviceSeg .seg-btn').forEach(b => {
   });
 });
 
-// Detail window toolbar: Copy Usage Share Image
-let shareBtnTimer = null;
-document.getElementById('btnShareImg').addEventListener('click', () => {
-  const btn = document.getElementById('btnShareImg');
-  const lbl = document.getElementById('btnShareImgLabel');
-  btn.classList.add('done');
-  lbl.textContent = '已复制';
-  const rangeLabel = { today: '今日', yesterday: '昨日', week: '本周', lastWeek: '上周', month: '本月', year: '本年' }[state.dashRange];
-  showWinToast(`已复制「${rangeLabel}」用量分享图到剪贴板`);
-  clearTimeout(shareBtnTimer);
-  shareBtnTimer = setTimeout(() => {
-    btn.classList.remove('done');
-    lbl.textContent = '分享图';
-  }, 1600);
-});
-
-// Detail window toolbar: Run Diagnostics
-document.getElementById('btnRunDiag').addEventListener('click', () => {
-  state.diagOpen = true;
-  renderDiagSheet();
-});
+// Diagnostics sheet (opened from Settings → 维护与版本)
 document.getElementById('btnCloseDiag').addEventListener('click', () => {
   state.diagOpen = false;
   renderDiagSheet();
