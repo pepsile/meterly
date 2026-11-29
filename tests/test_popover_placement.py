@@ -51,6 +51,7 @@ class PopoverPlacementTests(unittest.TestCase):
         app_source = (sources / "main.swift").read_text()
         panel_source = (sources / "PanelView.swift").read_text()
         dashboard_source = (sources / "DashboardView.swift").read_text()
+        settings_source = (sources / "SettingsView.swift").read_text()
 
         self.assertEqual(app_source.count("popover.show(relativeTo: "), 1)
         for old_window in ("detailWindow", "settingsWindow", "MeterlyWindow.make"):
@@ -59,8 +60,11 @@ class PopoverPlacementTests(unittest.TestCase):
         self.assertIn("height: self.panelLayout.contentSize.height", app_source)
         self.assertIn("DashboardView(store: store, pane: $detailPane", panel_source)
         self.assertIn("SettingsView(store: store, tab: settingsTab", panel_source)
-        self.assertIn("DiagnosticsView(store: store, onClose:", dashboard_source)
-        self.assertNotIn(".sheet(", dashboard_source)
+        self.assertNotIn("DiagnosticsView(", dashboard_source)
+        self.assertIn('settingsActionButton(title: L("运行诊断"), action: onRunDiagnostics)', settings_source)
+        self.assertIn("DiagnosticsView(store: store, onClose:", panel_source)
+        for source in (dashboard_source, panel_source, settings_source):
+            self.assertNotIn(".sheet(", source)
 
     def test_open_panel_follows_the_status_item_when_its_width_changes(self):
         """面板开着时在设置里切到「仅图标」，菜单栏按钮变窄、图标挪了位置，箭头却还指着原处。

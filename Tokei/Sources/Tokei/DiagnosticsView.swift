@@ -138,8 +138,21 @@ struct DiagnosticsView: View {
     }
 
     private func run() {
-        running = true
         copied = false
+        #if DEBUG
+        if Shot.isPanelPreview {
+            // Keep preview diagnostics independent of the collector and local account data.
+            completed = Date()
+            elapsed = 0.12
+            checks = [Check(title: L("采集脚本"), detail: "0.12s", state: .ok)] +
+                ["Claude Code", "Codex", "Antigravity"].map {
+                    Check(title: L("%@ 额度读数", $0), detail: "", state: .ok)
+                }
+            report = "json: ok tools: claude,codex,antigravity\nerrors: none"
+            return
+        }
+        #endif
+        running = true
         DispatchQueue.global(qos: .utility).async {
             let result = DataLoader.runScriptRaw(args: ["--json"], timeout: 8)
             let output = Self.formatDiagnostics(result)

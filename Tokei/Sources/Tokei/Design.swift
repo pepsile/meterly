@@ -266,27 +266,41 @@ struct CostHeadline: View {
 }
 
 struct SegmentedTabs<Item: Identifiable & Equatable>: View {
+    enum Style {
+        case standard, wide
+    }
+
     @Binding var selection: Item
     let items: [Item]
     let title: (Item) -> String
+    private let style: Style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @State private var highlighted: Item
     @Namespace private var ns
 
+    private var wide: Bool { style == .wide }
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
+    private var thumb: RoundedRectangle {
+        RoundedRectangle(cornerRadius: wide ? 6 : 8, style: .continuous)
+    }
     private var selectionFill: AnyShapeStyle {
-        scheme == .dark ? AnyShapeStyle(Color.white.opacity(0.14)) : AnyShapeStyle(.ultraThinMaterial)
+        if wide {
+            return AnyShapeStyle(scheme == .dark ? Color.white.opacity(0.16) : palette.control)
+        }
+        return scheme == .dark ? AnyShapeStyle(Color.white.opacity(0.14)) : AnyShapeStyle(.ultraThinMaterial)
     }
 
-    init(selection: Binding<Item>, items: [Item], title: @escaping (Item) -> String) {
+    init(selection: Binding<Item>, items: [Item], style: Style = .standard, title: @escaping (Item) -> String) {
         _selection = selection
         self.items = items
+        self.style = style
         self.title = title
         _highlighted = State(initialValue: selection.wrappedValue)
     }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: wide ? 1 : 2) {
             ForEach(items) { item in
                 let on = item == highlighted
                 Button {
@@ -300,20 +314,21 @@ struct SegmentedTabs<Item: Identifiable & Equatable>: View {
                     withTransaction(pageChange) { selection = item }
                 } label: {
                     Text(title(item))
-                        .font(.system(size: Theme.fontSize(12), weight: on ? .semibold : .regular))
-                        .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                        .font(.system(size: Theme.fontSize(wide ? 12.5 : 12),
+                                      weight: on ? .semibold : (wide ? .medium : .regular)))
+                        .foregroundStyle(labelStyle(selected: on))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
+                        .fixedSize(horizontal: wide, vertical: false)
+                        .padding(.horizontal, wide ? 10 : 0)
+                        .frame(minWidth: wide ? 44 : nil, maxWidth: wide ? nil : .infinity,
+                               minHeight: wide ? 26 : nil, maxHeight: wide ? 26 : nil)
+                        .padding(.vertical, wide ? 0 : 5)
                         .background {
                             if on {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(selectionFill)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
-                                    .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                                thumb.fill(selectionFill)
+                                    .overlay(thumb.strokeBorder(Color.primary.opacity(0.14), lineWidth: wide ? 0.5 : 1))
+                                    .shadow(color: .black.opacity(0.18), radius: wide ? 2 : 3, y: 1)
                                     .matchedGeometryEffect(id: "seg", in: ns)
                             }
                         }
@@ -325,12 +340,17 @@ struct SegmentedTabs<Item: Identifiable & Equatable>: View {
         }
         .padding(3)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.primary.opacity(0.06))
+            RoundedRectangle(cornerRadius: wide ? 9 : 11, style: .continuous)
+                .fill(wide ? palette.sunken : Color.primary.opacity(0.06))
         )
         .onChange(of: selection) { value in
             guard highlighted != value else { return }
             highlighted = value
         }
+    }
+
+    private func labelStyle(selected: Bool) -> AnyShapeStyle {
+        if wide { return AnyShapeStyle(selected ? palette.primary : palette.secondary) }
+        return selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
     }
 }

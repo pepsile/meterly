@@ -170,9 +170,6 @@ struct DashboardView: View {
     @State private var expandedModels: Set<String> = []
     @State private var heatRange = 2
     @State private var selectedCell = Self.dayKey.string(from: Date())
-    @State private var diagnostics = false
-    @State private var toast: (message: String, succeeded: Bool)?
-    @State private var toastTask: Task<Void, Never>?
     var fixture: DashboardPayload?
     var projectFixture: [TrailProject]?
 
@@ -191,7 +188,9 @@ struct DashboardView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            toolbar
+            if pane == .summary || pane == .models {
+                toolbar
+            }
             ScrollView {
                 paneContent
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,67 +198,18 @@ struct DashboardView: View {
             }
             .id(pane)
         }
-        .accessibilityHidden(diagnostics)
-        .disabled(diagnostics)
-        .overlay {
-            if diagnostics {
-                Color.black.opacity(0.28)
-                    .onTapGesture { diagnostics = false }
-                    .accessibilityHidden(true)
-                DiagnosticsView(store: store, onClose: { diagnostics = false }) {
-                    showToast(L("已复制诊断"))
-                }
-                .frame(maxWidth: 540, maxHeight: 390)
-                .padding(10)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if let toast {
-                Label(toast.message, systemImage: toast.succeeded ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .foregroundStyle(toast.succeeded ? palette.ok : palette.primary)
-                    .font(.system(size: Theme.fontSize(12), weight: .medium))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .modifier(InsetSurface(radius: 9))
-                    .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
-                    .padding(16)
-                    .allowsHitTesting(false)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
-        }
         .foregroundStyle(palette.primary)
         .font(.system(size: Theme.fontSize(13)))
         .monospacedDigit()
         .onAppear { loadDashboard() }
-        .onChange(of: pane) { _ in
-            diagnostics = false
-            loadDashboard()
-        }
+        .onChange(of: pane) { _ in loadDashboard() }
         .onChange(of: store.lastUpdated) { _ in loadDashboard() }
-        .onDisappear { toastTask?.cancel() }
     }
 
     private var toolbar: some View {
-        HStack(spacing: 8) {
-            if pane == .summary || pane == .models {
-                SegmentedTabs(selection: $range, items: RangeKey.displayCases, title: \.label)
-                    .frame(maxWidth: 270)
-                    .accessibilityLabel(L("时间范围"))
-            }
-            Spacer(minLength: 0)
-            toolbarButton(L("分享图"), icon: "square.and.arrow.up", action: share)
-                .disabled(scopedUsage == nil)
-            toolbarButton(L("诊断"), icon: "waveform.path") { diagnostics = true }
-        }
-    }
-
-    private func toolbarButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .fixedSize()
-        }
-        .buttonStyle(PopoverButtonStyle())
-        .help(title)
+        SegmentedTabs(selection: $range, items: RangeKey.displayCases, style: .wide, title: \.label)
+            .accessibilityLabel(L("时间范围"))
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -281,24 +231,6 @@ struct DashboardView: View {
 
     private func loadDashboard() {
         if fixture == nil && (pane == .summary || pane == .heatmap) { repository.load(.all) }
-    }
-
-    private func share() {
-        guard let usage = scopedUsage else { return }
-        if UsageShareImage.copyToPasteboard(usage: usage, range: range, visibility: .allVisible, updated: store.lastUpdated) {
-            showToast(L("已复制用量分享图"))
-        } else {
-            showToast(L("无法复制用量分享图"), succeeded: false)
-        }
-    }
-
-    private func showToast(_ message: String, succeeded: Bool = true) {
-        toastTask?.cancel()
-        toast = (message, succeeded)
-        toastTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            if !Task.isCancelled { toast = nil }
-        }
     }
 
     // MARK: Summary

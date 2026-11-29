@@ -11,6 +11,7 @@ struct PanelView: View {
     var dashboardFixture: DashboardPayload?
     var projectFixture: [TrailProject]?
     var preview = false
+    var previewShowsDiagnostics = false
     var initiallyExpandedCodexModel: String? = nil
     /// 一次性量尺寸的 probe 从哪个页签画起；平时的面板总是从「今日」开始。
     static var initialRange: RangeKey = .today
@@ -65,6 +66,9 @@ struct PanelView: View {
 
     private var hasMultipleDevices: Bool { store.syncEnabled && !store.peers.isEmpty }
 
+    @State private var diagnostics = false
+    @State private var diagnosticsCopyID: UUID?
+
     var body: some View {
         panel
             .frame(width: layout.page.width(cardWidth: cardLayout.width))
@@ -96,6 +100,53 @@ struct PanelView: View {
                         .background(Theme.mainPanelSurface(useLight ? .light : .dark))
                 }
             }
+            .accessibilityHidden(diagnostics)
+            .disabled(diagnostics)
+            .overlay { diagnosticsOverlay }
+            .overlay(alignment: .bottomTrailing) { diagnosticsToast }
+            .task(id: diagnosticsCopyID) {
+                guard diagnosticsCopyID != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if !Task.isCancelled { diagnosticsCopyID = nil }
+            }
+            .onAppear {
+                if preview && previewShowsDiagnostics { diagnostics = true }
+            }
+            .onChange(of: layout.page) { _ in diagnostics = false }
+    }
+
+    @ViewBuilder
+    private var diagnosticsOverlay: some View {
+        if diagnostics {
+            ZStack(alignment: .top) {
+                Color.black.opacity(0.28)
+                    .onTapGesture { diagnostics = false }
+                    .accessibilityHidden(true)
+                DiagnosticsView(store: store, onClose: { diagnostics = false }) {
+                    diagnosticsCopyID = UUID()
+                }
+                .frame(maxWidth: 420, maxHeight: 390)
+                .padding(.horizontal, 16)
+                .padding(.top, 56)
+                .padding(.bottom, 10)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var diagnosticsToast: some View {
+        if diagnosticsCopyID != nil {
+            Label(L("已复制诊断"), systemImage: "checkmark.circle.fill")
+                .foregroundStyle(PopoverPalette(scheme: colorScheme).ok)
+                .font(.system(size: Theme.fontSize(12), weight: .medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .modifier(InsetSurface(radius: 9))
+                .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+                .padding(16)
+                .allowsHitTesting(false)
+                .accessibilityAddTraits(.updatesFrequently)
+        }
     }
 
     private var panel: some View {
@@ -135,7 +186,9 @@ struct PanelView: View {
         case .detail:
             DashboardView(store: store, pane: $detailPane, fixture: dashboardFixture, projectFixture: projectFixture)
         case .settings:
-            SettingsView(store: store, tab: settingsTab, preview: preview)
+            SettingsView(store: store, tab: settingsTab, preview: preview) {
+                diagnostics = true
+            }
         }
     }
 

@@ -218,7 +218,6 @@
 "设备名" = "Nom de l'appareil";
 "设备名不合法" = "Nom d'appareil invalide";
 "设置" = "Réglages";
-"诊断" = "Diagnostics";
 "语言" = "Langue";
 "请先完成多设备同步配置" = "Veuillez d'abord terminer la configuration de la synchronisation multi-appareils";
 "读取" = "Lecture";
@@ -363,7 +362,6 @@
 "关闭" = "Fermer";
 "其他" = "Autres";
 "其他工具" = "Autres outils";
-"分享图" = "Image à partager";
 "剩 %@%%" = "%@%% restants";
 "剩余额度变化曲线" = "Évolution du quota restant";
 "卡片布局" = "Disposition des cartes";
@@ -374,7 +372,6 @@
 "工具卡片" = "Cartes d’outils";
 "已同步设备" = "Appareils synchronisés";
 "已启用 %@ / %@" = "%@ / %@ activés";
-"已复制用量分享图" = "Image d’utilisation copiée";
 "已复制诊断" = "Diagnostic copié";
 "当前范围暂无用量" = "Aucune utilisation sur cette période";
 "或在设置中开启 Claude Code CLI 额度查询。" = "Ou activez la vérification du quota CLI Claude Code dans Réglages.";
@@ -385,7 +382,6 @@
 "按速度" = "Par vitesse";
 "按项目" = "Par projet";
 "排序" = "Tri";
-"无法复制用量分享图" = "Impossible de copier l’image d’utilisation";
 "显示" = "Afficher";
 "显示方式" = "Affichage";
 "本月 %@ · %@" = "Ce mois-ci %@ · %@";
@@ -411,6 +407,7 @@
 "连续 %@ 天 · 本月 %@ 天" = "%@ jours de suite · %@ jours ce mois-ci";
 "通用" = "Général";
 "采集与额度诊断" = "Diagnostic de la collecte et des quotas";
+"运行诊断" = "Lancer le diagnostic";
 "重新诊断" = "Relancer";
 "隐藏" = "Masquer";
 "额度与提醒" = "Quotas et rappels";

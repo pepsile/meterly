@@ -85,14 +85,25 @@ enum PanelPreview {
                 try renderPanel(content, size: wideSize, scheme: scheme,
                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
             }
+            // A shorter viewport makes the maintenance scroll position visible in the preview.
+            let maintenanceSize = CGSize(width: wideSize.width, height: 460)
+            let maintenanceLayout = PanelLayoutContext(contentSize: maintenanceSize)
+            maintenanceLayout.page = .settings
+            layout.page = .settings
             for tab in SettingsView.Tab.allCases {
-                layout.page = .settings
-                let content = PanelView(store: store, layout: layout, settingsTab: tab, preview: true)
+                let tabLayout = tab == .general ? maintenanceLayout : layout
+                let content = PanelView(store: store, layout: tabLayout, settingsTab: tab, preview: true)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
-                try renderPanel(content, size: wideSize, scheme: scheme,
+                try renderPanel(content, size: tab == .general ? maintenanceSize : wideSize, scheme: scheme,
                                 to: output, name: "settings-\(tab.rawValue)-\(name)")
             }
+            let diagnostics = PanelView(store: store, layout: maintenanceLayout, settingsTab: .general,
+                                        preview: true, previewShowsDiagnostics: true)
+                .defaultAppStorage(defaults)
+                .environment(\.colorScheme, scheme)
+            try renderPanel(diagnostics, size: maintenanceSize, scheme: scheme,
+                            to: output, name: "settings-diagnostics-\(name)")
         }
         try renderMenuBarMarks(to: output.appendingPathComponent("menubar-marks.png"))
     }

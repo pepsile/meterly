@@ -268,7 +268,6 @@
 "设备名" = "Device name";
 "设备名不合法" = "Invalid device name";
 "设置" = "Settings";
-"诊断" = "Diagnostics";
 "语言" = "Language";
 "请先完成多设备同步配置" = "Complete the multi-device sync setup first";
 "读取" = "Read";
@@ -419,7 +418,6 @@
 "关闭" = "Close";
 "其他" = "Other";
 "其他工具" = "Other tools";
-"分享图" = "Share image";
 "剩 %@%%" = "%@%% left";
 "剩余额度变化曲线" = "Remaining quota over time";
 "卡片布局" = "Card layout";
@@ -430,7 +428,6 @@
 "工具卡片" = "Tool cards";
 "已同步设备" = "Synced devices";
 "已启用 %@ / %@" = "%@ / %@ enabled";
-"已复制用量分享图" = "Usage image copied";
 "已复制诊断" = "Diagnostics copied";
 "当前范围暂无用量" = "No usage in this range";
 "或在设置中开启 Claude Code CLI 额度查询。" = "Or enable Claude Code CLI quota checks in Settings.";
@@ -441,7 +438,6 @@
 "按速度" = "By speed";
 "按项目" = "By project";
 "排序" = "Sort";
-"无法复制用量分享图" = "Couldn’t copy the usage image";
 "显示" = "Show";
 "显示方式" = "Display";
 "本月 %@ · %@" = "This month %@ · %@";
@@ -467,6 +463,7 @@
 "连续 %@ 天 · 本月 %@ 天" = "%@ days in a row · %@ days this month";
 "通用" = "General";
 "采集与额度诊断" = "Collector & quota diagnostics";
+"运行诊断" = "Run Diagnostics";
 "重新诊断" = "Run again";
 "隐藏" = "Hide";
 "额度与提醒" = "Quotas & reminders";
