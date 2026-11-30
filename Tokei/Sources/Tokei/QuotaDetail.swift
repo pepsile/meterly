@@ -26,7 +26,6 @@ struct QuotaCycle: Codable, Identifiable {
     var current: Bool
     var window_id: String?
     var window_title: String?
-    var usage_scope: String?
     var projection_available: Bool?
     /// 这一段在套餐变更（额度上限变了）处结束；旧版脚本写的缓存没有这个字段。
     var plan_change: Bool?
@@ -66,7 +65,6 @@ struct QuotaCycle: Codable, Identifiable {
 
     func tokens(for deviceKey: String?, availableDevices: [String]) -> Int? {
         guard let deviceKey else { return tokens }
-        if usage_scope == "local" { return deviceKey == DeviceScope.localLedgerKey ? tokens : nil }
         if let count = devices[deviceKey] { return count }
 
         // A missing entry means zero only when this ledger participated and all tokens are accounted for.

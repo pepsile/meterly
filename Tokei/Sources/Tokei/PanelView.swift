@@ -18,7 +18,6 @@ struct PanelView: View {
     @State private var sel: RangeKey = PanelView.initialRange
     @State private var codexResetCardsOpen = false
     @State private var antigravityQuotasOpen = false
-    @State private var idleToolsOpen = false
     private struct ToolCardItem: Identifiable {
         let id: String
         let name: String
@@ -210,7 +209,6 @@ struct PanelView: View {
                         }
                     }
                 }
-                inactiveToolsLine(cards.filter { !$0.active }, usage: usage)
             }
         } else {
             HStack(spacing: 8) {
@@ -869,51 +867,6 @@ struct PanelView: View {
             ],
             tint: tint
         )
-    }
-
-    @ViewBuilder
-    private func inactiveToolsLine(_ cards: [ToolCardItem], usage: Usage) -> some View {
-        if !cards.isEmpty {
-            let names = cards.map(\.name).joined(separator: " · ")
-            let headline = store.isRefreshing ? L("正在刷新%@用量…", sel.label) : L("%@无用量", sel.label)
-            VStack(alignment: .leading, spacing: 9) {
-                Button {
-                    idleToolsOpen.toggle()
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("\(headline) · \(names)")
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer(minLength: 4)
-                        Image(systemName: idleToolsOpen ? "chevron.down" : "chevron.right")
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityValue(idleToolsOpen ? L("收起") : L("展开"))
-                if idleToolsOpen {
-                    thinDivider
-                    ForEach(cards) { item in
-                        HStack(spacing: 6) {
-                            Circle().fill(item.tint).frame(width: 6, height: 6)
-                                .accessibilityHidden(true)
-                            Text(item.name).foregroundStyle(panelSecondary)
-                            Spacer(minLength: 4)
-                            if let recent = recentUsageHint({
-                                UsageCardOrdering.tokens(for: item.id, usage: usage, range: $0)
-                            }) {
-                                Text(L("最近一次 · %@", recent)).monospacedDigit()
-                            }
-                        }
-                    }
-                }
-            }
-            .font(.system(size: Theme.fontSize(10.5)))
-            .foregroundStyle(panelTertiary)
-            .padding(10)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 9))
-        }
     }
 
     /// 空态措辞见 `UsageEmptyState`：刷新中 / 真的没有，两者必须能分辨。

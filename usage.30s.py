@@ -8643,6 +8643,11 @@ def _collect_sync_snapshot():
     anchors = _load_quota_anchors()
     if anchors:
         d["_quota_anchors"] = anchors
+    # Antigravity has no per-device ledger; other machines can only count this
+    # device's share of an account-wide quota cycle from these metadata rows.
+    antigravity_events = _load_antigravity_quota_events()
+    if antigravity_events:
+        d["_antigravity_quota_events"] = antigravity_events
     return d
 
 
@@ -10273,15 +10278,28 @@ def _remember_antigravity_quota_usage(file_cache, now=None):
     return state["events"]
 
 
-def _quota_antigravity_cycles(payload, cache, anchors, now):
+def _load_antigravity_quota_events():
+    state = _load_json(_ANTIGRAVITY_QUOTA_USAGE_FILE, {})
+    events = state.get("events") if isinstance(state, dict) and state.get("version") == 1 else None
+    return events if isinstance(events, dict) else {}
+
+
+def _quota_antigravity_cycles(payload, cache, anchors, now, peers=()):
     windows = _antigravity_cycle_windows()
     if not any(anchors.get(key) for key, _title, _window in windows):
         return []
-    rows = _remember_antigravity_quota_usage(cache.get("gemini") or {}, now)
+    # Event identities hash the source DB session, so a DB copied between
+    # machines is counted once, on the device listed first (this one).
+    rows = {}
+    sources = [(_QUOTA_SELF_DEVICE, _remember_antigravity_quota_usage(cache.get("gemini") or {}, now)),
+               *peers]
+    for device, events in sources:
+        for identity, row in (events if isinstance(events, dict) else {}).items():
+            rows.setdefault(identity, (device, row))
     separate_argon = bool(anchors.get("antigravity-gemini-argon-weekly"))
     pools = {"gemini": [], "3p": [], "argon": []}
     unknown = []
-    for row in rows.values():
+    for device, row in rows.values():
         if not isinstance(row, list) or len(row) != 6:
             continue
         stamp, model, inp, out, cached, thoughts = row
@@ -10301,22 +10319,26 @@ def _quota_antigravity_cycles(payload, cache, anchors, now):
             unknown.append(stamp)
             continue
         pools[pool].append((stamp, inp + out + thoughts,
-                            _gemini_event_cost(model, inp, out, cached, thoughts)))
+                            _gemini_event_cost(model, inp, out, cached, thoughts), device))
     # Prefix sums keep a year's cycle history linear in the number of events.
     import bisect
+    device_names = [device for device, _events in sources]
     indexes = {}
     for pool, events in pools.items():
-        events.sort()
+        events.sort(key=lambda event: event[0])
         stamps, totals, costs = [], [0], [0.0]
-        for stamp, amount, cost in events:
+        per_device = {device: [0] for device in device_names}
+        for stamp, amount, cost, device in events:
             stamps.append(stamp); totals.append(totals[-1] + amount); costs.append(costs[-1] + cost)
-        indexes[pool] = stamps, totals, costs
+            for name, sums in per_device.items():
+                sums.append(sums[-1] + (amount if name == device else 0))
+        indexes[pool] = stamps, totals, costs, per_device
     unknown.sort()
     readings = _quota_antigravity_readings(payload, now)
     cycles = []
     for key, title, _window in windows:
         pool = "argon" if "argon" in key else "3p" if "-3p-" in key else "gemini"
-        stamps, totals, costs = indexes[pool]
+        stamps, totals, costs, per_device = indexes[pool]
         for start, end, peak, current, window in _quota_anchor_cycles(anchors, key, _QUOTA_CYCLE_HISTORY, now):
             through = min(end, now + 1)
             if start >= through:
@@ -10330,8 +10352,9 @@ def _quota_antigravity_cycles(payload, cache, anchors, now):
                 "tool": "antigravity", "window": window, "window_id": key, "window_title": title,
                 "start": start, "end": end, "used_pct": used, "tokens": totals[hi] - totals[lo],
                 "cost": round(max(0.0, costs[hi] - costs[lo]), 4),
-                "devices": {_QUOTA_SELF_DEVICE: totals[hi] - totals[lo]}, "approx": not complete,
-                "current": current, "usage_scope": "local", "projection_available": bool(fresh),
+                "devices": {device: sums[hi] - sums[lo] for device, sums in per_device.items()
+                            if sums[hi] > sums[lo]},
+                "approx": not complete, "current": current, "projection_available": bool(fresh),
             })
     return cycles
 
@@ -11070,7 +11093,9 @@ def build_quota_detail():
             "plan_change": plan_change,
         })
 
-    cycles.extend(_quota_antigravity_cycles(payload, cache, anchors, now))
+    peer_antigravity = [(name, snapshot.get("_antigravity_quota_events"))
+                        for name, _tools, snapshot, _daily in devices if snapshot]
+    cycles.extend(_quota_antigravity_cycles(payload, cache, anchors, now, peer_antigravity))
 
     merged = {}
     for _name, _tools, _snapshot, daily in devices:
