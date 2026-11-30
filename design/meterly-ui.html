@@ -122,6 +122,11 @@
   --shadow-thumb:
     0 0 0 0.5px rgba(0, 0, 0, 0.06),
     0 1px 2px rgba(0, 0, 0, 0.10);
+  --shadow-menu:
+    0 0 0 0.5px rgba(0, 0, 0, 0.14),
+    0 14px 32px -6px rgba(0, 0, 0, 0.22),
+    0 3px 8px -2px rgba(0, 0, 0, 0.08);
+  --color-bg-menu: rgba(252, 252, 254, 0.97);
 }
 
 [data-theme="dark"] {
@@ -191,6 +196,11 @@
     0 4px 12px -2px rgba(0, 0, 0, 0.30);
   --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
   --shadow-thumb: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-menu:
+    0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 18px 40px -6px rgba(0, 0, 0, 0.68),
+    0 4px 12px -2px rgba(0, 0, 0, 0.36);
+  --color-bg-menu: rgba(42, 43, 48, 0.97);
 }
 
 *, *::before, *::after {
@@ -657,6 +667,104 @@ button {
   align-items: center;
   gap: 6px;
 }
+
+/* Device scope picker: one pop-up button scales from 2 to many synced devices. */
+.dev-anchor { position: relative; min-width: 0; }
+.dev-dot.stale { background: var(--color-status-warn); }
+.dev-dot.offline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-text-tertiary); }
+.dev-popup-btn .dev-dot, .dev-menu .dev-dot { margin: 0; flex-shrink: 0; }
+.dev-popup-btn {
+  height: 26px;
+  max-width: 144px;
+  padding-inline: 8px 6px;
+  border-radius: var(--radius-control);
+  background: var(--color-bg-control);
+  border: 0.5px solid var(--color-border-control);
+  box-shadow: var(--shadow-card);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--color-text-primary);
+  transition-property: background-color, border-color, transform;
+  transition-duration: 130ms;
+}
+.dev-popup-btn:hover, .dev-popup-btn[aria-expanded="true"] { background: var(--color-bg-control-hover); }
+.dev-popup-btn[aria-expanded="true"] { border-color: var(--color-accent-solid); }
+.dev-popup-btn:active { transform: scale(0.98); }
+.dev-popup-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-popup-count { flex-shrink: 0; font-size: 10.5px; font-weight: 600; color: var(--color-text-tertiary); }
+.dev-popup-chev { width: 12px; height: 12px; flex-shrink: 0; color: var(--color-text-tertiary); }
+
+.dev-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  inset-inline-end: 0;
+  z-index: 60;
+  width: 248px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--color-bg-menu);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: var(--shadow-menu);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  transform-origin: top right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dev-menu { animation: dev-menu-in 130ms var(--ease-mac); }
+}
+@keyframes dev-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+}
+.dev-menu-sep { height: 0.5px; margin: 4px 8px; background: var(--color-separator); }
+.dev-menu-item {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  text-align: start;
+  color: var(--color-text-primary);
+}
+.dev-menu-item.compact { align-items: center; }
+.dev-menu-item:hover, .dev-menu-item:focus-visible {
+  background: var(--color-accent-solid);
+  color: var(--color-text-on-accent);
+  outline: none;
+}
+.dev-menu-check {
+  width: 13px; height: 16px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--color-accent-text);
+}
+.dev-menu-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dev-menu-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dev-menu-name { min-width: 0; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-menu-item.is-offline .dev-menu-name { color: var(--color-text-secondary); }
+.dev-tag {
+  flex-shrink: 0;
+  height: 16px; padding: 0 5px; border-radius: 4px;
+  font-size: 10px; font-weight: 600; line-height: 16px;
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+}
+.dev-menu-count { margin-inline-start: auto; flex-shrink: 0; font-size: 11px; color: var(--color-text-tertiary); }
+.dev-menu-sub {
+  padding-inline-start: 12px;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dev-menu-item:is(:hover, :focus-visible) :is(.dev-menu-check, .dev-menu-name) { color: var(--color-text-on-accent); }
+.dev-menu-item:is(:hover, :focus-visible) :is(.dev-menu-count, .dev-menu-sub) { color: rgba(255, 255, 255, 0.82); }
+.dev-menu-item:is(:hover, :focus-visible) .dev-tag { background: rgba(255, 255, 255, 0.22); color: var(--color-text-on-accent); }
+.dev-menu-item:is(:hover, :focus-visible) .dev-dot.offline { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.72); }
+.dev-menu-item:is(:hover, :focus-visible) .dev-dot.online { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
 
 .icon-btn {
   width: 26px;
@@ -2756,10 +2864,7 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
             </button>
           </div>
           <div class="pop-header-actions">
-            <div class="seg seg-sm" id="popDeviceSeg">
-              <button class="seg-btn active" data-dev="all">全部 3</button>
-              <button class="seg-btn" data-dev="local">本机</button>
-            </div>
+            <div class="dev-anchor" id="popDeviceAnchor"></div>
             <button class="icon-btn" id="popOpenDash" title="明细">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M13 10h4"/><path d="M13 14h3"/>
@@ -2859,10 +2964,6 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
         <div class="win-toolbar">
           <div class="win-toolbar-title" id="dashToolbarTitle">汇总</div>
           <div class="win-toolbar-right">
-            <div class="seg seg-sm" id="dashDeviceSeg">
-              <button class="seg-btn active" data-dev="all">全部设备</button>
-              <button class="seg-btn" data-dev="local">仅本机</button>
-            </div>
             <div class="seg seg-lg" id="dashRangeSeg">
               <button class="seg-btn" data-range="today">今日</button>
               <button class="seg-btn" data-range="yesterday">昨日</button>
@@ -3318,7 +3419,8 @@ const state = {
   appearance: 'system',  // system | light | dark (app setting; theme is what renders)
   appState: 'normal',    // normal | stale | syncing | error
   popRange: 'today',     // today | yesterday | week | month
-  popDevice: 'all',      // all | local
+  popDevice: 'all',      // all | device id from DEVICES
+  deviceMenuOpen: false,
   expandedTools: new Set(),
   expandedCardModels: new Set(['codex:GPT-6.1 Sol']),
   antigravityAllWindows: false,
@@ -3328,7 +3430,7 @@ const state = {
   // Detail window state
   dashPane: 'summary',   // summary | models | projects | heatmap | quota
   dashRange: 'month',    // today | yesterday | week | month
-  dashDevice: 'all',     // all | local
+  dashDevice: 'all',     // mirrors popDevice
   modelToolFilter: 'all',
   modelSort: 'cost',     // cost | tokens | tps | ttft
   expandedModelKey: null,
@@ -3394,8 +3496,20 @@ function fmtMoney(usd, cny) {
   return parts.join(' + ');
 }
 
-function scaleFactor(deviceMode) {
-  return deviceMode === 'local' ? 0.58 : 1;
+// Synced devices. `share` scales the mock totals when a single device is selected.
+const DEVICES = [
+  { id: 'mac', isLocal: true, os: 'macOS', status: 'online', lastSync: '刚刚', share: 0.58 },
+  { id: 'home', name: 'home', os: 'macOS', status: 'online', lastSync: '2 分钟前', share: 0.29 },
+  { id: 'windows', name: 'Windows', os: 'Windows 11', status: 'stale', lastSync: '8 小时前', share: 0.13 },
+  { id: 'archive', name: 'old-intel-mini-archive-server', os: 'macOS', status: 'offline', lastSync: '12 天前', share: 0 }
+];
+const deviceName = d => d.isLocal ? (state.deviceName || 'Mac') : d.name;
+const escHTML = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function scaleFactor(device) {
+  if (device === 'all') return 1;
+  const d = DEVICES.find(x => x.id === device);
+  return d ? d.share : 1;
 }
 
 const RANGE_ALIAS = { lastWeek: ['week', 0.9], year: ['month', 9] };
@@ -3634,7 +3748,8 @@ function renderPopover() {
     updated.textContent = '缓存 · 08:15';
   } else {
     badge.innerHTML = '';
-    updated.textContent = `更新 14:28 · ${state.popDevice === 'all' ? '3 台设备' : '本机'}`;
+    // The header picker already names a single device; only the merged scope needs a count here.
+    updated.textContent = state.popDevice === 'all' ? `更新 14:28 · ${DEVICES.length} 台设备` : '更新 14:28';
   }
 
   // KeepAwake button
@@ -3670,7 +3785,8 @@ function renderPopover() {
   const enabledTools = TOOLS.filter(t => state.toolVisible[t.id]);
   const evaluated = enabledTools.map(t => {
     const r = getToolRange(t, state.popRange, state.popDevice);
-    const hasQuota = t.quotas && t.quotas.length > 0;
+    // Quotas belong to the account, not a machine, so they only show in the all-devices scope.
+    const hasQuota = state.popDevice === 'all' && t.quotas && t.quotas.length > 0;
     const active = r.tokens > 0 || hasQuota;
     return { tool: t, range: r, active };
   });
@@ -3714,7 +3830,8 @@ function renderPopover() {
 
       // Quotas
       let quotasHTML = '';
-      if (tool.quotas && tool.quotas.length > 0) {
+      const showQuota = state.popDevice === 'all';
+      if (showQuota && tool.quotas && tool.quotas.length > 0) {
         const isAG = tool.id === 'gemini';
         // v2: Antigravity automatically picks the 2 lowest-remaining active windows when collapsed
         const visibleQuotas = (isAG && !state.antigravityAllWindows)
@@ -3882,7 +3999,7 @@ function renderPopover() {
           </div>
 
           ${quotasHTML ? `<div class="rc-quotas">${quotasHTML}</div>` : ''}
-          ${tool.resetCards ? `
+          ${showQuota && tool.resetCards ? `
             <footer class="rc-foot tabular">
               ${tool.resetCards.map(c => `<span>${c.label}<b>${c.expiry}</b></span>`).join('')}
             </footer>` : ''}
@@ -4124,7 +4241,7 @@ function renderDashSummary() {
   const top3Days = DAILY_SERIES.slice().sort((a, b) => b.total - a.total).slice(0, 3);
 
   pane.innerHTML = `
-    ${renderSummaryQuotaStripHTML()}
+    ${state.dashDevice === 'all' ? renderSummaryQuotaStripHTML() : ''}
 
     <div class="kpi-grid">
       <div class="kpi-card">
@@ -4739,7 +4856,7 @@ function renderDiagSheet() {
     { name: 'Claude Code CLI 额度接口', detail: isStale ? '5h 窗口等待新读数' : 'OAuth 有效 · 54ms', ok: !isStale, status: isStale ? '待刷新' : '正常' },
     { name: 'Codex 本地会话缓存', detail: isStale ? '上次更新 08:15' : '~/.codex/sessions · 18ms', ok: !isStale, status: isStale ? '缓存过期' : '正常' },
     { name: 'Antigravity 额度读取', detail: '4 活跃窗口 · 1 已过期', ok: true, status: '正常' },
-    { name: '多设备同步服务器', detail: 'sync.tinydocklab.top · 3 台在线 · 42ms', ok: true, status: '正常' }
+    { name: '多设备同步服务器', detail: `sync.tinydocklab.top · ${DEVICES.filter(d => d.status === 'online').length} 台在线 · 42ms`, ok: true, status: '正常' }
   ];
 
   document.getElementById('diagList').innerHTML = items.map(it => `
@@ -5135,20 +5252,16 @@ function renderSettingsSync() {
       <div>
         <div class="form-group-title">已同步设备</div>
         <div class="form-group">
-          ${[
-            { name: state.deviceName || 'Mac', tag: '本机 · macOS', time: state.syncLastText, online: true },
-            { name: 'home', tag: 'macOS', time: '2 分钟前 · 14:26', online: true },
-            { name: 'Windows', tag: 'Windows 11', time: '6 分钟前 · 14:22', online: true }
-          ].map(d => `
+          ${DEVICES.map(d => `
             <div class="form-row">
-              <div style="display:flex;align-items:center;gap:9px;">
-                <span class="dev-dot" style="margin:0;"></span>
-                <div class="form-row-label">
-                  <span class="form-label">${d.name}</span>
-                  <span class="form-caption">${d.tag}</span>
+              <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                <span class="dev-dot ${d.status}" style="margin:0;flex-shrink:0;"></span>
+                <div class="form-row-label" style="min-width:0;">
+                  <span class="form-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHTML(deviceName(d))}</span>
+                  <span class="form-caption">${d.isLocal ? `本机 · ${d.os}` : d.os}</span>
                 </div>
               </div>
-              <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);">${d.time}</span>
+              <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);flex-shrink:0;">${d.isLocal ? state.syncLastText : d.lastSync}</span>
             </div>
           `).join('')}
         </div>
@@ -5161,7 +5274,7 @@ function renderSettingsSync() {
     renderSettingsSync();
   }));
   const devIn = document.getElementById('inpDevName');
-  if (devIn) devIn.addEventListener('input', e => { state.deviceName = e.target.value; });
+  if (devIn) devIn.addEventListener('input', e => { state.deviceName = e.target.value; renderDeviceControl(); });
   const srvIn = document.getElementById('inpSyncServer');
   if (srvIn) srvIn.addEventListener('input', e => { state.syncServer = e.target.value; });
   const keyIn = document.getElementById('inpSyncKey');
@@ -5255,14 +5368,87 @@ document.querySelectorAll('#popRangeSeg .seg-btn').forEach(b => {
     renderPopover();
   });
 });
-document.querySelectorAll('#popDeviceSeg .seg-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    state.popDevice = b.dataset.dev;
-    state.dashDevice = b.dataset.dev;
-    document.querySelectorAll('#popDeviceSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+function renderDeviceControl() {
+  const sel = DEVICES.find(d => d.id === state.popDevice);
+  const label = sel ? (sel.isLocal ? `${deviceName(sel)}（本机）` : deviceName(sel)) : '全部设备';
+  const check = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const item = (id, checked, cls, body) => `
+    <button type="button" class="dev-menu-item ${cls}" role="menuitemradio" aria-checked="${checked}" data-pick="${id}">
+      <span class="dev-menu-check">${checked ? check : ''}</span>${body}
+    </button>`;
+  document.getElementById('popDeviceAnchor').innerHTML = `
+    <button type="button" class="dev-popup-btn" id="popDeviceBtn" title="${escHTML(label)}"
+      aria-haspopup="menu" aria-expanded="${state.deviceMenuOpen}" aria-controls="popDeviceMenu">
+      ${sel ? `<span class="dev-dot ${sel.status}" aria-hidden="true"></span>` : ''}
+      <span class="dev-popup-label">${escHTML(label)}</span>
+      ${sel ? '' : `<span class="dev-popup-count tabular">${DEVICES.length}</span>`}
+      <svg class="dev-popup-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+    </button>
+    <div class="dev-menu" role="menu" aria-label="选择设备" id="popDeviceMenu" ${state.deviceMenuOpen ? '' : 'hidden'}>
+      ${item('all', !sel, 'compact', `<span class="dev-menu-name">全部设备</span><span class="dev-menu-count tabular">${DEVICES.length} 台</span>`)}
+      <div class="dev-menu-sep" role="separator"></div>
+      ${DEVICES.map(d => item(d.id, sel === d, d.status === 'offline' ? 'is-offline' : '', `
+        <span class="dev-menu-body" title="${escHTML(deviceName(d))}">
+          <span class="dev-menu-top">
+            <span class="dev-dot ${d.status}" aria-hidden="true"></span>
+            <span class="dev-menu-name">${escHTML(deviceName(d))}</span>
+            ${d.isLocal ? '<span class="dev-tag">本机</span>' : ''}
+          </span>
+          <span class="dev-menu-sub tabular">${d.os} · ${d.isLocal ? state.syncLastText : d.lastSync}</span>
+        </span>`)).join('')}
+    </div>
+  `;
+}
+
+function setDeviceMenu(open, focus) {
+  state.deviceMenuOpen = open;
+  renderDeviceControl();
+  if (open) {
+    const items = [...document.querySelectorAll('#popDeviceMenu [role="menuitemradio"]')];
+    const target = focus === 'first' ? items[0]
+      : focus === 'last' ? items[items.length - 1]
+      : items.find(i => i.getAttribute('aria-checked') === 'true');
+    target?.focus();
+  } else if (focus === 'button') {
+    document.getElementById('popDeviceBtn').focus();
+  }
+}
+
+const deviceAnchor = document.getElementById('popDeviceAnchor');
+deviceAnchor.addEventListener('click', e => {
+  const picked = e.target.closest('[data-pick]');
+  if (picked) {
+    state.popDevice = state.dashDevice = picked.dataset.pick;
+    setDeviceMenu(false, 'button');
     renderPopPage();
-  });
+  } else if (e.target.closest('#popDeviceBtn')) {
+    setDeviceMenu(!state.deviceMenuOpen);
+  }
 });
+deviceAnchor.addEventListener('keydown', e => {
+  if (e.target.id === 'popDeviceBtn' && !state.deviceMenuOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    return setDeviceMenu(true, e.key === 'ArrowUp' ? 'last' : 'first');
+  }
+  if (!state.deviceMenuOpen) return;
+  const items = [...document.querySelectorAll('#popDeviceMenu [role="menuitemradio"]')];
+  const idx = items.indexOf(document.activeElement);
+  const moves = { ArrowDown: idx + 1, ArrowUp: idx - 1, Home: 0, End: items.length - 1 };
+  if (e.key in moves) {
+    e.preventDefault();
+    items[(moves[e.key] + items.length) % items.length].focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    setDeviceMenu(false, 'button');
+  } else if (e.key === 'Tab') {
+    setDeviceMenu(false);
+  }
+});
+// composedPath, not contains(): the picker re-renders on click, detaching e.target before this runs.
+document.addEventListener('click', e => {
+  if (state.deviceMenuOpen && !e.composedPath().includes(deviceAnchor)) setDeviceMenu(false);
+});
+renderDeviceControl();
 // The detail and settings panes live inside the popover; reuse the window renderers by moving their nodes.
 (function mountPopoverPages() {
   const detail = document.getElementById('popDetailPage');
@@ -5339,13 +5525,6 @@ document.querySelectorAll('#dashRangeSeg .seg-btn').forEach(b => {
   b.addEventListener('click', () => {
     state.dashRange = b.dataset.range;
     document.querySelectorAll('#dashRangeSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
-    renderDashboard();
-  });
-});
-document.querySelectorAll('#dashDeviceSeg .seg-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    state.dashDevice = b.dataset.dev;
-    document.querySelectorAll('#dashDeviceSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
     renderDashboard();
   });
 });
