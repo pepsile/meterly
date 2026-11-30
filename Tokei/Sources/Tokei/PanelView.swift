@@ -491,7 +491,7 @@ struct PanelView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     PanelCountBadge(count: numbers.sessions, tint: item.tint)
-                    if showsAccountQuotas, let plan = item.plan, !plan.isEmpty {
+                    if let plan = item.plan, !plan.isEmpty {
                         providerQuotaPill(plan, tint: item.tint)
                             .lineLimit(1)
                     }
