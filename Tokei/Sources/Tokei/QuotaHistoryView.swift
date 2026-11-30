@@ -63,7 +63,7 @@ struct QuotaHistoryView: View {
     let onLoad: () -> Void
     @ObservedObject private var detail = QuotaDetailRepository.shared
     @Binding var tool: QuotaHistoryTool
-    var localOnly = false
+    var ledgerDeviceKey: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
@@ -83,16 +83,19 @@ struct QuotaHistoryView: View {
             $0.tool == cycleTool &&
                 (tool != .antigravity || $0.window_id == antigravityWindow.rawValue)
         }
-        .map { cycle in
-            guard filtersMergedLedger, cycle.usage_scope != "local" else { return cycle }
+        .compactMap { cycle in
+            guard let ledgerDeviceKey else { return cycle }
+            let devices = detail.payload?.devices ?? []
+            guard let tokens = cycle.tokens(for: ledgerDeviceKey, availableDevices: devices) else { return nil }
+            if cycle.usage_scope == "local" || (devices == [ledgerDeviceKey] && cycle.tokens == tokens) { return cycle }
 
-            // The collector keys the local ledger separately. It only exposes cost for the merged cycle.
-            var local = cycle
-            local.tokens = cycle.devices[Self.localLedgerKey, default: 0]
-            local.devices = [:]
-            local.cost = nil
-            local.projection_available = false
-            return local
+            // Cost and quota projections apply to the full account cycle.
+            var scoped = cycle
+            scoped.tokens = tokens
+            scoped.devices = [:]
+            scoped.cost = nil
+            scoped.projection_available = false
+            return scoped
         }
     }
 
@@ -105,6 +108,8 @@ struct QuotaHistoryView: View {
                 quotaSurface { cyclePlaceholder(L("正在读取额度周期…")) }
             } else if detail.payload?.missing.contains(cycleTool) == true {
                 quotaSurface { cyclePlaceholder(missingHint(cycleTool)) }
+            } else if let ledgerDeviceKey, ledgerDeviceKey != DeviceScope.localLedgerKey {
+                quotaSurface { cyclePlaceholder(L("%@ 暂无本周期用量记录", ledgerDeviceKey)) }
             }
 
             if span.showsDailyTokens {
@@ -135,7 +140,11 @@ struct QuotaHistoryView: View {
         if !past.isEmpty { quotaSurface { completedCyclesSection(cycleTool, past) } }
     }
 
-    private static let localLedgerKey = "本机" // l10n-ignore
+    private var cycleUsageTitle: String {
+        guard let ledgerDeviceKey else { return L("这个周期已经用了") }
+        return ledgerDeviceKey == DeviceScope.localLedgerKey
+            ? L("本机本周期已用") : L("%@ 本周期已用", ledgerDeviceKey)
+    }
 
     private func quotaSurface<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
@@ -286,7 +295,7 @@ struct QuotaHistoryView: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(filtersMergedLedger && cycle.usage_scope != "local" ? L("本机本周期已用") : L("这个周期已经用了"))
+                    Text(cycleUsageTitle)
                         .font(.system(size: Theme.fontSize(9.5)))
                         .foregroundStyle(Color.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -550,7 +559,10 @@ struct QuotaHistoryView: View {
         .frame(height: 210)
     }
 
-    private var filtersMergedLedger: Bool { localOnly && (detail.payload?.devices.count ?? 0) > 1 }
+    private var filtersMergedLedger: Bool {
+        guard let ledgerDeviceKey else { return false }
+        return detail.payload?.devices != [ledgerDeviceKey]
+    }
 
     private var availableSpans: [QuotaHistorySpan] {
         QuotaHistorySpan.allCases.filter { !($0.showsDailyTokens && (filtersMergedLedger || tool == .antigravity)) }

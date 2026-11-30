@@ -10,6 +10,8 @@ final class Store: ObservableObject {
     @Published var lastUpdated: String = L("加载中…")
     @Published var loadError: String?
     @Published var peers: [PeerDevice] = []
+    @Published private(set) var deviceScope: DeviceScope
+    @Published private(set) var localLastSync: Date?
     @Published var syncing = false
     @Published var syncStatus = ""
     @Published var syncSucceeded: Bool?
@@ -26,12 +28,12 @@ final class Store: ObservableObject {
     lazy var syncManager = SyncManager()
     let quotaHistory: QuotaHistoryStore
     private let offline: Bool
+    private let defaults: UserDefaults
     let keepAwake = KeepAwake()
     let sitReminder = SitReminder()
     var autoSyncTimer: Timer?
     private var autoSyncStartupWorkItem: DispatchWorkItem?
 
-    @AppStorage("showAllDevices") var showAllDevices = true
     @AppStorage("syncEnabled") var syncEnabled = false
 
     private var retryCount = 0
@@ -48,8 +50,11 @@ final class Store: ObservableObject {
 
     init(offline: Bool = false, defaults: UserDefaults? = nil, quotaHistoryURL: URL? = nil) {
         self.offline = offline
+        let preferences = defaults ?? .standard
+        self.defaults = preferences
+        deviceScope = offline ? .all : DeviceScope.load(from: preferences)
+        localLastSync = preferences.object(forKey: "localLastSync") as? Date
         if let defaults {
-            _showAllDevices = AppStorage(wrappedValue: true, "showAllDevices", store: defaults)
             _syncEnabled = AppStorage(wrappedValue: false, "syncEnabled", store: defaults)
         }
         quotaHistory = offline ? QuotaHistoryStore(
@@ -58,8 +63,53 @@ final class Store: ObservableObject {
         ) : .shared
     }
 
+    var canSelectDeviceScope: Bool { syncEnabled && !peers.isEmpty }
+
+    var effectiveDeviceScope: DeviceScope {
+        deviceScope.effective(syncEnabled: syncEnabled, peerIDs: peers.map(\.deviceId))
+    }
+
+    var scopedLedgerDeviceKey: String? {
+        // The collector can retain peer ledgers after sync is turned off.
+        canSelectDeviceScope ? effectiveDeviceScope.ledgerDeviceKey : DeviceScope.localLedgerKey
+    }
+
+    var scopedPeers: [PeerDevice] {
+        guard syncEnabled else { return [] }
+        switch effectiveDeviceScope {
+        case .all: return peers
+        case .local: return []
+        case .peer(let id): return peers.filter { $0.deviceId == id }
+        }
+    }
+
+    var localDeviceName: String {
+        let configuredName = offline ? nil : syncManager.config?.device_id
+        if let configuredName, !configuredName.isEmpty { return configuredName }
+        if let savedName = defaults.string(forKey: "deviceName"), !savedName.isEmpty { return savedName }
+        return Host.current().localizedName ?? L("本机")
+    }
+
+    func selectDeviceScope(_ scope: DeviceScope, updateStatusTitle: Bool = true) {
+        guard deviceScope != scope else { return }
+        defaults.set(scope.preference, forKey: DeviceScope.defaultsKey)
+        deviceScope = scope
+        applyDisplayMode(updateStatusTitle: updateStatusTitle)
+    }
+
     func applyDisplayMode(updateStatusTitle: Bool = true) {
-        usage = (syncEnabled && showAllDevices) ? (allDevicesUsage ?? localUsage) : localUsage
+        let accountUsage = (syncEnabled ? allDevicesUsage : nil) ?? localUsage
+        let displayed: Usage?
+        switch effectiveDeviceScope {
+        case .all:
+            displayed = accountUsage
+        case .local:
+            displayed = accountUsage?.replacingRanges(with: localUsage)
+        case .peer(let id):
+            let peerUsage = peers.first { $0.deviceId == id }.map { SyncManager.alignedUsage(for: $0) }
+            displayed = accountUsage?.replacingRanges(with: peerUsage) ?? peerUsage
+        }
+        usage = displayed
         if updateStatusTitle {
             (NSApp.delegate as? AppDelegate)?.updateStatusTitle()
         }
@@ -254,9 +304,12 @@ final class Store: ObservableObject {
             if result.succeeded {
                 self.syncSucceeded = true
                 self.syncFailStreak = 0
+                let completedAt = Date()
+                self.localLastSync = completedAt
+                self.defaults.set(completedAt, forKey: "localLastSync")
                 let formatter = DateFormatter()
                 formatter.dateFormat = "HH:mm"
-                self.syncStatus = L("已同步 %@", formatter.string(from: Date()))
+                self.syncStatus = L("已同步 %@", formatter.string(from: completedAt))
                 self.refresh()
             } else if result.status == .busy {
                 self.syncSucceeded = nil
@@ -480,7 +533,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if MenuBarContent.current == .tokens {
             return MenuBarTokenSource.metrics(
                 in: u, period: .current, detail: detail,
-                allDevices: store.syncEnabled && store.showAllDevices
+                ledgerDeviceKey: store.scopedLedgerDeviceKey
             )
         }
         let quotas = MenuBarQuotaSource.metrics(in: u)

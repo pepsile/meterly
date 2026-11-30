@@ -64,6 +64,21 @@ struct QuotaCycle: Codable, Identifiable {
         return String(format: "$%.2f", cost)
     }
 
+    func tokens(for deviceKey: String?, availableDevices: [String]) -> Int? {
+        guard let deviceKey else { return tokens }
+        if usage_scope == "local" { return deviceKey == DeviceScope.localLedgerKey ? tokens : nil }
+        if let count = devices[deviceKey] { return count }
+
+        // A missing entry means zero only when this ledger participated and all tokens are accounted for.
+        guard availableDevices.contains(deviceKey), tokens >= 0 else { return nil }
+        var remaining = tokens
+        for count in devices.values {
+            guard count >= 0, count <= remaining else { return nil }
+            remaining -= count
+        }
+        return remaining == 0 ? 0 : nil
+    }
+
     var deviceBreakdown: [(name: String, tokens: Int)] {
         devices.filter { $0.value > 0 }
             .sorted { $0.value > $1.value }

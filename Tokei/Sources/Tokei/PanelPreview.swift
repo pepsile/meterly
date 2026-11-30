@@ -4,6 +4,7 @@ import SwiftUI
 
 enum PanelPreview {
     private static let expandedModel = "GPT-6.1 Sol"
+    private static let offlinePeerName = "old-intel-mini-archive-server-with-a-long-device-name"
 
     @MainActor
     static func run(directory: String) -> Never {
@@ -36,17 +37,30 @@ enum PanelPreview {
         Updater.shared.showAvailableUpdateForPreview()
 
         let defaults = UserDefaults(suiteName: "com.tokei.panel-preview.\(UUID())")!
-        defaults.register(defaults: ["syncEnabled": true, "showAllDevices": true,
-                                     "deviceName": "Preview Mac", "sitReminderOn": true])
+        defaults.register(defaults: ["syncEnabled": true, "deviceName": "Preview Mac",
+                                     "localLastSync": Date(timeIntervalSince1970: Double(now - 30)), "sitReminderOn": true])
         let store = Store(offline: true, defaults: defaults, quotaHistoryURL: fixtures.appendingPathComponent("quota-history.json"))
         let usage = try fixture(now: now)
         let dashboard = dashboardFixture(now: now)
         store.localUsage = usage
-        store.allDevicesUsage = usage
-        store.peers = ["Preview Home", "Preview Office"].enumerated().map { index, name in
-            PeerDevice(deviceId: name, lastSync: Date(timeIntervalSince1970: Double(now - (index + 1) * 120)),
-                       usage: usage, rangeBounds: [:])
+        var homeUsage = usage
+        homeUsage.pi.ranges = .empty
+        for key in RangeKey.allCases {
+            homeUsage.claude.ranges.set(key, ClaudeRange(hit: 0, in: 0, out: 0, cr: 0, cw: 0, cost: 0))
         }
+        func peer(_ name: String, age: Int, usage: Usage, platform: String) -> PeerDevice {
+            let lastSync = Date(timeIntervalSince1970: Double(now - age))
+            let bounds = SyncManager.currentRangeBounds(now: lastSync)
+            return PeerDevice(deviceId: name, lastSync: lastSync, usage: usage,
+                              rangeBounds: Dictionary(uniqueKeysWithValues: bounds.map { ($0.key.rawValue, $0.value) }),
+                              platform: platform)
+        }
+        store.peers = [
+            peer("Preview Home", age: 120, usage: homeUsage, platform: "darwin"),
+            peer("Preview Office", age: 8 * 3600, usage: usage, platform: "win32"),
+            peer(offlinePeerName, age: 12 * 86400, usage: usage, platform: "darwin"),
+        ]
+        store.allDevicesUsage = SyncManager.merge(local: usage, peers: store.peers)
         store.applyDisplayMode(updateStatusTitle: false)
         store.lastUpdated = L("更新 %@", "14:28")
         store.syncSucceeded = true
@@ -98,6 +112,23 @@ enum PanelPreview {
                 try renderPanel(content, size: tab == .general ? maintenanceSize : wideSize, scheme: scheme,
                                 to: output, name: "settings-\(tab.rawValue)-\(name)")
             }
+            for (suffix, scope) in [("peer", DeviceScope.peer("Preview Home")), ("offline", .peer(offlinePeerName))] {
+                store.selectDeviceScope(scope, updateStatusTitle: false)
+                let cardLayout = PanelLayoutContext()
+                let cards: MainPanelLayout = scope == .peer(offlinePeerName) ? .single : .double
+                let probe = PanelView(store: store, scrollable: false, layoutOverride: cards)
+                    .defaultAppStorage(defaults)
+                    .environment(\.colorScheme, scheme)
+                let host = NSHostingController(rootView: probe)
+                let fitting = host.sizeThatFits(in: CGSize(width: cards.width, height: .greatestFiniteMagnitude))
+                cardLayout.update(fitting: fitting, anchorVisibleFrame: visibleFrame, fallbackVisibleFrame: nil)
+                let content = PanelView(store: store, layout: cardLayout, layoutOverride: cards)
+                    .defaultAppStorage(defaults)
+                    .environment(\.colorScheme, scheme)
+                try renderPanel(content, size: cardLayout.contentSize, scheme: scheme,
+                                to: output, name: "panel-device-\(suffix)-\(name)")
+            }
+            store.selectDeviceScope(.all, updateStatusTitle: false)
             let diagnostics = PanelView(store: store, layout: maintenanceLayout, settingsTab: .general,
                                         preview: true, previewShowsDiagnostics: true)
                 .defaultAppStorage(defaults)
@@ -183,12 +214,12 @@ enum PanelPreview {
                 QuotaCycle(tool: tool, window: "week", start: end - (index + 1) * duration,
                            end: end - index * duration, used_pct: index == 0 ? 17 : Double(55 + index * 8),
                            tokens: 61_200_000 + index * 23_000_000, cost: 78.40 + Double(index) * 32,
-                           devices: ["本机": 38_400_000, "Preview Home": 15_600_000, "Preview Office": 7_200_000], // l10n-ignore
+                           devices: [DeviceScope.localLedgerKey: 38_400_000 + index * 23_000_000, "Preview Home": 15_600_000, "Preview Office": 7_200_000],
                            approx: false, current: index == 0)
             }
         }
         return QuotaDetailPayload(daily: [], cycles: cycles,
-                                  devices: ["本机", "Preview Home", "Preview Office"], missing: [], now: now) // l10n-ignore
+                                  devices: [DeviceScope.localLedgerKey, "Preview Home", "Preview Office"], missing: [], now: now)
     }
 
     private static func seedHistory(_ history: QuotaHistoryStore, now: Int) {

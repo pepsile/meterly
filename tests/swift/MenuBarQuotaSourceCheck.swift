@@ -70,8 +70,8 @@ struct MenuBarQuotaSourceCheck {
         usage.codex.ranges.today = CodexRange(in: 100, cached: 200, out: 50, reason: 40)
         usage.codex.reserveRanges = usage.codex.ranges
         usage.codex.reserveRanges?.today = CodexRange(in: 10, cached: 20, out: 30, reason: 25)
-        let claude = MenuBarTokenSource.claude.metric(in: usage, period: .today, detail: nil, allDevices: false)
-        let codex = MenuBarTokenSource.codex.metric(in: usage, period: .today, detail: nil, allDevices: false)
+        let claude = MenuBarTokenSource.claude.metric(in: usage, period: .today, detail: nil, ledgerDeviceKey: DeviceScope.localLedgerKey)
+        let codex = MenuBarTokenSource.codex.metric(in: usage, period: .today, detail: nil, ledgerDeviceKey: DeviceScope.localLedgerKey)
         try expect(claude.tokens == 190, "Claude input, output, cache read and write counted once")
         try expect(codex.tokens == 410, "Codex reserve included, reasoning never counted twice")
         try expect(codex.accessibilitySummary.contains("Codex 今日 410 Token"), "tooltip identifies tool, period and exact count")
@@ -86,10 +86,12 @@ struct MenuBarQuotaSourceCheck {
         usage.claude.q7_reset = 2000
         let json = #"{"daily":[],"cycles":[{"tool":"claude","start":500,"end":2000,"tokens":1000,"devices":{"本机":300,"peer":700},"approx":false,"current":true}],"devices":["本机","peer"],"missing":[],"now":1000}"#
         var detail = try JSONDecoder().decode(QuotaDetailPayload.self, from: Data(json.utf8))
-        func current(_ value: QuotaDetailPayload?, all: Bool = false, at: Int = 1000) -> MenuBarMetric {
-            MenuBarTokenSource.claude.metric(in: usage, period: .cycle, detail: value, allDevices: all, at: at)
+        func current(_ value: QuotaDetailPayload?, key: String? = DeviceScope.localLedgerKey, at: Int = 1000) -> MenuBarMetric {
+            MenuBarTokenSource.claude.metric(in: usage, period: .cycle, detail: value, ledgerDeviceKey: key, at: at)
         }
-        try expect(current(detail).tokens == 300 && current(detail, all: true).tokens == 1000, "cycle respects local/all-device scope")
+        try expect(current(detail).tokens == 300 && current(detail, key: nil).tokens == 1000, "cycle respects local/all-device scope")
+        try expect(current(detail, key: "peer").tokens == 700, "peer cycle selects that peer's ledger")
+        try expect(current(detail, key: "missing").tokens == nil, "an unknown peer ledger stays unknown")
         try expect(current(nil).value == "—" && !current(nil).accessibilitySummary.contains("已重置"), "missing cycles never masquerade as zero or quota reset")
         try expect(current(detail, at: 2000).tokens == nil, "expired cycle cannot leak into a new period")
         detail.cycles[0].end = 2120
@@ -107,10 +109,13 @@ struct MenuBarQuotaSourceCheck {
         usage.antigravity = try JSONDecoder().decode(ProviderQuotaStat.self, from: Data(#"{"windows":[{"id":"antigravity-gemini-weekly","reset":2000},{"id":"antigravity-3p-weekly","reset":2500},{"id":"antigravity-gemini-5h","reset":1100}]}"#.utf8))
         let ag = #"{"daily":[],"cycles":[{"tool":"antigravity","window_id":"antigravity-gemini-weekly","start":500,"end":2000,"tokens":100,"devices":{"本机":100},"usage_scope":"local","approx":false,"current":true},{"tool":"antigravity","window_id":"antigravity-3p-weekly","start":500,"end":2500,"tokens":200,"devices":{"本机":200},"usage_scope":"local","approx":true,"current":true},{"tool":"antigravity","window_id":"antigravity-gemini-5h","start":500,"end":1100,"tokens":9999,"devices":{"本机":9999},"approx":false,"current":true}],"devices":["本机"],"missing":[],"now":1000}"#
         var agDetail = try JSONDecoder().decode(QuotaDetailPayload.self, from: Data(ag.utf8))
-        let agMetric = MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail, allDevices: true, at: 1000)
+        let agMetric = MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail, ledgerDeviceKey: nil, at: 1000)
         try expect(agMetric.tokens == 300 && agMetric.approximate, "Antigravity sums weekly pools once, never the 5h window")
+        try expect(MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail,
+                                                         ledgerDeviceKey: "peer", at: 1000).tokens == nil,
+                   "local-only cycles cannot be attributed to a peer")
         agDetail.cycles.remove(at: 1)
-        try expect(MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail, allDevices: false, at: 1000).tokens == nil,
+        try expect(MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail, ledgerDeviceKey: DeviceScope.localLedgerKey, at: 1000).tokens == nil,
                    "missing Antigravity pool cannot silently undercount the tool")
     }
 

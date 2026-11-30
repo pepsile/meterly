@@ -637,6 +637,20 @@ struct Usage: Codable {
     @Boxed var opencode: TokenUsageStat
     @Boxed var antigravity: ProviderQuotaStat
 
+    func replacingRanges(with source: Usage?) -> Usage {
+        guard let source else { return self }
+        var scoped = self
+        scoped.claude.ranges = source.claude.ranges
+        scoped.codex.ranges = source.codex.ranges
+        scoped.codex.reserveRanges = source.codex.reserveRanges
+        scoped.gemini.ranges = source.gemini.ranges
+        scoped.zcode.ranges = source.zcode.ranges
+        scoped.pi.ranges = source.pi.ranges
+        scoped.deepseekHarness.ranges = source.deepseekHarness.ranges
+        scoped.opencode.ranges = source.opencode.ranges
+        return scoped
+    }
+
     enum CodingKeys: String, CodingKey {
         case claude, codex, gemini, zcode, pi, opencode, antigravity
         case deepseekHarness = "deepseek_harness"

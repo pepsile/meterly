@@ -12,6 +12,7 @@ swiftc -parse-as-library \
   -j 1 \
   -module-cache-path "$MODULE_CACHE" \
   Sources/Tokei/Model.swift \
+  Sources/Tokei/DeviceScope.swift \
   Sources/Tokei/SyncManager.swift \
   Sources/Tokei/L10n.swift \
   Tests/SyncManagerIntegrationCheck.swift \

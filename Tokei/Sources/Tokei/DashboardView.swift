@@ -174,14 +174,13 @@ struct DashboardView: View {
     var projectFixture: [TrailProject]?
 
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
-    private var allDevices: Bool { hasPeers && store.showAllDevices }
-    private var hasPeers: Bool { store.syncEnabled && !store.peers.isEmpty }
+    private var scope: DeviceScope { store.effectiveDeviceScope }
     private var payload: DashboardPayload? { fixture ?? repository.payload(for: .all) }
-    private var scopedUsage: Usage? { allDevices ? store.allDevicesUsage : store.localUsage }
+    private var scopedUsage: Usage? { store.usage }
 
     private var daily: [DailyCost] {
-        let local = payload?.daily ?? []
-        let peers = allDevices ? store.peers.flatMap { $0.dashboard?.daily ?? [] } : []
+        let local = scope.includesLocal ? payload?.daily ?? [] : []
+        let peers = store.scopedPeers.flatMap { $0.dashboard?.daily ?? [] }
         return Dictionary((local + peers).map { ($0.date, $0) }, uniquingKeysWith: Self.mergeDaily)
             .values.sorted { $0.date < $1.date }
     }
@@ -203,6 +202,7 @@ struct DashboardView: View {
         .monospacedDigit()
         .onAppear { loadDashboard() }
         .onChange(of: pane) { _ in loadDashboard() }
+        .onChange(of: scope) { _ in loadDashboard() }
         .onChange(of: store.lastUpdated) { _ in loadDashboard() }
     }
 
@@ -220,17 +220,18 @@ struct DashboardView: View {
         case .models:
             modelSection
         case .projects:
-            ProjectTrailView(cached: $projectCache, peers: allDevices ? store.peers : [], fixture: projectFixture)
+            ProjectTrailView(cached: $projectCache, peers: store.scopedPeers, includesLocal: scope.includesLocal,
+                             fixture: projectFixture)
         case .heatmap:
             heatmapSection
         case .quota:
             QuotaHistoryView(history: store.quotaHistory, onLoad: store.loadQuotaDetail, tool: $quotaTool,
-                             localOnly: !allDevices)
+                             ledgerDeviceKey: store.scopedLedgerDeviceKey)
         }
     }
 
     private func loadDashboard() {
-        if fixture == nil && (pane == .summary || pane == .heatmap) { repository.load(.all) }
+        if scope.includesLocal && fixture == nil && (pane == .summary || pane == .heatmap) { repository.load(.all) }
     }
 
     // MARK: Summary
@@ -254,7 +255,7 @@ struct DashboardView: View {
         let activity = activityCaption(streak)
         return VStack(alignment: .leading, spacing: 12) {
             if let usage = scopedUsage {
-                quotaStrip(usage)
+                if scope.showsAccountQuotas { quotaStrip(usage) }
                 EqualHeightGrid(columns: 4, hSpacing: 8) {
                     statTile(L("估算总花费"), nativeMoney(total.cost, total.cost_cny))
                     statTile(L("Token 总量"), Fmt.human(total.tokens),

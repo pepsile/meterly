@@ -8597,6 +8597,7 @@ def _write_configured_sync_snapshot(d, *, preserve_timestamp=False):
 
     snapshot = _sync_safe_usage_payload(d)
     snapshot["_device"] = device_id
+    snapshot["_platform"] = sys.platform
     snapshot["_ts"] = int(time.time())
     snapshot["_range_bounds"] = range_boundaries()
     cache = _load_scan_cache()

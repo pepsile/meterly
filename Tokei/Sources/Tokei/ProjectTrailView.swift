@@ -20,6 +20,7 @@ struct ProjectTrailView: View {
     private let pinnedProjectTint = Color(red: 0.90, green: 0.75, blue: 0.35)
     @Binding var cached: [TrailProject]?
     var peers: [PeerDevice] = []
+    var includesLocal = true
     var fixture: [TrailProject]?
     @Environment(\.colorScheme) private var scheme
     @State private var loading = false
@@ -27,7 +28,9 @@ struct ProjectTrailView: View {
     @State private var query = ""
     @AppStorage("pinnedProjects") private var pinnedRaw = ""
 
-    private var projects: [TrailProject] { fixture ?? cached ?? [] }
+    private var projects: [TrailProject] { includesLocal ? fixture ?? cached ?? [] : [] }
+    private var waitingForLocal: Bool { includesLocal && fixture == nil && cached == nil && !loadFailed }
+    private var loadingLocal: Bool { includesLocal && loading }
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
     private var pinned: Set<String> {
@@ -89,24 +92,26 @@ struct ProjectTrailView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 searchBar.frame(maxWidth: 240)
-                Button(action: loadData) { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(PopoverButtonStyle())
-                    .accessibilityLabel(L("刷新"))
-                    .help(L("刷新"))
+                if includesLocal {
+                    Button(action: loadData) { Image(systemName: "arrow.clockwise") }
+                        .buttonStyle(PopoverButtonStyle())
+                        .accessibilityLabel(L("刷新"))
+                        .help(L("刷新"))
+                }
                 Spacer()
                 Text(L("共 %@ 个项目", filtered.count + remoteProjects.reduce(0) { $0 + $1.projects.count }))
                     .font(.system(size: Theme.fontSize(11)))
                     .foregroundStyle(palette.tertiary)
             }
-            if loading || (fixture == nil && cached == nil && !loadFailed) {
+            if loadingLocal || waitingForLocal {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 120)
             }
-            if loadFailed { Text(L("加载失败")).foregroundStyle(palette.tertiary) }
-            if !loading && (fixture != nil || cached != nil || loadFailed) && filtered.isEmpty && remoteProjects.isEmpty {
+            if includesLocal && loadFailed { Text(L("加载失败")).foregroundStyle(palette.tertiary) }
+            if !loadingLocal && !waitingForLocal && filtered.isEmpty && remoteProjects.isEmpty {
                 Text(L("无匹配项目"))
                     .foregroundStyle(palette.tertiary)
                     .frame(maxWidth: .infinity, minHeight: 80)
-            } else if !loading {
+            } else if !loadingLocal {
                 let grouped = Dictionary(grouping: filtered, by: group)
                 if !filtered.isEmpty && !remoteProjects.isEmpty { sectionHeader(L("本机")) }
                 ForEach(Group.allCases, id: \.self) { group in
@@ -140,7 +145,8 @@ struct ProjectTrailView: View {
                 }
             }
         }
-        .onAppear { if fixture == nil && cached == nil { loadData() } }
+        .onAppear { if waitingForLocal { loadData() } }
+        .onChange(of: includesLocal) { _ in if waitingForLocal { loadData() } }
     }
 
     private var rule: some View { Rectangle().fill(palette.rule).frame(height: 0.5) }
@@ -328,7 +334,7 @@ struct ProjectTrailView: View {
     }
 
     func loadData() {
-        guard fixture == nil, !loading else { return }
+        guard includesLocal, fixture == nil, !loading else { return }
         loading = true
         DispatchQueue.global(qos: .utility).async {
             let result = DataLoader.runScriptRaw(args: ["--projects"], timeout: 90)

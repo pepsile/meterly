@@ -479,3 +479,14 @@
 "已展开" = "Expanded";
 "已收起" = "Collapsed";
 "%@，TTFT %@，%@ tok/s，%@ Token，花费 %@" = "%@, TTFT %@, %@ tok/s, %@ Token, cost %@";
+
+/* Device scope */
+"全部设备" = "All devices";
+"全部设备 · %@ 台" = "All devices · %@ devices";
+"%@（本机）" = "%@ (This Mac)";
+"在线" = "Online";
+"同步滞后" = "Sync delayed";
+"离线" = "Offline";
+"尚无同步记录" = "No sync history";
+"%@ 本周期已用" = "%@ used this cycle";
+"%@ 暂无本周期用量记录" = "No usage recorded this cycle for %@";
