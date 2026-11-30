@@ -107,21 +107,13 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
     }
 
     func metric(in usage: Usage, period: MenuBarTokenPeriod, detail: QuotaDetailPayload?,
-                allDevices: Bool, at now: Int = Int(Date().timeIntervalSince1970)) -> MenuBarMetric {
+                ledgerDeviceKey: String?, at now: Int = Int(Date().timeIntervalSince1970)) -> MenuBarMetric {
         let count: Int?
         var approximate = false
         if period == .today {
             count = todayTokens(in: usage)
         } else if let cycles = cycles(in: usage, detail: detail, at: now) {
-            // 周期缓存合并所有设备；本机模式只取本机那份，不能把合计冒充本机。
-            let selfDevice = "本机" // l10n-ignore: collector's stable device identifier
-            let counts: [Int?] = cycles.map { cycle in
-                if allDevices || cycle.usage_scope == "local" { return cycle.tokens }
-                if let local = cycle.devices[selfDevice] { return local }
-                if detail?.devices.contains(selfDevice) == true,
-                   Self.sum(Array(cycle.devices.values)) == cycle.tokens { return 0 }
-                return nil
-            }
+            let counts = cycles.map { $0.tokens(for: ledgerDeviceKey, availableDevices: detail?.devices ?? []) }
             count = counts.allSatisfy { $0 != nil } ? Self.sum(counts.compactMap { $0 }) : nil
             approximate = cycles.contains { $0.approx }
         } else {
@@ -133,9 +125,9 @@ enum MenuBarTokenSource: String, CaseIterable, Identifiable {
     }
 
     static func metrics(in usage: Usage, period: MenuBarTokenPeriod, detail: QuotaDetailPayload?,
-                        allDevices: Bool) -> [MenuBarMetric] {
+                        ledgerDeviceKey: String?) -> [MenuBarMetric] {
         allCases.filter(\.isEnabled).map {
-            $0.metric(in: usage, period: period, detail: detail, allDevices: allDevices)
+            $0.metric(in: usage, period: period, detail: detail, ledgerDeviceKey: ledgerDeviceKey)
         }
     }
 }

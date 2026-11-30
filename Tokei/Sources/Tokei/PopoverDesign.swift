@@ -95,14 +95,15 @@ struct RelativeSyncTime: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            Text(formatted(relativeTo: context.date))
+            Text(Self.formatted(date: date, relativeTo: context.date))
                 .monospacedDigit()
         }
     }
 
-    private func formatted(relativeTo now: Date) -> String {
+    static func formatted(date: Date, relativeTo now: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = Locale(identifier: AppLanguage.current.rawValue)
+        formatter.dateTimeStyle = .named
         return formatter.localizedString(for: min(date, now), relativeTo: now)
     }
 }

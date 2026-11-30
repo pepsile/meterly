@@ -53,15 +53,14 @@ class ProviderQuotaModelTests(unittest.TestCase):
         self.assertNotIn("北京时间", source)
         self.assertNotIn("beijingTime", source)
 
-    def test_gemini_card_requires_selected_range_usage(self):
+    def test_gemini_card_quota_only_applies_in_all_device_scope(self):
         source = (ROOT / "Tokei/Sources/Tokei/PanelView.swift").read_text()
         start = source.index('ToolCardItem(id: "gemini"')
         end = source.index('if showZcode {', start)
         gemini_card = source[start:end]
 
         self.assertIn("tokens: geminiRange.totalTokens, sessions: geminiRange.sessions", gemini_card)
-        self.assertNotIn("hasQuota:", gemini_card)
-        self.assertNotIn("antigravity.available", gemini_card)
+        self.assertIn("hasQuota: showsAccountQuotas && u.antigravity.available", gemini_card)
         self.assertNotIn("displayRange", source)
 
 

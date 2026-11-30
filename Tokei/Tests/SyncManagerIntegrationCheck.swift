@@ -54,7 +54,9 @@ private enum SyncManagerIntegrationCheck {
         try testServerStatusAndIntervalMapping()
         try testSaveConfigRejectsDeviceIdentityChangeInIsolatedHome()
         try testPeerLoaderReportsBadFilesIndependently()
-        print("SyncManager integration checks passed: 8")
+        try testDeviceScopeMigrationAndFallback()
+        try testPeerScopeAlignsRangesAndPreservesAccountQuotas()
+        print("SyncManager integration checks passed: 10")
     }
 
     private static func testPeerClaudeQuotaAdoptionAndPrecedence() throws {
@@ -231,6 +233,80 @@ private enum SyncManagerIntegrationCheck {
                                        now: quotaNow).claude.ranges.today.models
         try expect(merged.count == 1 && merged.first?.web_searches == 6 && merged.first?.web_fetches == 1,
                    "merge should retain both tool counts in a single model row")
+    }
+
+    private static func testDeviceScopeMigrationAndFallback() throws {
+        let suite = "meterly-device-scope-test-\(UUID())"
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            throw CheckError.failed("could not create isolated preferences")
+        }
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(false, forKey: "showAllDevices")
+        try expect(DeviceScope.load(from: defaults) == .local, "legacy local choice should migrate")
+        try expect(defaults.string(forKey: DeviceScope.defaultsKey) == "local", "migration should persist")
+
+        let peer = DeviceScope.peer("home:mac")
+        defaults.set(peer.preference, forKey: DeviceScope.defaultsKey)
+        try expect(DeviceScope.load(from: defaults) == peer, "new peer choice should take precedence")
+        try expect(peer.effective(syncEnabled: true, peerIDs: ["home:mac"]) == peer, "synced peer should be selectable")
+        try expect(peer.effective(syncEnabled: true, peerIDs: ["other"]) == .all, "missing peer should fall back to all")
+        try expect(peer.effective(syncEnabled: false, peerIDs: ["home:mac"]) == .all, "sync disabled should fall back to all")
+        try expect(DeviceScope.local.effective(syncEnabled: true, peerIDs: []) == .all, "no peers should fall back to all")
+        try expect(DeviceScope.all.showsAccountQuotas && !DeviceScope.local.showsAccountQuotas && !peer.showsAccountQuotas,
+                   "only the all-device scope should show account quotas")
+        try expect(DeviceStatus(lastSync: quotaNow.addingTimeInterval(-3599), now: quotaNow) == .online &&
+                   DeviceStatus(lastSync: quotaNow.addingTimeInterval(-3600), now: quotaNow) == .lagging &&
+                   DeviceStatus(lastSync: quotaNow.addingTimeInterval(-86400), now: quotaNow) == .offline,
+                   "sync status thresholds should match the menu and settings")
+    }
+
+    private static func testPeerScopeAlignsRangesAndPreservesAccountQuotas() throws {
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: quotaNow)!
+        let bounds = SyncManager.currentRangeBounds(now: yesterday)
+        var snapshot = try usage(input: 100) {
+            $0.q5 = 45
+            $0.ranges.year.in = 200
+            $0.ranges.all = nil
+        }
+        snapshot.codex.ranges.today.in = 300
+        var reserve = snapshot.codex.ranges
+        reserve.today.in = 400
+        reserve.all?.in = 500
+        snapshot.codex.reserveRanges = reserve
+        snapshot.gemini.ranges.today.in = 30
+        snapshot.pi.ranges.today.in = 40
+        snapshot.zcode.ranges.today.in = 50
+        snapshot.deepseekHarness.ranges.today.in = 60
+        snapshot.opencode.ranges.today.in = 70
+
+        let peer = PeerDevice(deviceId: "home", lastSync: yesterday, usage: snapshot,
+                              rangeBounds: Dictionary(uniqueKeysWithValues: bounds.map { ($0.key.rawValue, $0.value) }))
+        let scoped = SyncManager.alignedUsage(for: peer, now: quotaNow)
+        try expect(scoped.claude.ranges.today.in == 0 && scoped.claude.ranges.yesterday.in == 100,
+                   "yesterday's snapshot must populate yesterday")
+        try expect(scoped.claude.ranges.get(.all).in == 200, "legacy lifetime fallback should be counted once")
+        try expect(scoped.codex.ranges.yesterday.in == 300 && scoped.codex.reserveRanges?.yesterday.in == 400 &&
+                   scoped.codex.reserveRanges?.today.in == 0 && scoped.codex.reserveRanges?.all?.in == 500,
+                   "Codex usage and Reserve should both follow the calendar")
+        try expect(scoped.gemini.ranges.yesterday.in == 30 && scoped.pi.ranges.yesterday.in == 40 &&
+                   scoped.zcode.ranges.yesterday.in == 50 && scoped.deepseekHarness.ranges.yesterday.in == 60 &&
+                   scoped.opencode.ranges.yesterday.in == 70, "all tools should follow the calendar")
+
+        var local = try usage(input: 700) {
+            $0.q5 = 9
+            $0.q_updated = quotaNowSeconds
+        }
+        local.codex.pw = 20
+        local.antigravity.available = true
+        let merged = SyncManager.merge(local: local, peers: [peer], now: quotaNow)
+        try expect(merged.codex.reserveRanges?.today.in == 0 && merged.codex.reserveRanges?.yesterday.in == 400,
+                   "peer Reserve must align even when the Mac has no Reserve")
+        let displayed = merged.replacingRanges(with: scoped)
+        try expect(displayed.claude.q5 == 9 && displayed.codex.pw == 20 && displayed.antigravity.available,
+                   "scope must preserve merged account quotas")
+        try expect(displayed.claude.ranges.today.in == 0 && merged.claude.ranges.today.in == 700,
+                   "changing scope should not mutate the consolidated usage")
     }
 
     private static func peer(_ id: String, _ usage: Usage) -> PeerDevice {

@@ -35,6 +35,7 @@ struct PeerDevice: Identifiable {
     var usage: Usage
     var dashboard: PeerDashboardSnapshot?
     var rangeBounds: [String: RangeBoundary]
+    var platform: String? = nil
 }
 
 struct PeerDashboardSnapshot: Codable {
@@ -328,7 +329,8 @@ final class SyncManager {
                 lastSync: Date(timeIntervalSince1970: TimeInterval(ts)),
                 usage: usage,
                 dashboard: dashboard,
-                rangeBounds: rangeBounds
+                rangeBounds: rangeBounds,
+                platform: raw["_platform"] as? String
             ))
         }
         return PeerLoadReport(peers: peers, issues: issues)
@@ -347,13 +349,10 @@ final class SyncManager {
                 adoptClaudeQuota(&u.claude, from: peerClaude)
             }
             mergeRanges(&u.codex.ranges, peer.usage.codex.ranges, pairs)
-            if let localReserve = u.codex.reserveRanges,
-               let peerReserve = peer.usage.codex.reserveRanges {
-                var merged = localReserve
+            if let peerReserve = peer.usage.codex.reserveRanges {
+                var merged = u.codex.reserveRanges ?? emptyReserveRanges(peerReserve)
                 mergeRanges(&merged, peerReserve, pairs)
                 u.codex.reserveRanges = merged
-            } else if u.codex.reserveRanges == nil {
-                u.codex.reserveRanges = peer.usage.codex.reserveRanges
             }
             mergeRanges(&u.gemini.ranges, peer.usage.gemini.ranges, pairs)
             mergeRanges(&u.zcode.ranges, peer.usage.zcode.ranges, pairs)
@@ -362,6 +361,28 @@ final class SyncManager {
             mergeRanges(&u.opencode.ranges, peer.usage.opencode.ranges, pairs)
         }
         return u
+    }
+
+    static func alignedUsage(for peer: PeerDevice, now: Date = Date()) -> Usage {
+        var base = peer.usage
+        // Clearing every bucket keeps old snapshots from leaking into today's totals.
+        for key in RangeKey.allCases {
+            base.claude.ranges.set(key, ClaudeRange(hit: 0, in: 0, out: 0, cr: 0, cw: 0, cost: 0))
+            base.codex.ranges.set(key, CodexRange())
+            base.gemini.ranges.set(key, GeminiRange(hit: 0, in: 0, out: 0, cached: 0, thoughts: 0, cost: 0))
+            base.zcode.ranges.set(key, TokenUsageRange())
+            base.pi.ranges.set(key, TokenUsageRange())
+            base.deepseekHarness.ranges.set(key, TokenUsageRange())
+            base.opencode.ranges.set(key, TokenUsageRange())
+        }
+        base.codex.reserveRanges = nil
+        return merge(local: base, peers: [peer], now: now)
+    }
+
+    private static func emptyReserveRanges(_ source: CodexRanges) -> CodexRanges {
+        var ranges = source
+        for key in RangeKey.allCases { ranges.set(key, CodexRange()) }
+        return ranges
     }
 
     /// Claude 额度 10 个字段是一组，只能整组取自同一个来源。
@@ -418,13 +439,10 @@ final class SyncManager {
 
     private static func rangePairs(for peer: PeerDevice, now: Date = Date()) -> [(src: RangeKey, dst: RangeKey)] {
         let local = currentRangeBounds(now: now)
-        var pairs: [(src: RangeKey, dst: RangeKey)] = []
-        for src in RangeKey.allCases {
+        // Merge lifetime first so a peer's year can't contribute twice through the legacy fallback.
+        var pairs: [(src: RangeKey, dst: RangeKey)] = [(.all, .all)]
+        for src in RangeKey.allCases where src != .all {
             guard let peerBoundary = peer.rangeBounds[src.rawValue] else { continue }
-            if src == .all {
-                pairs.append((.all, .all))
-                continue
-            }
             if let dst = RangeKey.allCases.first(where: { local[$0] == peerBoundary }) {
                 pairs.append((src, dst))
             }

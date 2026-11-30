@@ -418,6 +418,7 @@ struct SettingsView: View {
                             } else {
                                 store.stopAutoSync()
                             }
+                            store.applyDisplayMode()
                             store.refresh()
                         }
                 }
@@ -497,18 +498,26 @@ struct SettingsView: View {
                     }
                 }
                 formGroup(L("已同步设备")) {
-                    formRow(deviceName.isEmpty ? L("本机") : deviceName,
-                            caption: L("本机"), marker: palette.ok) {}
+                    formRow(store.localDeviceName, caption: L("本机"), deviceStatus: .online) {
+                        if let lastSync = store.localLastSync {
+                            RelativeSyncTime(date: lastSync)
+                                .font(.system(size: Theme.fontSize(11)))
+                                .foregroundStyle(palette.tertiary)
+                        }
+                    }
                     if store.peers.isEmpty {
                         rule
                         formRow(L("等待其他设备…")) {}
                     }
                     ForEach(store.peers) { peer in
                         rule
-                        formRow(peer.deviceId, marker: palette.ok) {
-                            RelativeSyncTime(date: peer.lastSync)
-                                .font(.system(size: Theme.fontSize(11)))
-                                .foregroundStyle(palette.tertiary)
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            formRow(peer.deviceId, deviceStatus: DeviceStatus(lastSync: peer.lastSync, now: context.date)) {
+                                Text(RelativeSyncTime.formatted(date: peer.lastSync, relativeTo: context.date))
+                                    .monospacedDigit()
+                                    .font(.system(size: Theme.fontSize(11)))
+                                    .foregroundStyle(palette.tertiary)
+                            }
                         }
                     }
                 }
@@ -562,9 +571,11 @@ struct SettingsView: View {
     }
 
     private func formRow<Control: View>(
-        _ title: String, caption: String? = nil, marker: Color? = nil, @ViewBuilder control: () -> Control
+        _ title: String, caption: String? = nil, marker: Color? = nil, deviceStatus: DeviceStatus? = nil,
+        @ViewBuilder control: () -> Control
     ) -> some View {
         HStack(spacing: 9) {
+            if let deviceStatus { deviceStatus.dot }
             if let marker { Circle().fill(marker).frame(width: 6, height: 6) }
             VStack(alignment: .leading, spacing: 2) {
                 if !title.isEmpty {

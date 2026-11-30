@@ -48,6 +48,7 @@ class QuotaDetailModelTests(unittest.TestCase):
             binary = tmp / "quota-detail-check"
             compile_result = subprocess.run(
                 ["swiftc", "-parse-as-library", "-framework", "Combine",
+                 str(ROOT / "Tokei/Sources/Tokei/DeviceScope.swift"),
                  str(ROOT / "Tokei/Sources/Tokei/QuotaDetail.swift"),
                  str(ROOT / "tests/swift/QuotaDetailCheck.swift"), "-o", str(binary)],
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=120,

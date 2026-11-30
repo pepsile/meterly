@@ -423,3 +423,14 @@
 "已展开" = "Développé";
 "已收起" = "Réduit";
 "%@，TTFT %@，%@ tok/s，%@ Token，花费 %@" = "%@, TTFT %@, %@ tok/s, %@ Token, coût %@";
+
+/* Device scope */
+"全部设备" = "Tous les appareils";
+"全部设备 · %@ 台" = "Tous les appareils · %@ appareils";
+"%@（本机）" = "%@ (Ce Mac)";
+"在线" = "En ligne";
+"同步滞后" = "Synchronisation en retard";
+"离线" = "Hors ligne";
+"尚无同步记录" = "Aucun historique de synchronisation";
+"%@ 本周期已用" = "%@ utilisé sur ce cycle";
+"%@ 暂无本周期用量记录" = "Aucune utilisation enregistrée sur ce cycle pour %@";

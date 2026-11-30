@@ -64,7 +64,7 @@ struct PanelView: View {
         )
     }
 
-    private var hasMultipleDevices: Bool { store.syncEnabled && !store.peers.isEmpty }
+    private var showsAccountQuotas: Bool { store.effectiveDeviceScope.showsAccountQuotas }
 
     @State private var diagnostics = false
     @State private var diagnosticsCopyID: UUID?
@@ -263,12 +263,19 @@ struct PanelView: View {
                     .help(L("多设备同步已连续失败 %@ 次：%@\n%@", store.syncFailStreak, store.syncStatus, store.syncDetail))
             }
             Spacer()
-            if hasMultipleDevices { devicePicker }
+            if store.canSelectDeviceScope {
+                DeviceScopePicker(store: store, maxWidth: devicePickerWidth)
+            }
             ViewThatFits(in: .horizontal) {
                 pageButtons(iconOnly: false)
                 pageButtons(iconOnly: true)
             }
         }
+    }
+
+    private var devicePickerWidth: CGFloat {
+        guard layout.page == .cards, cardLayout == .single else { return 144 }
+        return store.syncFailStreak >= 3 ? 86 : 108
     }
 
     private func pageButtons(iconOnly: Bool) -> some View {
@@ -313,43 +320,13 @@ struct PanelView: View {
         .contentShape(Rectangle())
     }
 
-    private var devicePicker: some View {
-        HStack(spacing: 2) {
-            deviceScopeButton(true, title: L("全部"))
-            deviceScopeButton(false, title: L("本机"))
-        }
-        .padding(2)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L("数据范围"))
-    }
-
-    private func deviceScopeButton(_ all: Bool, title: String) -> some View {
-        let selected = store.showAllDevices == all
-        return Button {
-            store.showAllDevices = all
-            store.applyDisplayMode()
-        } label: {
-            Text(title)
-                .font(.system(size: Theme.fontSize(10.5), weight: selected ? .semibold : .regular))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
-                .background(selected ? Color.primary.opacity(0.10) : .clear,
-                            in: RoundedRectangle(cornerRadius: 5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
     private func toolCards(for u: Usage) -> [ToolCardItem] {
         let claude = u.claude.ranges.get(sel)
         let codex = u.codex.ranges.get(sel)
         let reserve = u.codex.reserveRanges?.get(sel) ?? CodexRange()
         let geminiRange = u.gemini.ranges.get(sel)
-        let codexHasQuota = u.codex.p5 != nil || u.codex.pw != nil ||
-            u.codex.reserveQuota != nil || (u.codex.reset_cards?.count ?? 0) > 0
+        let codexHasQuota = showsAccountQuotas && (u.codex.p5 != nil || u.codex.pw != nil ||
+            u.codex.reserveQuota != nil || (u.codex.reset_cards?.count ?? 0) > 0)
         let input = codex.in + reserve.in
         let cached = codex.cached + reserve.cached
         let codexHit = input + cached > 0 ? 100 * Double(cached) / Double(input + cached) : 0
@@ -365,7 +342,7 @@ struct PanelView: View {
                     PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
                                   perf: claude.perf, usage: ModelUsageBreakdown(model))
                 },
-                hasQuota: u.claude.q5 != nil || u.claude.q7 != nil || u.claude.qf != nil,
+                hasQuota: showsAccountQuotas && (u.claude.q5 != nil || u.claude.q7 != nil || u.claude.qf != nil),
                 logo: .claude))
         }
         if showCodex {
@@ -388,6 +365,7 @@ struct PanelView: View {
                     PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
                                   perf: geminiRange.perf, usage: ModelUsageBreakdown(model))
                 },
+                hasQuota: showsAccountQuotas && u.antigravity.available && !u.antigravity.windows.isEmpty,
                 logo: .gemini, plan: u.antigravity.plan))
         }
         if showZcode {
@@ -513,7 +491,7 @@ struct PanelView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     PanelCountBadge(count: numbers.sessions, tint: item.tint)
-                    if let plan = item.plan, !plan.isEmpty {
+                    if showsAccountQuotas, let plan = item.plan, !plan.isEmpty {
                         providerQuotaPill(plan, tint: item.tint)
                             .lineLimit(1)
                     }
@@ -543,12 +521,12 @@ struct PanelView: View {
                 thinDivider
                 toolMetrics(numbers, tint: item.tint)
                 switch item.id {
-                case "claude":
+                case "claude" where showsAccountQuotas:
                     claudeQuota(u.claude, hasUsage: hasUsage)
-                case "codex":
+                case "codex" where showsAccountQuotas:
                     codexQuota(u.codex, hasUsage: hasUsage, hasQuotaData: item.hasQuota)
                 case "gemini":
-                    if u.antigravity.available {
+                    if showsAccountQuotas && u.antigravity.available {
                         thinDivider
                         providerQuotaContent(u.antigravity, tint: item.tint)
                     }
@@ -1212,9 +1190,9 @@ struct PanelView: View {
     }
 
     private var updateStatus: some View {
-        let count = hasMultipleDevices && store.showAllDevices && store.allDevicesUsage != nil
-            ? store.peers.count + 1 : 1
-        return Text(store.lastUpdated + " · " + L("%@ 台设备", count))
+        let count = store.canSelectDeviceScope ? store.peers.count + 1 : 1
+        let status = showsAccountQuotas ? store.lastUpdated + " · " + L("%@ 台设备", count) : store.lastUpdated
+        return Text(status)
             .font(.system(size: Theme.fontSize(10)))
             .monospacedDigit()
             .foregroundStyle(panelTertiary)
