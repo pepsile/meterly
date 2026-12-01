@@ -90,13 +90,15 @@ enum PanelPreview {
             let wideSize = CGSize(width: PanelPage.detail.width(cardWidth: layout.contentSize.width),
                                   height: layout.contentSize.height)
             for pane in DashboardView.Pane.allCases {
-                layout.page = .detail
+                let size = pane == .wrapped ? CGSize(width: wideSize.width, height: 1540) : wideSize
+                let detailLayout = pane == .wrapped ? PanelLayoutContext(contentSize: size) : layout
+                detailLayout.page = .detail
                 let content = PanelView(
-                    store: store, layout: layout, detailPane: pane,
+                    store: store, layout: detailLayout, detailPane: pane,
                     dashboardFixture: dashboard, projectFixture: projectFixture(now: now), preview: true)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
-                try renderPanel(content, size: wideSize, scheme: scheme,
+                try renderPanel(content, size: size, scheme: scheme,
                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
             }
             // A shorter viewport makes the maintenance scroll position visible in the preview.
@@ -183,7 +185,33 @@ enum PanelPreview {
                              x_in: Int(amount * 36_000), x_out: Int(amount * 3_200),
                              p_in: Int(amount * 8_000), tokens: Int(amount * 68_600))
         }
-        return DashboardPayload(daily: daily, models: [], wrapped: WrappedData())
+        return DashboardPayload(daily: daily, models: [], wrapped: wrappedFixture(today: today))
+    }
+
+    private static func wrappedFixture(today: Date) -> WrappedData {
+        var counters = WrappedCounters(
+            tool_ids: (1...7).map(String.init), model_ids: (1...18).map(String.init))
+        let projects = ["meterly", "nexus-api", "pulse-web", "agent-eval", "sync-daemon",
+                        "dotfiles", "workbench", "collector"]
+        let hours = [42, 28, 14, 6, 0, 0, 10, 22, 40, 48, 66, 72, 44, 38, 74, 82, 86, 76,
+                     52, 46, 68, 84, 91, 100].map { $0 * 5_000_000 }
+        let mask = hours.indices.reduce(0) { hours[$1] > 0 ? $0 | (1 << $1) : $0 }
+        let peaks = [25: 342_000_000, 44: 286_000_000, 8: 241_000_000,
+                     78: 218_000_000, 51: 194_000_000]
+        let gaps = Set([14, 61, 87, 106, 121, 140, 158, 177, 195, 205])
+        for offset in (0..<222).reversed() where !gaps.contains(offset) {
+            guard let day = Calendar.current.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let key = dayKey(day)
+            let tokens = peaks[offset] ?? (offset > 211 ? 35 + (221 - offset) * 4 : 22 + offset % 28) * 1_000_000
+            counters.day_tokens[key] = tokens
+            counters.hour_masks[key] = key.hasSuffix("-01-01") ? mask & ~1 : mask
+            let start = offset % projects.count
+            let count = offset == 25 ? 6 : 3
+            for rank in 0..<count {
+                counters.project_days[key, default: [:]][projects[(start + rank) % projects.count]] = tokens / (rank + 5)
+            }
+        }
+        return WrappedData(cost_cny: 618, total_cost: 12_480, hours: hours, review: counters)
     }
 
     private static func projectFixture(now: Int) -> [TrailProject] {
