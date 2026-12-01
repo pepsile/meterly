@@ -77,7 +77,7 @@ struct ModelCost: Codable, Identifiable {
 struct DashboardPayload: Codable {
     var daily: [DailyCost]
     var models: [ModelCost]
-    var wrapped: WrappedData
+    var wrapped: WrappedData?
 }
 
 final class DashboardRepository: ObservableObject {
@@ -131,7 +131,7 @@ final class DashboardRepository: ObservableObject {
 
 struct DashboardView: View {
     enum Pane: String, CaseIterable, Identifiable {
-        case summary, models, projects, heatmap, quota
+        case summary, models, projects, heatmap, quota, wrapped
 
         var id: Self { self }
         var title: String {
@@ -141,6 +141,7 @@ struct DashboardView: View {
             case .projects: L("按项目")
             case .heatmap: L("热力图")
             case .quota: L("额度历史")
+            case .wrapped: L("回顾")
             }
         }
     }
@@ -227,11 +228,55 @@ struct DashboardView: View {
         case .quota:
             QuotaHistoryView(history: store.quotaHistory, onLoad: store.loadQuotaDetail, tool: $quotaTool,
                              ledgerDeviceKey: store.scopedLedgerDeviceKey)
+        case .wrapped:
+            wrappedSection
         }
     }
 
     private func loadDashboard() {
-        if scope.includesLocal && fixture == nil && (pane == .summary || pane == .heatmap) { repository.load(.all) }
+        if scope.includesLocal && fixture == nil && (pane == .summary || pane == .heatmap || pane == .wrapped) {
+            repository.load(.all)
+        }
+    }
+
+    @ViewBuilder
+    private var wrappedSection: some View {
+        let peers = store.scopedPeers
+        let devices = peers.count + (scope.includesLocal ? 1 : 0)
+        if scope.includesLocal, payload == nil, !repository.failed.contains(WrappedPeriod.all.rawValue) {
+            ProgressView().frame(maxWidth: .infinity).padding()
+        } else if let sample = fixture?.wrapped {
+            WrappedView(review: WrappedReview(sources: [.init(wrapped: sample)], devices: devices),
+                        sessionCount: 2846, preview: true)
+        } else {
+            let local = scope.includesLocal
+                ? [Self.reviewSource(payload?.wrapped, daily: payload?.daily ?? [])] : []
+            let sources = local + peers.map { peer in
+                Self.reviewSource(peer.dashboard?.wrapped[WrappedPeriod.all.rawValue],
+                                  daily: peer.dashboard?.daily ?? [])
+            }
+            if sources.contains(where: { $0.wrapped != nil || !$0.legacyDays.isEmpty }) {
+                let usages = (scope.includesLocal ? [store.localUsage].compactMap { $0 } : [])
+                    + peers.map(\.usage)
+                let sessions = usages.reduce(0) { count, usage in
+                    let lines = UsageSummaryBuilder.toolLines(usage: usage, range: .all, visibility: .allVisible)
+                    return count + UsageSummaryBuilder.totals(for: lines).sessions
+                }
+                WrappedView(review: WrappedReview(sources: sources, devices: devices),
+                            sessionCount: sessions > 0 ? sessions : nil)
+                    .id(scope.preference)
+            } else {
+                Text(L("暂无回顾数据")).foregroundStyle(palette.secondary).padding()
+            }
+        }
+    }
+
+    private static func reviewSource(_ wrapped: WrappedData?, daily: [DailyCost]) -> WrappedReview.Source {
+        guard wrapped?.review == nil else { return .init(wrapped: wrapped) }
+        return .init(wrapped: wrapped,
+                     legacyDays: Dictionary(daily.map { ($0.date, $0.tokens) }, uniquingKeysWith: max),
+                     legacyCost: daily.reduce(0) { $0 + $1.total },
+                     legacyCNY: daily.reduce(0) { $0 + ($1.cost_cny ?? 0) })
     }
 
     // MARK: Summary

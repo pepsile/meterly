@@ -14,7 +14,7 @@ struct LocalizationCheck {
         L10n.forcedLanguage = .zh
         expect(L("防休眠") == "防休眠", "Chinese returns the key itself")
         expect(L("剩 %@%%", "38") == "剩 38%", "Chinese formats arguments: \(L("剩 %@%%", "38"))")
-        expect(L10n.data("连续 12 天") == "连续 12 天", "Chinese leaves collector text alone")
+        expect(L10n.data("累计参与 12 个项目") == "累计参与 12 个项目", "Chinese leaves collector text alone")
 
         // 英文
         L10n.forcedLanguage = .en
@@ -35,9 +35,10 @@ struct LocalizationCheck {
         // 采集器文案：精确匹配、套模板、参数里的中文一并翻译
         L10n.forcedLanguage = .en
         expect(L10n.data("5 小时") == "5 hours", "exact collector key: \(L10n.data("5 小时"))")
-        expect(L10n.data("连续 12 天") == "12-day streak", "template: \(L10n.data("连续 12 天"))")
-        expect(L10n.data("主项目占 64%") == "Main project 64%",
-               "template with a literal percent: \(L10n.data("主项目占 64%"))")
+        expect(L10n.data("累计参与 12 个项目") == "Worked on 12 projects",
+               "template: \(L10n.data("累计参与 12 个项目"))")
+        expect(L10n.data("剩 38%") == "38% left",
+               "template with a literal percent: \(L10n.data("剩 38%"))")
         expect(L10n.data("合成 (Claude)") == "Synthetic (Claude)",
                "template args pass through: \(L10n.data("合成 (Claude)"))")
         expect(L10n.data("Opus 5.5") == "Opus 5.5", "non-Chinese data is untouched")

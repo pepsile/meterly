@@ -107,6 +107,23 @@
   --heat-3: #3b82f6;
   --heat-4: #1d4ed8;
 
+  /* Wrapped badge series tokens (Light) */
+  --badge-gold: #b45309;
+  --badge-gold-bg: rgba(217, 119, 6, 0.13);
+  --badge-green: #15803d;
+  --badge-green-bg: rgba(21, 128, 61, 0.12);
+  --badge-coral: #c95232;
+  --badge-coral-bg: rgba(201, 93, 60, 0.13);
+  --badge-blue: #1d63dc;
+  --badge-blue-bg: rgba(37, 99, 235, 0.12);
+  --badge-purple: #7c3aed;
+  --badge-purple-bg: rgba(124, 58, 237, 0.12);
+  --badge-pink: #be185d;
+  --badge-pink-bg: rgba(219, 39, 119, 0.12);
+  --badge-card-bg: rgba(0, 0, 0, 0.025);
+  --badge-card-hover: rgba(0, 0, 0, 0.045);
+  --badge-card-border: rgba(0, 0, 0, 0.065);
+
   /* Shadows */
   --shadow-window:
     0 0 0 0.5px rgba(0, 0, 0, 0.12),
@@ -184,6 +201,23 @@
   --heat-2: rgba(91, 156, 246, 0.48);
   --heat-3: rgba(91, 156, 246, 0.74);
   --heat-4: #60a5fa;
+
+  /* Wrapped badge series tokens (Dark) */
+  --badge-gold: #fbbf24;
+  --badge-gold-bg: rgba(251, 191, 36, 0.16);
+  --badge-green: #4ade80;
+  --badge-green-bg: rgba(74, 222, 128, 0.15);
+  --badge-coral: #f08a6b;
+  --badge-coral-bg: rgba(240, 138, 107, 0.16);
+  --badge-blue: #60a5fa;
+  --badge-blue-bg: rgba(96, 165, 250, 0.16);
+  --badge-purple: #b794f6;
+  --badge-purple-bg: rgba(183, 148, 246, 0.16);
+  --badge-pink: #f472b6;
+  --badge-pink-bg: rgba(244, 114, 182, 0.16);
+  --badge-card-bg: rgba(255, 255, 255, 0.035);
+  --badge-card-hover: rgba(255, 255, 255, 0.065);
+  --badge-card-border: rgba(255, 255, 255, 0.075);
 
   /* Shadows */
   --shadow-window:
@@ -2436,6 +2470,513 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   border-top: 0.5px solid var(--color-separator);
 }
 
+/* Wrapped (回顾) Pane */
+.badge-grid-wrap {
+  container-type: inline-size;
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 8px;
+}
+
+@container (max-width: 540px) {
+  .badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 340px) {
+  .badge-grid { grid-template-columns: 1fr; }
+}
+
+.badge-card {
+  border-radius: 8px;
+  background: var(--badge-card-bg);
+  box-shadow: inset 0 0 0 0.5px var(--badge-card-border);
+  overflow: hidden;
+  transition-property: background-color, box-shadow, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-mac);
+}
+
+.badge-card:hover {
+  background: var(--badge-card-hover);
+}
+
+.badge-card.is-expanded {
+  /* Span the row so an open card never leaves empty cells beside it. */
+  grid-column: 1 / -1;
+  background: var(--badge-card-hover);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c, var(--color-accent-solid)) 48%, transparent);
+}
+
+.badge-card.is-locked {
+  background: transparent;
+  opacity: 0.78;
+}
+
+.badge-card.is-locked:hover,
+.badge-card.is-locked.is-expanded {
+  background: var(--badge-card-bg);
+  opacity: 0.96;
+}
+
+.badge-card.is-locked.is-expanded {
+  box-shadow: inset 0 0 0 1px var(--color-border-control);
+}
+
+.badge-card-hit {
+  width: 100%;
+  padding: 10px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: start;
+}
+
+.badge-card-hit:focus-visible {
+  outline: 2px solid var(--color-accent-solid);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.badge-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.badge-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--series-c);
+  background: var(--series-bg);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--series-c) 24%, transparent);
+}
+
+.badge-orb svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+.badge-card.is-locked .badge-orb {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-track);
+  box-shadow: none;
+}
+
+.badge-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.badge-title-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.badge-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-card.is-locked .badge-name {
+  color: var(--color-text-secondary);
+}
+
+.badge-new {
+  flex-shrink: 0;
+  height: 15px;
+  padding-inline: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--series-bg);
+  color: var(--series-c);
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 15px;
+  letter-spacing: 0.01em;
+}
+
+.badge-chev {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  width: 12px;
+  height: 12px;
+  color: var(--color-text-tertiary);
+  opacity: 0.65;
+  transition-property: transform, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-mac);
+}
+
+.badge-card:hover .badge-chev,
+.badge-card.is-expanded .badge-chev {
+  opacity: 1;
+}
+
+.badge-card.is-expanded .badge-chev {
+  transform: rotate(180deg);
+}
+
+.badge-desc {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 22px;
+  justify-content: flex-end;
+}
+
+.badge-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-bg-track);
+  overflow: hidden;
+}
+
+.badge-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--series-c);
+  transition-property: width;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-mac);
+}
+
+.badge-card.is-locked .badge-bar-fill {
+  background: var(--color-text-tertiary);
+  opacity: 0.55;
+}
+
+.badge-hint {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--series-c);
+}
+
+.badge-tiers {
+  padding: 8px 10px 9px;
+  border-top: 0.5px solid var(--color-separator);
+  background: color-mix(in srgb, var(--color-bg-sunken) 55%, transparent);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 20px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badge-tiers {
+    animation: badge-tiers-in 150ms var(--ease-mac);
+  }
+}
+
+@keyframes badge-tiers-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+
+.badge-tiers-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  padding-bottom: 3px;
+  grid-column: 1 / -1;
+}
+
+.badge-tier-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--color-text-tertiary);
+}
+
+.badge-tier-row.achieved {
+  color: var(--color-text-primary);
+}
+
+.badge-tier-mark {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+}
+
+.badge-tier-row.achieved .badge-tier-mark {
+  color: var(--series-c);
+}
+
+.badge-tier-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.badge-tier-row.current .badge-tier-name {
+  font-weight: 650;
+}
+
+.badge-tier-cur {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--series-bg);
+  color: var(--series-c);
+}
+
+.badge-tier-req {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+
+.badge-tier-row.achieved .badge-tier-req {
+  color: var(--color-text-secondary);
+}
+
+/* Peak Days */
+.peak-list-wrap {
+  container-type: inline-size;
+}
+
+.peak-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.peak-row {
+  display: grid;
+  grid-template-columns: 22px 112px minmax(64px, 1fr) 52px minmax(0, 212px);
+  align-items: center;
+  column-gap: 10px;
+  font-size: 12px;
+}
+
+@container (max-width: 520px) {
+  .peak-row {
+    grid-template-columns: 22px 112px minmax(64px, 1fr) 52px;
+    row-gap: 2px;
+  }
+  .peak-projs {
+    grid-column: 2 / -1;
+    text-align: start;
+  }
+}
+
+.peak-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-secondary);
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.peak-rank.is-first {
+  background: var(--badge-gold-bg);
+  color: var(--badge-gold);
+}
+
+.peak-rank svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.peak-date {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.peak-day {
+  margin-inline-start: 4px;
+  font-size: 11px;
+  font-weight: 450;
+  color: var(--color-text-tertiary);
+}
+
+.peak-bar-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-bg-track);
+  overflow: hidden;
+}
+
+.peak-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent-solid);
+  opacity: 0.72;
+}
+
+.peak-row.is-first .peak-bar-fill {
+  background: var(--badge-gold);
+  opacity: 0.92;
+}
+
+.peak-tok {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--color-text-primary);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.peak-projs {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-align: end;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Wrapped Active Rhythm (24h + 7-day weekday distribution) */
+.wrapped-rhythm-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 76px;
+  padding-top: 6px;
+}
+
+.wrapped-rhythm-bar {
+  flex: 1;
+  border-radius: 2.5px 2.5px 1px 1px;
+  background: var(--color-accent-solid);
+  opacity: 0.34;
+  min-height: 2px;
+  transition-property: opacity;
+  transition-duration: 120ms;
+}
+
+.wrapped-rhythm-bar.peak {
+  opacity: 1;
+}
+
+.wrapped-rhythm-bar.zero {
+  background: var(--color-bg-track);
+  opacity: 1;
+}
+
+.wrapped-rhythm-bar:not(.zero):hover {
+  opacity: 0.85;
+}
+
+.weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--color-separator);
+}
+
+.weekday-cell {
+  padding: 7px 6px 6px;
+  border-radius: 7px;
+  background: var(--badge-card-bg);
+  box-shadow: inset 0 0 0 0.5px var(--badge-card-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.weekday-lbl {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.weekday-cell.peak .weekday-lbl {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.weekday-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-bg-track);
+  overflow: hidden;
+}
+
+.weekday-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent-solid);
+  opacity: 0.55;
+}
+
+.weekday-cell.peak .weekday-bar-fill {
+  opacity: 1;
+}
+
+.weekday-pct {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+}
+
+.weekday-cell.peak .weekday-pct {
+  color: var(--color-accent-text);
+}
+
 /* ========================
    VIEW 4: macOS Settings Window
    ======================== */
@@ -2908,6 +3449,10 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
             <span>额度历史</span>
           </button>
+          <button class="nav-item" data-pane="wrapped">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span>回顾</span>
+          </button>
         </nav>
 
         <div class="sidebar-footer">
@@ -2944,6 +3489,8 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
           <div id="pane-heatmap" class="dash-pane"></div>
           <!-- Pane 5: Quota History -->
           <div id="pane-quota" class="dash-pane"></div>
+          <!-- Pane 6: Wrapped -->
+          <div id="pane-wrapped" class="dash-pane"></div>
         </div>
 
         <!-- Diagnostics Sheet -->
@@ -3367,6 +3914,239 @@ const QUOTA_HISTORY_DATA = {
   }
 };
 
+const BADGE_ICON_ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const BADGE_ICONS = {
+  tokens: `<svg ${BADGE_ICON_ATTRS}><ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v5.5c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V6.5"/><path d="M5 12v5.5c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V12"/></svg>`,
+  cost: `<svg ${BADGE_ICON_ATTRS}><circle cx="12" cy="12" r="9"/><path d="M14.8 9.4c-.4-.9-1.4-1.4-2.8-1.4-1.6 0-2.8.8-2.8 1.9s1.2 1.6 2.8 1.9 2.8.9 2.8 2-1.2 2-2.8 2c-1.4 0-2.4-.5-2.8-1.4M12 6.5v11"/></svg>`,
+  streak: `<svg ${BADGE_ICON_ATTRS}><path d="M12 3c.6 2.8-1.2 4.7-2.4 6.2C8.3 10.8 7.5 12.2 7.5 14a4.5 4.5 0 0 0 9 0c0-2.7-1.7-4.7-2.7-6.3-.3 1.2-1 2.1-1.9 2.6.5-2.1.6-4.5.1-7.3Z"/></svg>`,
+  tenure: `<svg ${BADGE_ICON_ATTRS}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/><path d="m9.5 15 1.8 1.8 3.6-3.8"/></svg>`,
+  burst: `<svg ${BADGE_ICON_ATTRS}><path d="M13.2 2.8 4.8 13.5h6.7l-1 7.7 8.7-10.7h-6.7l.7-7.7Z"/></svg>`,
+  record: `<svg ${BADGE_ICON_ATTRS}><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4.5a2 2 0 0 0 0 4H7"/><path d="M17 6h2.5a2 2 0 0 1 0 4H17"/><path d="M12 14v5M8.5 19h7"/></svg>`,
+  multitask: `<svg ${BADGE_ICON_ATTRS}><rect x="3" y="4" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="4" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></svg>`,
+  projects: `<svg ${BADGE_ICON_ATTRS}><path d="M3.5 7.5a2 2 0 0 1 2-2h4.2l2 2.2H18.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10.2Z"/></svg>`,
+  tools: `<svg ${BADGE_ICON_ATTRS}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3-3a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4l-3 3Z"/></svg>`,
+  models: `<svg ${BADGE_ICON_ATTRS}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>`,
+  loop: `<svg ${BADGE_ICON_ATTRS}><path d="M18.2 8.2a3.8 3.8 0 0 1 0 7.6c-2.6 0-4.6-3.8-6.2-3.8S8.4 15.8 5.8 15.8a3.8 3.8 0 0 1 0-7.6c2.6 0 4.6 3.8 6.2 3.8s3.6-3.8 6.2-3.8Z"/></svg>`,
+  devices: `<svg ${BADGE_ICON_ATTRS}><rect x="3" y="5" width="13" height="9.5" rx="1.6"/><path d="M1.5 17.5h13.5"/><rect x="16.5" y="9.5" width="5.5" height="9.5" rx="1.3"/></svg>`,
+  nightowl: `<svg ${BADGE_ICON_ATTRS}><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10Z"/><path d="M17.5 5v3M16 6.5h3"/></svg>`,
+  earlybird: `<svg ${BADGE_ICON_ATTRS}><path d="M12 4v3M5.6 8.6l2 2M18.4 8.6l-2 2M3.5 16h17"/><path d="M7.5 16a4.5 4.5 0 0 1 9 0"/><path d="M6.5 19.5h11"/></svg>`,
+  weekend: `<svg ${BADGE_ICON_ATTRS}><path d="M12 3.2 19 6v5.5c0 4.6-3 8.1-7 9.5-4-1.4-7-4.9-7-9.5V6l7-2.8Z"/><path d="m9.5 12 1.8 1.8 3.5-3.8"/></svg>`,
+  perpetual: `<svg ${BADGE_ICON_ATTRS}><path d="M20.5 12a8.5 8.5 0 1 1-2.3-5.8"/><path d="M20.5 4.5v4.2h-4.2"/><path d="M12 8.2V12l2.6 1.6"/></svg>`,
+  focused: `<svg ${BADGE_ICON_ATTRS}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>`,
+  newyear: `<svg ${BADGE_ICON_ATTRS}><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="M18.5 16v3M17 17.5h3M5.5 4v2.5M4.25 5.25h2.5"/></svg>`,
+  crown: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 18 1.5-10 4.5 4 3-6 3 6 4.5-4L21 18H3Z"/></svg>`
+};
+
+// Cumulative Wrapped mock data (all metrics self-consistent across overview, badges, peaks and rhythm)
+const WRAPPED_DATA = {
+  totalTokens: 8640000000,   // 86.4亿
+  totalCost: 12480,          // $12,480
+  totalCostCny: 618,         // ¥618 DeepSeek
+  totalSessions: 2846,
+  activeDays: 212,
+  firstDay: '2025-03-08',
+  streakCur: 14,
+  streakMax: 46,
+  peakDays: [
+    { date: '2026-11-18', weekday: '周三', tokens: 342000000, projects: ['meterly', 'nexus-api', 'pulse-web'] },
+    { date: '2026-10-29', weekday: '周四', tokens: 286000000, projects: ['nexus-api', 'agent-eval', 'sync-daemon'] },
+    { date: '2026-11-26', weekday: '周四', tokens: 241000000, projects: ['meterly', 'pulse-web', 'dotfiles'] },
+    { date: '2026-09-14', weekday: '周一', tokens: 218000000, projects: ['agent-eval', 'nexus-api', 'meterly'] },
+    { date: '2026-10-08', weekday: '周四', tokens: 194000000, projects: ['meterly', 'sync-daemon', 'pulse-web'] }
+  ],
+  // 24h cumulative distribution (h=4,5 are 0 -> 22/24 active hours; 0–6h = 7.8%; 5–9h = 6.1%; peak = 23:00)
+  hours: [42, 28, 14, 6, 0, 0, 10, 22, 40, 48, 66, 72, 44, 38, 74, 82, 86, 76, 52, 46, 68, 84, 91, 100],
+  // Mon–Sun distribution (weekend share = (74+66)/583 = 24.0%; peak = 周三)
+  weekdays: [
+    { label: '周一', value: 84 },
+    { label: '周二', value: 92 },
+    { label: '周三', value: 100 },
+    { label: '周四', value: 88 },
+    { label: '周五', value: 79 },
+    { label: '周六', value: 74 },
+    { label: '周日', value: 66 }
+  ],
+  badges: [
+    // --- 12 Tiered Series ---
+    {
+      id: 'tokens', series: 'Token 里程碑', color: 'gold', icon: 'tokens',
+      value: 8640000000, currentLabel: '累计 86.4亿',
+      descUnlocked: '累计消耗 86.4亿 Token', descLocked: '累计消耗 1亿 Token',
+      formatRemain: r => fmtTokens(r),
+      tiers: [
+        { name: '亿级玩家', req: 100000000, reqLabel: '1 亿' },
+        { name: '十亿先生', req: 1000000000, reqLabel: '10 亿' },
+        { name: '百亿先生', req: 10000000000, reqLabel: '100 亿' },
+        { name: '千亿先生', req: 100000000000, reqLabel: '1000 亿' },
+        { name: '万亿先生', req: 1000000000000, reqLabel: '1 万亿' }
+      ]
+    },
+    {
+      id: 'cost', series: '花费里程碑', color: 'green', icon: 'cost', isNew: true,
+      value: 12480, currentLabel: '累计 $12,480',
+      descUnlocked: '累计花费 ≈ $12,480', descLocked: '累计花费达 $100',
+      formatRemain: r => '$' + Math.round(r).toLocaleString('en-US'),
+      tiers: [
+        { name: '破百刀', req: 100, reqLabel: '$100' },
+        { name: '破千刀', req: 1000, reqLabel: '$1,000' },
+        { name: '破万刀', req: 10000, reqLabel: '$10,000' },
+        { name: '十万刀', req: 100000, reqLabel: '$100,000' }
+      ]
+    },
+    {
+      id: 'streak', series: '连续打卡', color: 'coral', icon: 'streak',
+      value: 46, currentLabel: '最长 46 天',
+      descUnlocked: '最长连续打卡 46 天', descLocked: '连续使用 7 天',
+      formatRemain: r => `${Math.ceil(r)} 天`,
+      tiers: [
+        { name: '坚持', req: 7, reqLabel: '7 天' },
+        { name: '铁人', req: 30, reqLabel: '30 天' },
+        { name: '百日筑基', req: 100, reqLabel: '100 天' },
+        { name: '全年无休', req: 365, reqLabel: '365 天' }
+      ]
+    },
+    {
+      id: 'tenure', series: '资历', color: 'pink', icon: 'tenure',
+      value: 212, currentLabel: '活跃 212 天',
+      descUnlocked: '累计活跃 212 天', descLocked: '累计活跃 30 天',
+      formatRemain: r => `${Math.ceil(r)} 天`,
+      tiers: [
+        { name: '常客', req: 30, reqLabel: '活跃 30 天' },
+        { name: '元老', req: 100, reqLabel: '100 天' },
+        { name: '一周年', req: 365, reqLabel: '365 天' }
+      ]
+    },
+    {
+      id: 'burst', series: '单日爆发', color: 'coral', icon: 'burst',
+      value: 342000000, currentLabel: '单日最高 3.42亿',
+      descUnlocked: '单日最高 3.42亿 Token', descLocked: '单日消耗 1亿 Token',
+      formatRemain: r => fmtTokens(r),
+      tiers: [
+        { name: '加班日', req: 100000000, reqLabel: '单日 1 亿' },
+        { name: '爆肝日', req: 1000000000, reqLabel: '单日 10 亿' },
+        { name: '通宵达旦', req: 5000000000, reqLabel: '单日 50 亿' }
+      ]
+    },
+    {
+      id: 'record', series: '破纪录', color: 'gold', icon: 'record', isNew: true,
+      value: 12, currentLabel: '刷新 12 次',
+      descUnlocked: '单日纪录已刷新 12 次', descLocked: '单日最高纪录刷新 5 次',
+      formatRemain: r => `${Math.ceil(r)} 次`,
+      tiers: [
+        { name: '小有突破', req: 5, reqLabel: '刷新 5 次' },
+        { name: '纪录收割机', req: 10, reqLabel: '刷新 10 次' },
+        { name: '破纪录狂魔', req: 20, reqLabel: '刷新 20 次' }
+      ]
+    },
+    {
+      id: 'multitask', series: '多线作战', color: 'blue', icon: 'multitask',
+      value: 6, currentLabel: '单日 6 个项目',
+      descUnlocked: '单日同时推进 6 个项目', descLocked: '单日活跃 3 个项目',
+      formatRemain: r => `${Math.ceil(r)} 个项目`,
+      tiers: [
+        { name: '多面手', req: 3, reqLabel: '单日 3 个项目' },
+        { name: '多线作战', req: 5, reqLabel: '单日 5 个项目' },
+        { name: '八爪鱼', req: 8, reqLabel: '单日 8 个项目' }
+      ]
+    },
+    {
+      id: 'projects', series: '项目广度', color: 'blue', icon: 'projects',
+      value: 8, currentLabel: '累计 8 个项目',
+      descUnlocked: '累计参与 8 个项目', descLocked: '累计参与 10 个项目',
+      formatRemain: r => `${Math.ceil(r)} 个项目`,
+      tiers: [
+        { name: '广撒网', req: 10, reqLabel: '10 个项目' },
+        { name: '项目收藏家', req: 30, reqLabel: '30 个项目' },
+        { name: '百项目', req: 100, reqLabel: '100 个项目' }
+      ]
+    },
+    {
+      id: 'tools', series: '工具全家桶', color: 'blue', icon: 'tools',
+      value: 7, currentLabel: '已用 7 种工具',
+      descUnlocked: '已使用 7 种编程工具', descLocked: '使用 3 种编程工具',
+      formatRemain: r => `${Math.ceil(r)} 种工具`,
+      tiers: [
+        { name: '尝鲜', req: 3, reqLabel: '3 种工具' },
+        { name: '全家桶', req: 5, reqLabel: '5 种工具' },
+        { name: '工具控', req: 8, reqLabel: '8 种工具' }
+      ]
+    },
+    {
+      id: 'models', series: '模型收藏家', color: 'purple', icon: 'models',
+      value: 18, currentLabel: '已用 18 个模型',
+      descUnlocked: '已调用 18 个不同模型', descLocked: '调用 5 个不同模型',
+      formatRemain: r => `${Math.ceil(r)} 个模型`,
+      tiers: [
+        { name: '识货', req: 5, reqLabel: '5 个模型' },
+        { name: '模型收藏家', req: 15, reqLabel: '15 个模型' },
+        { name: '模型图鉴', req: 30, reqLabel: '30 个模型' }
+      ]
+    },
+    {
+      id: 'loop', series: 'Loop', color: 'purple', icon: 'loop',
+      value: 1, currentLabel: '最长 1 天',
+      descUnlocked: '连续 24 小时不间断活跃', descLocked: '连续 3 天 24 小时都有活跃',
+      formatRemain: r => `${Math.ceil(r)} 天`,
+      tiers: [
+        { name: 'Loop Engineering', req: 3, reqLabel: '连续 3 天 24h' },
+        { name: 'Loop 滴神', req: 30, reqLabel: '连续 30 天 24h' }
+      ]
+    },
+    {
+      id: 'devices', series: '多机协同', color: 'blue', icon: 'devices',
+      value: 4, currentLabel: '同步 4 台设备',
+      descUnlocked: '已同步 4 台设备数据', descLocked: '同步 2 台设备',
+      formatRemain: r => `${Math.ceil(r)} 台设备`,
+      tiers: [
+        { name: '双开', req: 2, reqLabel: '同步 2 台' },
+        { name: '机房', req: 4, reqLabel: '同步 4 台' }
+      ]
+    },
+    // --- 6 Single Badges ---
+    {
+      id: 'nightowl', series: '单项勋章', color: 'purple', icon: 'nightowl', single: true,
+      name: '夜猫子', value: 7.8, req: 5, reqLabel: '凌晨 0–6 点占 ≥5%',
+      currentLabel: '当前 7.8%',
+      descUnlocked: '凌晨 0–6 点用量占 7.8%', descLocked: '凌晨 0–6 点占 ≥5%'
+    },
+    {
+      id: 'earlybird', series: '单项勋章', color: 'purple', icon: 'earlybird', single: true,
+      name: '早起鸟', value: 6.1, req: 12, reqLabel: '清晨 5–9 点占 ≥12%',
+      currentLabel: '当前 6.1%',
+      descUnlocked: '清晨 5–9 点用量占 6.1%', descLocked: '清晨 5–9 点占 ≥12%',
+      lockedHint: '当前 6.1% · 还差 5.9%'
+    },
+    {
+      id: 'weekend', series: '单项勋章', color: 'purple', icon: 'weekend', single: true,
+      name: '周末战士', value: 24, req: 30, reqLabel: '周末占 ≥30%',
+      currentLabel: '当前 24%',
+      descUnlocked: '周末用量占 24%', descLocked: '周末占 ≥30%',
+      lockedHint: '当前 24% · 还差 6%'
+    },
+    {
+      id: 'perpetual', series: '单项勋章', color: 'purple', icon: 'perpetual', single: true,
+      name: '永动机', value: 22, req: 24, reqLabel: '24 个时段都有活跃',
+      currentLabel: '当前 22 / 24 时段',
+      descUnlocked: '24 个时段均有活跃', descLocked: '24 个时段都有活跃',
+      lockedHint: '已点亮 22 / 24 时段'
+    },
+    {
+      id: 'focused', series: '单项勋章', color: 'blue', icon: 'focused', single: true,
+      name: '专一', value: 36, req: 50, reqLabel: '主项目占 ≥50%',
+      currentLabel: '当前 36%',
+      descUnlocked: '主项目 meterly 占 36%', descLocked: '主项目占 ≥50%',
+      lockedHint: '当前 36% · 还差 14%'
+    },
+    {
+      id: 'newyear', series: '单项勋章', color: 'pink', icon: 'newyear', single: true,
+      name: '跨年不打烊', value: 0, req: 1, reqLabel: '1 月 1 日 0 点有用量',
+      currentLabel: '尚未达成',
+      descUnlocked: '曾在 1 月 1 日 0 点活跃', descLocked: '1 月 1 日 0 点有用量',
+      lockedHint: '尚未达成'
+    }
+  ]
+};
+
 // =========================================================
 // Application State
 // =========================================================
@@ -3385,12 +4165,13 @@ const state = {
   keepAwake: false,
 
   // Detail window state
-  dashPane: 'summary',   // summary | models | projects | heatmap | quota
+  dashPane: 'summary',   // summary | models | projects | heatmap | quota | wrapped
   dashRange: 'month',    // today | yesterday | week | month
   dashDevice: 'all',     // mirrors popDevice
   modelToolFilter: 'all',
   modelSort: 'cost',     // cost | tokens | tps | ttft
   expandedModelKey: null,
+  expandedBadgeId: null,
   projectQuery: '',
   heatmapRange: 'year',  // week | month | year
   selectedHeatDate: DAILY_SERIES[DAILY_SERIES.length - 1].date,
@@ -4007,7 +4788,7 @@ function renderPopover() {
 // VIEW 3: Detail Window
 // =========================================================
 function renderDashboard() {
-  const titles = { summary: '汇总', models: '按模型', projects: '按项目', heatmap: '热力图', quota: '额度历史' };
+  const titles = { summary: '汇总', models: '按模型', projects: '按项目', heatmap: '热力图', quota: '额度历史', wrapped: '回顾' };
   document.getElementById('dashToolbarTitle').textContent = titles[state.dashPane];
 
   // The toolbar only carries the range picker; other panes have their own controls, so drop the row.
@@ -4030,6 +4811,7 @@ function renderDashboard() {
   if (state.dashPane === 'projects') renderDashProjects();
   if (state.dashPane === 'heatmap') renderDashHeatmap();
   if (state.dashPane === 'quota') renderDashQuota();
+  if (state.dashPane === 'wrapped') renderDashWrapped();
 }
 
 function renderSummaryQuotaStripHTML() {
@@ -4766,6 +5548,221 @@ function renderDashQuota() {
   }
 }
 
+function renderDashWrapped() {
+  const pane = document.getElementById('pane-wrapped');
+  const d = WRAPPED_DATA;
+
+  // Evaluate each badge's unlock state, active tier, progress and next-tier hint.
+  const evaluated = d.badges.map((b, idx) => {
+    if (b.single) {
+      const unlocked = b.value >= b.req;
+      const pct = Math.min(100, Math.max(0, (b.value / b.req) * 100));
+      return {
+        ...b,
+        order: idx,
+        unlocked,
+        maxed: unlocked,
+        displayName: b.name,
+        displayDesc: unlocked ? b.descUnlocked : b.descLocked,
+        pct,
+        nextHint: unlocked ? null : (b.lockedHint || b.reqLabel),
+        tierRows: [{ name: b.name, reqLabel: b.reqLabel, achieved: unlocked, current: unlocked }]
+      };
+    }
+
+    let curIdx = -1;
+    b.tiers.forEach((t, i) => {
+      if (b.value >= t.req) curIdx = i;
+    });
+    const unlocked = curIdx >= 0;
+    const maxed = curIdx === b.tiers.length - 1;
+    const nextTier = maxed ? null : b.tiers[curIdx + 1];
+    const displayName = unlocked ? b.tiers[curIdx].name : b.tiers[0].name;
+    const displayDesc = unlocked ? b.descUnlocked : b.descLocked;
+    const pct = nextTier ? Math.min(99, Math.max(0, (b.value / nextTier.req) * 100)) : 100;
+    const remain = nextTier ? Math.max(0, nextTier.req - b.value) : 0;
+    const nextHint = nextTier ? `距「${nextTier.name}」还差 ${b.formatRemain(remain)}` : null;
+
+    return {
+      ...b,
+      order: idx,
+      unlocked,
+      maxed,
+      displayName,
+      displayDesc,
+      pct,
+      nextHint,
+      tierRows: b.tiers.map((t, i) => ({
+        name: t.name,
+        reqLabel: t.reqLabel,
+        achieved: i <= curIdx,
+        current: i === curIdx
+      }))
+    };
+  });
+
+  // Unlocked first, preserving series order inside each group.
+  const sortedBadges = evaluated.slice().sort((a, b) => {
+    if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
+    return a.order - b.order;
+  });
+  const unlockedCount = sortedBadges.filter(b => b.unlocked).length;
+
+  const checkSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const dotSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>';
+  const chevSvg = '<svg class="badge-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+  const maxPeakTok = Math.max(...d.peakDays.map(p => p.tokens), 1);
+
+  const maxHourVal = Math.max(...d.hours, 1);
+  const totalHourVal = d.hours.reduce((s, v) => s + v, 0) || 1;
+  const peakHour = d.hours.indexOf(maxHourVal);
+
+  const maxWeekdayVal = Math.max(...d.weekdays.map(w => w.value), 1);
+  const totalWeekdayVal = d.weekdays.reduce((s, w) => s + w.value, 0) || 1;
+
+  pane.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">累计 Token</span>
+        <span class="kpi-val tabular">${fmtTokens(d.totalTokens)}</span>
+        <span class="kpi-sub tabular">${d.totalSessions.toLocaleString('en-US')} 次会话</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">≈累计花费</span>
+        <span class="kpi-val tabular">$${d.totalCost.toLocaleString('en-US')}</span>
+        <span class="kpi-sub tabular">+ ¥${d.totalCostCny}（DeepSeek）</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">活跃天数</span>
+        <span class="kpi-val tabular">${d.activeDays}<span class="kpi-unit">天</span></span>
+        <span class="kpi-sub tabular">自 ${d.firstDay} 起</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">连续天数</span>
+        <span class="kpi-val tabular">${d.streakCur}<span class="kpi-unit">天</span></span>
+        <span class="kpi-sub tabular">最长 ${d.streakMax} 天</span>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <span class="section-title">勋章</span>
+        <span class="section-meta tabular">已解锁 ${unlockedCount} / ${sortedBadges.length}</span>
+      </div>
+      <div class="badge-grid-wrap">
+        <div class="badge-grid">
+          ${sortedBadges.map(b => {
+            const open = state.expandedBadgeId === b.id;
+            const styleVars = `--series-c:var(--badge-${b.color});--series-bg:var(--badge-${b.color}-bg);`;
+            const footHTML = b.maxed
+              ? `<div class="badge-foot"><span class="badge-status-tag">${b.single ? '已达成' : '已满级'}</span></div>`
+              : `<div class="badge-foot">
+                   <div class="badge-bar"><div class="badge-bar-fill" style="width:${b.pct.toFixed(1)}%;"></div></div>
+                   <span class="badge-hint tabular" title="${escHTML(b.nextHint)}">${escHTML(b.nextHint)}</span>
+                 </div>`;
+            return `
+              <div class="badge-card ${b.unlocked ? '' : 'is-locked'} ${open ? 'is-expanded' : ''}" style="${styleVars}">
+                <button type="button" class="badge-card-hit" data-badge-id="${b.id}" aria-expanded="${open}">
+                  <div class="badge-top">
+                    <span class="badge-orb">${BADGE_ICONS[b.icon]}</span>
+                    <div class="badge-info">
+                      <div class="badge-title-row">
+                        <span class="badge-name" title="${escHTML(b.displayName)}">${escHTML(b.displayName)}</span>
+                        ${b.isNew && b.unlocked ? '<span class="badge-new">新</span>' : ''}
+                        ${chevSvg}
+                      </div>
+                      <span class="badge-desc tabular" title="${escHTML(b.displayDesc)}">${escHTML(b.displayDesc)}</span>
+                    </div>
+                  </div>
+                  ${footHTML}
+                </button>
+                ${open ? `
+                  <div class="badge-tiers">
+                    <div class="badge-tiers-meta tabular">
+                      <span>${escHTML(b.series)}</span>
+                      <span>${escHTML(b.currentLabel)}</span>
+                    </div>
+                    ${b.tierRows.map(tr => `
+                      <div class="badge-tier-row ${tr.achieved ? 'achieved' : ''} ${tr.current ? 'current' : ''}">
+                        <span class="badge-tier-mark">${tr.achieved ? checkSvg : dotSvg}</span>
+                        <span class="badge-tier-name">${escHTML(tr.name)}</span>
+                        ${tr.current && !b.single ? '<span class="badge-tier-cur">当前</span>' : ''}
+                        <span class="badge-tier-req tabular">${escHTML(tr.reqLabel)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <span class="section-title">巅峰日</span>
+      </div>
+      <div class="peak-list-wrap">
+        <div class="peak-list">
+          ${d.peakDays.map((p, i) => {
+            const pct = (p.tokens / maxPeakTok) * 100;
+            const projsText = p.projects.slice(0, 3).join(' · ');
+            return `
+              <div class="peak-row ${i === 0 ? 'is-first' : ''}">
+                <span class="peak-rank tabular ${i === 0 ? 'is-first' : ''}">${i === 0 ? BADGE_ICONS.crown : (i + 1)}</span>
+                <span class="peak-date tabular">${p.date}<span class="peak-day">${p.weekday}</span></span>
+                <div class="peak-bar-track"><div class="peak-bar-fill" style="width:${pct.toFixed(1)}%;"></div></div>
+                <span class="peak-tok tabular">${fmtTokens(p.tokens)}</span>
+                <span class="peak-projs" title="${escHTML(projsText)}">${escHTML(projsText)}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <span class="section-title">活跃时段</span>
+        <span class="section-meta tabular">高峰 ${String(peakHour).padStart(2, '0')}:00</span>
+      </div>
+      <div class="wrapped-rhythm-bars">
+        ${d.hours.map((v, h) => {
+          const share = ((v / totalHourVal) * 100).toFixed(1);
+          const heightPct = v === 0 ? 3 : Math.max(5, Math.round((v / maxHourVal) * 100));
+          const cls = v === 0 ? 'zero' : (h === peakHour ? 'peak' : '');
+          return `<div class="wrapped-rhythm-bar ${cls}" style="height:${heightPct}%;" title="${String(h).padStart(2, '0')}:00 · ${share}%"></div>`;
+        }).join('')}
+      </div>
+      <div class="rhythm-axis tabular"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      <div class="weekday-grid">
+        ${d.weekdays.map(w => {
+          const isPeak = w.value === maxWeekdayVal;
+          const sharePct = Math.round((w.value / totalWeekdayVal) * 100);
+          const barPct = Math.round((w.value / maxWeekdayVal) * 100);
+          return `
+            <div class="weekday-cell ${isPeak ? 'peak' : ''}" title="${w.label} · 占 ${sharePct}%">
+              <span class="weekday-lbl">${w.label}</span>
+              <div class="weekday-bar"><div class="weekday-bar-fill" style="width:${barPct}%;"></div></div>
+              <span class="weekday-pct tabular">${sharePct}%</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  pane.querySelectorAll('[data-badge-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.badgeId;
+      state.expandedBadgeId = state.expandedBadgeId === id ? null : id;
+      renderDashWrapped();
+    });
+  });
+}
+
 // =========================================================
 // Diagnostics Sheet (Detail Window Toolbar Action)
 // =========================================================
@@ -5387,7 +6384,7 @@ renderDeviceControl();
 })();
 
 const POP_PAGES = {
-  detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['projects', '按项目'], ['heatmap', '热力图'], ['quota', '额度历史']] },
+  detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['projects', '按项目'], ['heatmap', '热力图'], ['quota', '额度历史'], ['wrapped', '回顾']] },
   settings: { key: 'settingsTab', items: [['general', '通用'], ['tools', '工具卡片'], ['menubar', '菜单栏'], ['sync', '多设备同步']] },
 };
 

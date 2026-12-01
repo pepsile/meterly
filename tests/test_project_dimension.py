@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from test_codex_limits import USAGE
 
@@ -17,7 +18,7 @@ class ProjectSourceRegistryTests(unittest.TestCase):
         # Wrapped 的每日项目同样由它派生
         import inspect
         wrapped = inspect.getsource(USAGE.build_wrapped)
-        self.assertIn("_project_day_names(cache)", wrapped,
+        self.assertIn("_project_contributions(cache)", wrapped,
                       "回顾页的每日项目必须与项目足迹同源")
 
     def test_registry_covers_every_shape_of_harness(self):
@@ -82,9 +83,10 @@ class ProjectAggregationTests(unittest.TestCase):
                 self.assertTrue(name.endswith(f"({hit['label']})"), name)
 
     def test_wrapped_day_names_use_the_same_projects(self):
-        names = USAGE._project_day_names(self._cache())
-        self.assertEqual(names.get("2026-09-20"), {"alpha"})
-        self.assertEqual(names.get("2026-09-21"), {"alpha", "beta"})
+        with patch.object(USAGE, "_load_ledger", return_value={"tools": {}}):
+            wrapped = USAGE.build_wrapped(refresh=False, _cache=self._cache())
+        self.assertEqual(wrapped["review"]["project_days"]["2026-09-20"], {"alpha": 15})
+        self.assertEqual(wrapped["review"]["project_days"]["2026-09-21"], {"alpha": 20, "beta": 100})
 
     def test_a_missing_or_placeholder_path_contributes_nothing(self):
         cache = {"claude": {

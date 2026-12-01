@@ -2948,7 +2948,7 @@ def scan_claude(bounds, cache):
     # 项目名随天入账本(list 会被 snapshot 原样存档;_ledger_day_total 只加数值,不受影响),
     # 日志被清理后回顾页仍能回答"那天在干什么"。
     for dk, names in day_projects.items():
-        live_days[dk]["projects"] = sorted(names)[:3]
+        live_days[dk]["projects"] = sorted(names)
 
     claude_sources = _ledger_file_sources(
         fc, lambda path, _: os.path.basename(path),
@@ -7526,7 +7526,7 @@ def scan_deepseek_harness(bounds, cache):
         if project_name:
             day_projects.setdefault(record["date"], set()).add(project_name)
     for day_key, names in day_projects.items():
-        days[day_key]["projects"] = sorted(names)[:3]
+        days[day_key]["projects"] = sorted(names)
     for day in days.values():
         day["_cost_version"] = _DEEPSEEK_HARNESS_COST_VERSION
     for source in ledger_sources.values():
@@ -8603,8 +8603,7 @@ def _write_configured_sync_snapshot(d, *, preserve_timestamp=False):
     cache = _load_scan_cache()
     snapshot["_dashboard"] = {
         "daily": build_daily_costs("all", refresh=False, _cache=cache).get("daily", []),
-        "wrapped": {p: build_wrapped(p, refresh=False, _cache=cache)
-                    for p in ["all", "1d", "7d", "30d", "365d"]},
+        "wrapped": {"all": build_wrapped("all", refresh=False, _cache=cache)},
     }
     return _write_sync_snapshot(sync_dir, device_id, snapshot, preserve_timestamp=preserve_timestamp)
 
@@ -9784,334 +9783,163 @@ def _streak_info(dates):
 
 
 def build_wrapped(period="all", refresh=True, _cache=None):
-    """Tokei 回顾数据。汇总全部工具,不联网。"""
+    """Collect local review inputs. The app evaluates badges after selecting devices."""
     cutoff = _period_cutoff(period)
     if refresh:
         compute()
     cache = _cache if _cache is not None else _load_scan_cache()
+    days_by_tool = {}
+    tools, models, model_tok = set(), set(), {}
 
-    hours = [0] * 24
-    weekday = [0] * 7
-    day_tokens = {}
-    day_cost = {}
-    proj_tok = {}
-    proj_cny = {}
-    day_projs = {}
-    model_tok = {}
-    all_day_hours = set()
-
-    def add_hours(day_key, values):
-        if not isinstance(values, list) or len(values) != 24:
+    def add_model(model, tokens, suffix):
+        if tokens <= 0:
             return
-        for hour, amount in enumerate(values):
-            amount = int(amount or 0)
-            hours[hour] += amount
-            if amount:
-                all_day_hours.add(f"{day_key}:{hour}")
+        label = nice_model(model)
+        if suffix:
+            label = f"{label} ({suffix})"
+        model_tok[label] = model_tok.get(label, 0) + tokens
+        models.add(model)
 
-    # --- Claude (有 hours / proj / models) ---
-    fc = cache.get("claude", {})
-    for f, entry in fc.items():
-        if not isinstance(entry, dict):
-            continue
-        for day_key, day_hours in entry.get("day_hours", {}).items():
-            if not cutoff or day_key >= cutoff:
-                add_hours(day_key, day_hours)
-        proj_path = entry.get("proj") or ""
-        proj = os.path.basename(proj_path.rstrip("/")) or "?"
-        for dk, day in entry.get("days", {}).items():
-            if cutoff and dk < cutoff:
-                continue
-            tok = token_total(day)
-            day_tokens[dk] = day_tokens.get(dk, 0) + tok
-            day_cost[dk] = day_cost.get(dk, 0.0) + day.get("cost", 0)
-            pt = proj_tok.setdefault(proj, [0, 0.0])
-            pt[0] += tok; pt[1] += day.get("cost", 0)
-            day_projs.setdefault(dk, set()).add(proj)
-            weekday[date.fromisoformat(dk).weekday()] += tok
-            for mn, mv in day.get("models", {}).items():
-                nm = nice_model(mn)
-                model_tok[nm] = model_tok.get(nm, 0) + token_total(mv)
-
-    # --- Codex + Luna Reserve (in includes cached; out includes reasoning) ---
-    for reserve, suffix in ((False, "Codex"), (True, "Codex Reserve")):
-        for dk, day in _codex_accounted_days(cache, reserve=reserve).items():
-            if cutoff and dk < cutoff:
-                continue
-            tok = day.get("in", 0) + day.get("out", 0)
-            day_tokens[dk] = day_tokens.get(dk, 0) + tok
-            day_cost[dk] = day_cost.get(dk, 0.0) + day.get("cost", 0)
-            weekday[date.fromisoformat(dk).weekday()] += tok
-            add_hours(dk, day.get("hours"))
-            for model, usage in day.get("models", {}).items():
-                name = f"{nice_model(model)} ({suffix})"
-                model_tokens = (usage.get("in", 0) + usage.get("cr", 0)
-                                + usage.get("out", 0))
-                model_tok[name] = model_tok.get(name, 0) + model_tokens
-
-    # --- Gemini (input 含 cached，thoughts 按输出 token 计入) ---
-    for dk, day in cache.get(_GEMINI_DAYS_CACHE_KEY, {}).items():
-        if cutoff and dk < cutoff:
-            continue
-        tok = _gemini_token_total(day)
-        day_tokens[dk] = day_tokens.get(dk, 0) + tok
-        day_cost[dk] = day_cost.get(dk, 0.0) + day.get("cost", 0)
-        weekday[date.fromisoformat(dk).weekday()] += tok
-        add_hours(dk, day.get("hours"))
-        for model, usage in day.get("models", {}).items():
-            name = f"{nice_model(model)} (Gemini)"
-            amount = _gemini_token_total(usage)
-            model_tok[name] = model_tok.get(name, 0) + amount
-
-    # --- OpenCode (in + out + cr + cw + reason) ---
-    for dk, day in _iter_cached_token_days(cache.get("opencode", {})):
-        if cutoff and dk < cutoff:
-            continue
-        tok = token_total(day)
-        day_tokens[dk] = day_tokens.get(dk, 0) + tok
-        day_cost[dk] = day_cost.get(dk, 0.0) + day.get("cost", 0)
-        weekday[date.fromisoformat(dk).weekday()] += tok
-        for hour, amount in enumerate(day.get("hours", [])):
-            hours[hour] += amount
-            if amount:
-                all_day_hours.add(f"{dk}:{hour}")
-        for model, usage in day.get("models", {}).items():
-            name = f"{nice_model(model)} (OpenCode)"
-            model_tok[name] = model_tok.get(name, 0) + token_total(usage)
-
-    # ZCode uses the same cache shape as OpenCode.
-    tool_key, suffix = "zcode", "ZCode"
-    for dk, day in _iter_cached_token_days(cache.get(tool_key, {})):
-        if cutoff and dk < cutoff:
-            continue
-        tok = token_total(day)
-        day_tokens[dk] = day_tokens.get(dk, 0) + tok
-        day_cost[dk] = day_cost.get(dk, 0.0) + day.get("cost", 0)
-        weekday[date.fromisoformat(dk).weekday()] += tok
-        for hour, amount in enumerate(day.get("hours", [])):
-            hours[hour] += amount
-            if amount:
-                all_day_hours.add(f"{dk}:{hour}")
-        for model, usage in day.get("models", {}).items():
-            name = f"{nice_model(model)} ({suffix})"
-            model_tok[name] = model_tok.get(name, 0) + token_total(usage)
-
-    # --- Pi Coding Agent (in + out + cr + cw + reason) ---
-    for f, entry in cache.get("pi", {}).items():
-        if not isinstance(entry, dict):
-            continue
-        for dk, day in entry.get("days", {}).items():
-            if cutoff and dk < cutoff:
-                continue
-            tok = token_total(day)
-            day_tokens[dk] = day_tokens.get(dk, 0) + tok
-            day_cost[dk] = day_cost.get(dk, 0.0) + day.get("cost", 0)
-            weekday[date.fromisoformat(dk).weekday()] += tok
-            add_hours(dk, day.get("hours"))
-            for mn, mv in day.get("models", {}).items():
-                nm = f"{nice_model(mn)} (Pi)"
-                model_tok[nm] = model_tok.get(nm, 0) + token_total(mv)
-
-    # --- DeepSeek Harness (最终 message 优先，异常中断用 usage chunk) ---
-    for _, entry, record in _iter_deepseek_harness_records(cache.get("deepseek_harness", {})):
-        dk = record.get("date", "")
+    def add_day(tool, dk, day, count, suffix=None, hours=None, model_count=None):
         if not dk or (cutoff and dk < cutoff):
+            return
+        tokens = count(day)
+        target = days_by_tool.setdefault(tool, {}).setdefault(
+            dk, {"tokens": 0, "cost": 0.0, "hours": [0] * 24})
+        target["tokens"] += tokens
+        target["cost"] += day.get("cost", 0)
+        if tokens > 0:
+            tools.add(tool)
+        values = hours if hours is not None else day.get("hours")
+        if isinstance(values, list) and len(values) == 24:
+            for hour, amount in enumerate(values):
+                target["hours"][hour] += int(amount or 0)
+        for model, usage in day.get("models", {}).items():
+            add_model(model, (model_count or count)(usage), suffix)
+
+    for entry in cache.get("claude", {}).values():
+        if not isinstance(entry, dict):
             continue
-        tok = token_total(record)
-        day_tokens[dk] = day_tokens.get(dk, 0) + tok
-        day_cost[dk] = day_cost.get(dk, 0.0) + record.get("cost", 0)
-        weekday[date.fromisoformat(dk).weekday()] += tok
+        for dk, day in entry.get("days", {}).items():
+            add_day("claude", dk, day, token_total, hours=entry.get("day_hours", {}).get(dk))
+
+    def codex_tokens(day):
+        return day.get("in", 0) + day.get("out", 0)
+
+    def codex_model_tokens(model):
+        return codex_tokens(model) + model.get("cr", 0)
+
+    for reserve, tool, suffix in (
+            (False, "codex", "Codex"), (True, "codex_reserve", "Codex Reserve")):
+        for dk, day in _codex_accounted_days(cache, reserve=reserve).items():
+            add_day(tool, dk, day, codex_tokens, suffix, model_count=codex_model_tokens)
+    for dk, day in cache.get(_GEMINI_DAYS_CACHE_KEY, {}).items():
+        add_day("gemini", dk, day, _gemini_token_total, "Gemini")
+    for tool, suffix in (("opencode", "OpenCode"), ("zcode", "ZCode"), ("pi", "Pi")):
+        for dk, day in _iter_cached_token_days(cache.get(tool, {})):
+            add_day(tool, dk, day, token_total, suffix)
+    for _, _, record in _iter_deepseek_harness_records(cache.get("deepseek_harness", {})):
+        hours = [0] * 24
+        tokens = token_total(record)
         hour = record.get("hour")
         if isinstance(hour, int) and 0 <= hour < 24:
-            hours[hour] += tok
-            all_day_hours.add(f"{dk}:{hour}")
-        project_path = entry.get("proj") or ""
-        project = os.path.basename(project_path.rstrip("/")) or "DeepSeek Harness"
-        pt = proj_tok.setdefault(project, [0, 0.0])
-        pt[0] += tok; pt[1] += record.get("cost", 0)
-        proj_cny[project] = proj_cny.get(project, 0.0) + record.get("cost_cny", 0)
-        day_projs.setdefault(dk, set()).add(project)
-        model_name = f"{nice_model(record.get('model', 'deepseek-v4-pro'))} (DeepSeek Harness)"
-        model_tok[model_name] = model_tok.get(model_name, 0) + tok
+            hours[hour] = tokens
+        model = record.get("model") or "deepseek-v4-pro"
+        add_day("deepseek_harness", record.get("date"),
+                dict(record, models={model: record}), token_total, "DeepSeek Harness", hours)
 
-    # --- 持久账本合并:全部指标统一账本口径 ---
-    # 账本是同一份数据的高水位存档:同一天取 max(账本合计, 实时值),绝不相加以免重复计数
-    # (天级整取整用;账本理论上 ≥ 实时,max 只是保险)。token 按白名单口径求和(含 cached/thoughts,
-    # 见 _ledger_token_sum),cost 同理逐日取 max。被清理日志的历史天由账本兜底补回,
-    # 让 total/active/streak/busiest/peak 与 peak_days 同口径,避免同页口径分裂。
-    # 每日项目与项目足迹同源：谁出现在项目足迹，谁就出现在回顾页，不会一边有
-    # 一边没有。账本归档的项目名在下面并入，负责日志被清理后的历史天。
-    for day_key, names in _project_day_names(cache).items():
-        if cutoff and day_key < cutoff:
+    project_days, project_totals = {}, {}
+    for hit in _project_contributions(cache):
+        dk, tokens = hit["day"], hit["tokens"]
+        if not dk or (cutoff and dk < cutoff) or tokens <= 0:
             continue
-        if names:
-            day_projs.setdefault(day_key, set()).update(names)
+        name = os.path.basename(hit["path"].rstrip("/")) or "?"
+        projects = project_days.setdefault(dk, {})
+        projects[name] = projects.get(name, 0) + tokens
+        total = project_totals.setdefault(name, {"name": name, "tokens": 0, "cost": 0.0, "cost_cny": 0.0})
+        total["tokens"] += tokens
+        total["cost"] += hit["cost"]
+        total["cost_cny"] += hit["cost_cny"]
 
-    ledger_day_tokens = {}
-    ledger_day_cost = {}
     for tool, tool_days in _load_ledger().get("tools", {}).items():
         if tool not in _USAGE_LEDGER_TOOLS or not isinstance(tool_days, dict):
             continue
         for dk, day in tool_days.items():
-            if not isinstance(day, dict):
+            if not isinstance(day, dict) or (cutoff and dk < cutoff):
                 continue
-            if cutoff and dk < cutoff:
-                continue
-            tok = _ledger_token_sum(day, tool)
-            if tok:
-                ledger_day_tokens[dk] = ledger_day_tokens.get(dk, 0) + tok
+            # Retained logs and live cache overlap. A per-tool daily high-water mark
+            # matches the dashboard and still restores a tool missing from the live day.
+            target = days_by_tool.setdefault(tool, {}).setdefault(
+                dk, {"tokens": 0, "cost": 0.0, "hours": [0] * 24})
+            tokens = _ledger_token_sum(day, tool)
+            target["tokens"] = max(target["tokens"], tokens)
             cost = day.get("cost")
-            if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost > 0:
-                ledger_day_cost[dk] = ledger_day_cost.get(dk, 0.0) + float(cost)
-            projects = day.get("projects")
-            if isinstance(projects, list):  # 账本存档的项目名:日志被清后"那天在干什么"的记忆
-                names = {p for p in projects if isinstance(p, str) and p}
-                if names:
-                    day_projs.setdefault(dk, set()).update(names)
-    for dk, tok in ledger_day_tokens.items():
-        day_tokens[dk] = max(day_tokens.get(dk, 0), tok)
-    for dk, cost in ledger_day_cost.items():
-        day_cost[dk] = max(day_cost.get(dk, 0.0), cost)
-    total_tokens = sum(day_tokens.values())
-    total_cost = sum(day_cost.values())
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+                target["cost"] = max(target["cost"], cost)
+            hours = day.get("hours")
+            if isinstance(hours, list) and len(hours) == 24:
+                target["hours"] = [max(live, int(kept or 0)) for live, kept in zip(target["hours"], hours)]
+            if tokens <= 0:
+                continue
+            tools.add(tool)
+            count = codex_model_tokens if tool in ("codex", "codex_reserve") else token_total
+            models.update(model for model, usage in day.get("models", {}).items()
+                          if count(usage) > 0)
+            for name in day.get("projects") or ():
+                if isinstance(name, str) and name:
+                    project_days.setdefault(dk, {}).setdefault(name, 0)
 
-    active = sorted(day_tokens.keys())
+    day_tokens, hours, masks = {}, [0] * 24, {}
+    total_cost = 0.0
+    for tool_days in days_by_tool.values():
+        for dk, day in tool_days.items():
+            if day["tokens"] > 0:
+                day_tokens[dk] = day_tokens.get(dk, 0) + day["tokens"]
+            total_cost += day["cost"]
+            for hour, amount in enumerate(day["hours"]):
+                if amount > 0:
+                    hours[hour] += amount
+                    masks[dk] = masks.get(dk, 0) | (1 << hour)
+
+    # Use the same model identities across tools and devices without publishing
+    # custom provider/model names in the review payload.
+    model_keys = {_model_merge_key(_model_identity_id(model)) for model in models}
+    model_ids = sorted(hashlib.sha256(key.encode()).hexdigest()[:32] for key in model_keys
+                       if key and key != "unknown" and not key.startswith("group/"))
+    weekday = [0] * 7
+    for dk, tokens in day_tokens.items():
+        weekday[date.fromisoformat(dk).weekday()] += tokens
+    active = sorted(day_tokens)
     streak_max, streak_cur = _streak_info(active)
 
-    # --- 巅峰日 Top 3:直接取合并后的 day_tokens,与 total_tokens/active_days 同一份数据 ---
-    peak_days = [
-        {"date": dk, "tokens": tok,
-         "projects": sorted(day_projs.get(dk) or ())[:3]}  # 账本天的项目名同样能命中
-        for dk, tok in sorted(day_tokens.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
-        if tok > 0
-    ]
-    # busiest 向后兼容保留,取值 = peak_days[0],保证两者一致;成就计算同样用合并后的冠军值。
-    busiest_merged = ({"date": peak_days[0]["date"], "tokens": peak_days[0]["tokens"]}
-                      if peak_days else {"date": "", "tokens": 0})
-    busiest_tok = busiest_merged["tokens"]
-    top_model_name, top_model_tok = (max(model_tok.items(), key=lambda kv: kv[1])
-                                     if model_tok else ("-", 0))
-    projects = sorted(
-        ({"name": p, "tokens": v[0], "cost": round(v[1], 2), "cost_cny": proj_cny.get(p, 0)} for p, v in proj_tok.items()),
-        key=lambda x: -x["tokens"])[:8]
-    max_projs_day = max((len(s) for s in day_projs.values()), default=0)
-    hours_total = sum(hours)
-    night = sum(hours[0:6])
-    night_share = round(night / hours_total * 100, 1) if hours_total else 0.0
-
-    ach = []
-    def add(icon, title, desc, tint, tokens=None, template=None):
-        # desc 是给中文界面的现成句子；带「亿」的另给原始数和不含单位的模板，
-        # 其他语言的界面用 K / M / B 重写数字（「亿」没法靠套模板换算）。
-        item = {"icon": icon, "title": title, "desc": desc, "tint": tint}
-        if tokens is not None and template:
-            item.update({"tokens": int(tokens), "tokens_template": template})
-        ach.append(item)
-
-    # Token 里程碑(金,取最高档)
-    if total_tokens >= 1_000_000_000_000:
-        add("crown.fill", "万亿先生", f"{total_tokens/1e12:.2f} 万亿 token", "gold",
-            total_tokens, "%@ token")
-    elif total_tokens >= 100_000_000_000:
-        add("hexagon.fill", "千亿先生", f"{total_tokens/1e8:.0f} 亿 token", "gold",
-            total_tokens, "%@ token")
-    elif total_tokens >= 10_000_000_000:
-        add("diamond.fill", "百亿先生", f"{total_tokens/1e8:.0f} 亿 token", "gold",
-            total_tokens, "%@ token")
-    elif total_tokens >= 1_000_000_000:
-        add("diamond", "十亿先生", f"{total_tokens/1e8:.1f} 亿 token", "gold",
-            total_tokens, "%@ token")
-
-    # 成本里程碑(绿,取最高档)
-    if total_cost >= 100000:
-        add("dollarsign.circle.fill", "十万刀", f"≈${int(total_cost):,}", "green")
-    elif total_cost >= 10000:
-        add("banknote.fill", "破万刀", f"≈${int(total_cost):,}", "green")
-    elif total_cost >= 1000:
-        add("banknote", "破千刀", f"≈${int(total_cost):,}", "green")
-
-    # 连续打卡(火橙,取最高档)
-    if streak_max >= 100:
-        add("flame.fill", "百日筑基", f"连续 {streak_max} 天", "coral")
-    elif streak_max >= 30:
-        add("flame.fill", "铁人", f"连续 {streak_max} 天", "coral")
-    elif streak_max >= 7:
-        add("flame.fill", "坚持", f"连续 {streak_max} 天", "coral")
-
-    # 单日爆发(火橙)
-    if busiest_tok >= 1_000_000_000:
-        add("bolt.fill", "爆肝日", f"单日 {busiest_tok/1e8:.0f} 亿 token", "coral",
-            busiest_tok, "单日 %@ token")
-
-    # 项目维度(青蓝)
-    if max_projs_day >= 5:
-        add("square.grid.3x3.fill", "多线作战", f"单日 {max_projs_day} 个项目", "blue")
-    elif max_projs_day >= 3:
-        add("square.grid.2x2.fill", "多面手", f"单日 {max_projs_day} 个项目", "blue")
-    claude_tokens = sum(v[0] for v in proj_tok.values())
-    top_share = (max(v[0] for v in proj_tok.values()) / claude_tokens * 100) if (proj_tok and claude_tokens) else 0
-    if top_share >= 50:
-        add("scope", "专一", f"主项目占 {top_share:.0f}%", "blue")
-    if len(proj_tok) >= 10:
-        add("rectangle.3.group.fill", "广撒网", f"{len(proj_tok)} 个项目", "blue")
-
-    # 作息彩蛋(紫)
-    active_hours = sum(1 for h in hours if h > 0)
-    if active_hours >= 24:
-        add("clock.badge.checkmark.fill", "永动机", "24h 每个时段都有活跃", "purple")
-    # Loop 成就: 连续 N 天每天 24h 全时段有 agent 活跃
-    day_hour_map = {}
-    for item in all_day_hours:
-        dk, h = item.rsplit(":", 1)
-        day_hour_map.setdefault(dk, set()).add(int(h))
-    full_days = sorted(dk for dk, hs in day_hour_map.items() if len(hs) >= 24)
-    loop_streak = 0
-    if full_days:
-        cur = 1
-        for i in range(1, len(full_days)):
-            if (date.fromisoformat(full_days[i]) - date.fromisoformat(full_days[i - 1])).days == 1:
-                cur += 1
-            else:
-                loop_streak = max(loop_streak, cur)
-                cur = 1
-        loop_streak = max(loop_streak, cur)
-    if loop_streak >= 30:
-        add("repeat.circle.fill", "Loop滴神", f"连续 {loop_streak} 天 24/7", "purple")
-    elif loop_streak >= 3:
-        add("repeat.circle", "Loop Engineering !!", f"连续 {loop_streak} 天 24/7", "purple")
-    if night_share >= 5:
-        add("moon.stars.fill", "夜猫子", f"{night_share:.0f}% 在凌晨", "purple")
-    morning_share = (sum(hours[5:9]) / hours_total * 100) if hours_total else 0
-    if morning_share >= 12:
-        add("sunrise.fill", "早起鸟", f"{morning_share:.0f}% 在清晨", "purple")
-    weekday_total = sum(weekday)
-    weekend_share = ((weekday[5] + weekday[6]) / weekday_total * 100) if weekday_total else 0
-    if weekend_share >= 30:
-        add("beach.umbrella.fill", "周末战士", f"周末占 {weekend_share:.0f}%", "purple")
-
-    # 资历(玫红)
-    if len(active) >= 100:
-        add("calendar", "元老", f"{len(active)} 天活跃", "pink")
-
+    day_projects = {dk: sorted(values, key=lambda name: (-values[name], name))[:3]
+                    for dk, values in project_days.items()}
+    peak_days = [{"date": dk, "tokens": tok, "projects": day_projects.get(dk, [])}
+                 for dk, tok in sorted(day_tokens.items(), key=lambda kv: (-kv[1], kv[0]))[:5]]
+    busiest = {k: peak_days[0][k] for k in ("date", "tokens")} if peak_days else {"date": "", "tokens": 0}
+    top_model, top_tokens = max(model_tok.items(), key=lambda kv: kv[1], default=("-", 0))
     return {
-        "total_tokens": total_tokens,
-        "total_cost": round(total_cost, 2),
+        "total_tokens": sum(day_tokens.values()),
+        "total_cost": total_cost,
         "cost_cny": sum(_cny_breakdown(cache, cutoff)[0].values()),
         "active_days": len(active),
         "streak_max": streak_max,
         "streak_cur": streak_cur,
-        "busiest": busiest_merged,
+        "busiest": busiest,
         "peak_days": peak_days,
-        "day_projects": {dk: sorted(projs)[:3] for dk, projs in day_projs.items() if projs},
-        "top_model": {"name": top_model_name, "tokens": top_model_tok},
+        "day_projects": day_projects,
+        "top_model": {"name": top_model, "tokens": top_tokens},
         "hours": hours,
         "weekday": weekday,
-        "projects": projects,
-        "max_projs_day": max_projs_day,
-        "night_share": night_share,
-        "first_day": cutoff if cutoff else (active[0] if active else ""),
-        "achievements": ach,
+        "projects": sorted(project_totals.values(), key=lambda row: (-row["tokens"], row["name"]))[:8],
+        "max_projs_day": max(map(len, project_days.values()), default=0),
+        "night_share": round(sum(hours[:6]) / sum(hours) * 100, 1) if sum(hours) else 0.0,
+        "first_day": active[0] if active else "",
+        # Older apps require this key to decode peer dashboards, including project trails.
+        "achievements": [],
         "period": period,
+        "review": {"day_tokens": day_tokens, "hour_masks": masks, "project_days": project_days,
+                   "tool_ids": sorted(tools), "model_ids": model_ids},
     }
 
 
@@ -11224,16 +11052,6 @@ def _project_contributions(cache):
                         tool_key, label, proj_path, day_key,
                         usage.get("tokens", 0), usage.get("cost", 0), models,
                         tuple(session_ids))
-
-def _project_day_names(cache):
-    """{日期: {项目名}}。Wrapped 的每日项目由此而来，与项目足迹同源。"""
-    names = {}
-    for hit in _project_contributions(cache):
-        if not hit["day"]:
-            continue
-        name = os.path.basename(hit["path"].rstrip("/")) or hit["path"]
-        names.setdefault(hit["day"], set()).add(name)
-    return names
 
 
 def projects():

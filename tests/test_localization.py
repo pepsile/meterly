@@ -35,8 +35,6 @@ DYNAMIC_KEYS = {
     "5 小时", "周 · 全部", "周 · Fable", "周",
     # UsageSummaryBuilder.formatUpdatedLine 按模板认前缀
     "更新于 %@", "更新 %@",
-    # Wrapped 成就里带原始数的描述模板（采集器 tokens_template）
-    "%@ token", "单日 %@ token",
     # Dashboard 模型名：采集器的「合成 / 未知」拼上工具后缀
     "合成 (%@)", "未知 (%@)",
 }
