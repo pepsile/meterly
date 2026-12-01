@@ -107,13 +107,16 @@ struct MenuBarQuotaSourceCheck {
         try expect(current(detail).tokens == nil, "legacy unknown scope cannot use all-device count")
 
         usage.antigravity = try JSONDecoder().decode(ProviderQuotaStat.self, from: Data(#"{"windows":[{"id":"antigravity-gemini-weekly","reset":2000},{"id":"antigravity-3p-weekly","reset":2500},{"id":"antigravity-gemini-5h","reset":1100}]}"#.utf8))
-        let ag = #"{"daily":[],"cycles":[{"tool":"antigravity","window_id":"antigravity-gemini-weekly","start":500,"end":2000,"tokens":100,"devices":{"本机":100},"usage_scope":"local","approx":false,"current":true},{"tool":"antigravity","window_id":"antigravity-3p-weekly","start":500,"end":2500,"tokens":200,"devices":{"本机":200},"usage_scope":"local","approx":true,"current":true},{"tool":"antigravity","window_id":"antigravity-gemini-5h","start":500,"end":1100,"tokens":9999,"devices":{"本机":9999},"approx":false,"current":true}],"devices":["本机"],"missing":[],"now":1000}"#
+        let ag = #"{"daily":[],"cycles":[{"tool":"antigravity","window_id":"antigravity-gemini-weekly","start":500,"end":2000,"tokens":100,"devices":{"本机":60,"peer":40},"approx":false,"current":true},{"tool":"antigravity","window_id":"antigravity-3p-weekly","start":500,"end":2500,"tokens":200,"devices":{"本机":200},"approx":true,"current":true},{"tool":"antigravity","window_id":"antigravity-gemini-5h","start":500,"end":1100,"tokens":9999,"devices":{"本机":9999},"approx":false,"current":true}],"devices":["本机","peer"],"missing":[],"now":1000}"#
         var agDetail = try JSONDecoder().decode(QuotaDetailPayload.self, from: Data(ag.utf8))
         let agMetric = MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail, ledgerDeviceKey: nil, at: 1000)
         try expect(agMetric.tokens == 300 && agMetric.approximate, "Antigravity sums weekly pools once, never the 5h window")
         try expect(MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail,
-                                                         ledgerDeviceKey: "peer", at: 1000).tokens == nil,
-                   "local-only cycles cannot be attributed to a peer")
+                                                         ledgerDeviceKey: "peer", at: 1000).tokens == 40,
+                   "synced Antigravity events are attributed to the device that produced them")
+        try expect(MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail,
+                                                         ledgerDeviceKey: "offline", at: 1000).tokens == nil,
+                   "a device without a synced ledger cannot be attributed")
         agDetail.cycles.remove(at: 1)
         try expect(MenuBarTokenSource.antigravity.metric(in: usage, period: .cycle, detail: agDetail, ledgerDeviceKey: DeviceScope.localLedgerKey, at: 1000).tokens == nil,
                    "missing Antigravity pool cannot silently undercount the tool")

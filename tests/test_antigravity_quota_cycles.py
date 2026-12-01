@@ -40,8 +40,9 @@ class AntigravityQuotaCycleTests(unittest.TestCase):
                             "reset": self.now + 6 * 86400 + 23 * 3600})
         return {"antigravity": {"available": True, "stale": False, "windows": windows}}
 
-    def cycles(self, payload, cache):
-        devices = [(USAGE._QUOTA_SELF_DEVICE, {}, None, {})]
+    def cycles(self, payload, cache, peers=()):
+        devices = [(USAGE._QUOTA_SELF_DEVICE, {}, None, {}),
+                   *[(name, {}, snapshot, {}) for name, snapshot in peers]]
         with mock.patch.object(USAGE, "_quota_detail_inputs", return_value=(payload, cache)), \
              mock.patch.object(USAGE, "_quota_device_ledgers", return_value=(devices, [])), \
              mock.patch.object(USAGE, "datetime", wraps=datetime) as clock:
@@ -59,7 +60,7 @@ class AntigravityQuotaCycleTests(unittest.TestCase):
         self.assertEqual(len(cycles), 2)
         for key in ("antigravity-gemini-weekly",):
             self.assertEqual(cycles[key]["tokens"], 125, "cached tokens are already part of input")
-            self.assertEqual(cycles[key]["usage_scope"], "local")
+            self.assertEqual(cycles[key]["devices"], {USAGE._QUOTA_SELF_DEVICE: 125})
             self.assertTrue(cycles[key]["projection_available"])
         self.assertEqual(cycles["antigravity-3p-weekly"]["tokens"], 225)
         self.assertEqual(cycles["antigravity-gemini-weekly"]["used_pct"], 10)
@@ -148,6 +149,39 @@ class AntigravityQuotaCycleTests(unittest.TestCase):
         rows = USAGE._remember_antigravity_quota_usage(corrected, self.now)
         self.assertEqual(len(rows), 1)
         self.assertEqual(next(iter(rows.values()))[2], 100)
+
+    def peer_snapshot(self, events):
+        """Publish events the way another machine's collector does."""
+        with mock.patch.object(USAGE, "_ANTIGRAVITY_QUOTA_USAGE_FILE", str(Path(self.tmp.name) / "peer.json")):
+            USAGE._remember_antigravity_quota_usage(
+                {"/peer/session.db": dict(next(iter(self.cache(events)["gemini"].values())), sid="peer-session")},
+                self.now)
+            with mock.patch.object(USAGE, "compute", return_value={}), \
+                 mock.patch.object(USAGE, "_load_ledger", return_value={}), \
+                 mock.patch.object(USAGE, "_load_quota_anchors", return_value={}), \
+                 mock.patch.object(USAGE, "_pricing_metadata", return_value={}):
+                return USAGE._collect_sync_snapshot()
+
+    def test_synced_peer_events_count_toward_the_account_cycle_per_device(self):
+        peer = self.peer_snapshot([self.event("remote", 300)])
+        self.assertEqual(len(peer["_antigravity_quota_events"]), 1)
+        self.assertNotIn("/peer", json.dumps(peer), "publish metrics, not source paths")
+        cycles = self.cycles(self.payload(), self.cache([self.event("local")]), [("Windows", peer)])
+        weekly = cycles["antigravity-gemini-weekly"]
+        self.assertEqual(weekly["tokens"], 125 + 325)
+        self.assertEqual(weekly["devices"], {USAGE._QUOTA_SELF_DEVICE: 125, "Windows": 325})
+
+    def test_db_copied_between_devices_is_counted_once(self):
+        events = [self.event("shared", 300)]
+        peer = {"_antigravity_quota_events": USAGE._remember_antigravity_quota_usage(
+            self.cache(events)["gemini"], self.now)}
+        cycles = self.cycles(self.payload(), self.cache(events), [("Windows", peer)])
+        self.assertEqual(cycles["antigravity-gemini-weekly"]["devices"], {USAGE._QUOTA_SELF_DEVICE: 325})
+
+    def test_peer_without_published_events_leaves_an_empty_breakdown(self):
+        cycles = self.cycles(self.payload(), {}, [("Windows", {})])
+        self.assertEqual(cycles["antigravity-gemini-weekly"]["tokens"], 0)
+        self.assertEqual(cycles["antigravity-gemini-weekly"]["devices"], {})
 
 
 if __name__ == "__main__":

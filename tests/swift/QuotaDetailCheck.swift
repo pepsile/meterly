@@ -44,15 +44,14 @@ struct QuotaDetailCheck {
         antigravity.window = "week"
         antigravity.window_id = "antigravity-gemini-weekly"
         antigravity.window_title = "Gemini 周"
-        antigravity.usage_scope = "local"
         antigravity.cost = 12.5
         antigravity.projection_available = true
         expect(antigravity.window == "week" && antigravity.projectedTotal == 400,
                "Antigravity uses the same weekly projection as the other tools")
         expect(antigravity.projectedCost == 50, "Antigravity price projection uses the same quota denominator")
         let agRoundTrip = try JSONDecoder().decode(QuotaCycle.self, from: JSONEncoder().encode(antigravity))
-        expect(agRoundTrip.window_id == antigravity.window_id && agRoundTrip.usage_scope == "local",
-               "pool identity and source scope survive cache reload")
+        expect(agRoundTrip.window_id == antigravity.window_id,
+               "pool identity survives cache reload")
         antigravity.projection_available = false
         expect(antigravity.projectedTotal == nil && antigravity.projectedCost == nil,
                "stale or incomplete readings cannot produce a forecast")

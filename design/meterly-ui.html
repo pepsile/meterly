@@ -1415,48 +1415,6 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 .popover.pop-2up .tool-item.expanded { grid-column: 1 / -1; }
 .popover.pop-2up .tool-item.expanded .mm-row { grid-template-columns: minmax(0,1fr) 72px 72px 72px 80px; }
 
-/* Idle tools disclosure row */
-.idle-box {
-  border-radius: var(--radius-group);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.idle-head {
-  width: 100%;
-  padding: 9px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11.5px;
-  color: var(--color-text-tertiary);
-}
-
-.idle-head:hover {
-  background: var(--color-bg-surface-hover);
-  color: var(--color-text-secondary);
-}
-
-.idle-body {
-  display: none;
-  border-top: 0.5px solid var(--color-separator);
-  padding: 4px 12px 8px;
-}
-
-.idle-box.open .idle-body {
-  display: block;
-}
-
-.idle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 0;
-  font-size: 12px;
-}
-
 /* Popover Footer */
 .pop-footer {
   padding: 8px 12px;
@@ -3424,7 +3382,6 @@ const state = {
   expandedTools: new Set(),
   expandedCardModels: new Set(['codex:GPT-6.1 Sol']),
   antigravityAllWindows: false,
-  idleOpen: false,
   keepAwake: false,
 
   // Detail window state
@@ -3792,7 +3749,6 @@ function renderPopover() {
   });
 
   const activeList = evaluated.filter(e => e.active).sort((a, b) => b.range.tokens - a.range.tokens);
-  const idleList = evaluated.filter(e => !e.active);
 
   const totalUsd = activeList.reduce((s, e) => s + e.range.cost, 0);
   const totalCny = activeList.reduce((s, e) => s + e.range.cny, 0);
@@ -4010,30 +3966,6 @@ function renderPopover() {
     parts.push(`<div class="rc-grid">${itemsHTML}</div>`);
   }
 
-  // Idle / Zero-usage tools row
-  if (idleList.length > 0) {
-    const names = idleList.map(i => i.tool.short).join(' · ');
-    parts.push(`
-      <div class="idle-box ${state.idleOpen ? 'open' : ''}">
-        <button class="idle-head" id="toggleIdleBtn">
-          <span>${rangeLabel}无用量 · ${names}</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="transform:rotate(${state.idleOpen ? 90 : 0}deg);transition:transform 150ms;"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
-        <div class="idle-body">
-          ${idleList.map(i => `
-            <div class="idle-row">
-              <span style="display:flex;align-items:center;gap:7px;">
-                <span class="tool-dot" style="background:${i.tool.color};opacity:0.55;"></span>
-                <span style="color:var(--color-text-secondary);">${i.tool.name}</span>
-              </span>
-              <span class="tabular" style="font-size:11.5px;color:var(--color-text-tertiary);">最近 · ${i.tool.recentHint || '本月有记录'}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `);
-  }
-
   body.innerHTML = parts.join('');
 
   // Bind popover events
@@ -4058,14 +3990,6 @@ function renderPopover() {
     agBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       state.antigravityAllWindows = !state.antigravityAllWindows;
-      renderPopover();
-    });
-  }
-
-  const idleBtn = document.getElementById('toggleIdleBtn');
-  if (idleBtn) {
-    idleBtn.addEventListener('click', () => {
-      state.idleOpen = !state.idleOpen;
       renderPopover();
     });
   }

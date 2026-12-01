@@ -87,7 +87,7 @@ struct QuotaHistoryView: View {
             guard let ledgerDeviceKey else { return cycle }
             let devices = detail.payload?.devices ?? []
             guard let tokens = cycle.tokens(for: ledgerDeviceKey, availableDevices: devices) else { return nil }
-            if cycle.usage_scope == "local" || (devices == [ledgerDeviceKey] && cycle.tokens == tokens) { return cycle }
+            if devices == [ledgerDeviceKey] && cycle.tokens == tokens { return cycle }
 
             // Cost and quota projections apply to the full account cycle.
             var scoped = cycle
@@ -347,11 +347,6 @@ struct QuotaHistoryView: View {
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-            }
-            if cycle.usage_scope == "local" {
-                Text(L("Antigravity 的 Token 和成本来自本机会话，额度为账号级读数。"))
-                    .font(.system(size: Theme.fontSize(9)))
-                    .foregroundStyle(Color.secondary)
             }
         }
     }

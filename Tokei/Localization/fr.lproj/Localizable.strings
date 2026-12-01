@@ -142,7 +142,6 @@
 "推理" = "Raisonnement";
 "推理 %@" = "Raisonnement %@";
 "搜索项目…" = "Votre message";
-"收起" = "Réduire";
 "收起更早周期" = "Réduire les cycles antérieurs";
 "数据范围" = "Plage de données";
 "无匹配项目" = "Aucun projet correspondant";
@@ -247,7 +246,6 @@
 "额度来源" = "Source du quota";
 "额度比例未知" = "Part de quota inconnue";
 "额度窗口" = "Fenêtre de quota";
-"Antigravity 的 Token 和成本来自本机会话，额度为账号级读数。" = "Les tokens et coûts Antigravity proviennent des sessions de cet appareil ; le quota concerne tout le compte.";
 "Antigravity 额度来自本机定时快照；不同额度窗口分别记录，缺失或过期读数会跳过。历史从开始采集后逐步积累。" = "Le quota Antigravity est relevé sur cet appareil. Chaque fenêtre est enregistrée séparément ; les relevés absents ou périmés sont ignorés. L’historique se constitue au fil des relevés.";
 "平均速度" = "Vitesse moy.";
 "输出 token 总数 ÷ 生成总时长，来自 %@ 个请求；拿不到首字时间的请求按整个请求的耗时算" = "Total des tokens de sortie ÷ durée totale de génération sur %@ requêtes ; les requêtes sans heure du premier token comptent leur durée complète";
@@ -309,13 +307,11 @@
 "%@ 个活跃工具 · 缓存命中 %@%%" = "%@ outils actifs · %@ %% de cache";
 "%@ 台设备" = "%@ appareils";
 "%@合计" = "Total · %@";
-"%@无用量" = "Aucune utilisation · %@";
 "单列" = "Une colonne";
 "双列" = "Deux colonnes";
 "各工具输出速度，按输出 Token 数加权" = "Vitesse de sortie des outils, pondérée par les tokens de sortie";
 "各工具首字延迟中位数，按会话数加权" = "Médianes TTFT des outils, pondérées par le nombre de sessions";
 "含等待" = "attente incluse";
-"展开" = "Développer";
 "展开全部 %@ 个额度窗口" = "Afficher les %@ fenêtres de quota";
 "平均 TTFT" = "TTFT moyen";
 "总 Token" = "Total de tokens";

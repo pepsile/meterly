@@ -182,7 +182,6 @@
 "推理 %@" = "Reasoning %@";
 "推理" = "Reasoning";
 "搜索项目…" = "Search projects…";
-"收起" = "Collapse";
 "收起更早周期" = "Collapse earlier cycles";
 "数据范围" = "Data range";
 "无匹配项目" = "No matching projects";
@@ -301,7 +300,6 @@
 "额度来源" = "Source";
 "额度比例未知" = "Quota share unknown";
 "额度窗口" = "Quota window";
-"Antigravity 的 Token 和成本来自本机会话，额度为账号级读数。" = "Antigravity tokens and costs come from sessions on this device; quota is account-wide.";
 "Antigravity 额度来自本机定时快照；不同额度窗口分别记录，缺失或过期读数会跳过。历史从开始采集后逐步积累。" = "Antigravity quota is sampled on this device. Each quota window is recorded separately; missing or expired readings are skipped. History builds up as sampling continues.";
 "平均速度" = "Avg speed";
 "输出 token 总数 ÷ 生成总时长，来自 %@ 个请求；拿不到首字时间的请求按整个请求的耗时算" = "Total output tokens ÷ total generation time over %@ requests; requests without a first-token time use their full duration";
@@ -365,13 +363,11 @@
 "%@ 个活跃工具 · 缓存命中 %@%%" = "%@ active tools · %@%% cache hit";
 "%@ 台设备" = "%@ devices";
 "%@合计" = "%@ total";
-"%@无用量" = "No usage · %@";
 "单列" = "One column";
 "双列" = "Two columns";
 "各工具输出速度，按输出 Token 数加权" = "Output speed across tools, weighted by output tokens";
 "各工具首字延迟中位数，按会话数加权" = "Median TTFT per tool, weighted by session count";
 "含等待" = "incl. wait";
-"展开" = "Expand";
 "展开全部 %@ 个额度窗口" = "Show all %@ quota windows";
 "平均 TTFT" = "Avg TTFT";
 "总 Token" = "Total tokens";
