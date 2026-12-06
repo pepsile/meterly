@@ -6926,7 +6926,7 @@ def _antigravity_user_identity(payload):
     return {"plan": plan, "account": account}
 
 
-def fetch_antigravity_quota():
+def _fetch_antigravity_process_quota():
     paths = {
         "summary": "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
         "status": "/exa.language_server_pb.LanguageServerService/GetUserStatus",
@@ -6984,8 +6984,281 @@ def fetch_antigravity_quota():
     return {}
 
 
+# T3 Code runs Antigravity as short-lived `antigravity agentapi` sessions whose
+# language server keeps its CSRF token in memory, so there is no loopback server
+# to ask between (or even during) turns. `agy usage --json` (agy >= 1.5.22) is the
+# officially supported probe; T3 Code's own limits panel uses it the same way.
+_ANTIGRAVITY_USAGE_TIMEOUT = 25
+_ANTIGRAVITY_USAGE_MAX_BYTES = 256 * 1024
+# Credentials from the caller's environment must not override the copied sign-in.
+_ANTIGRAVITY_USAGE_DROPPED_ENV = frozenset({
+    "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
+    "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "GOOGLE_CLOUD_QUOTA_PROJECT",
+    "GOOGLE_GENAI_USE_VERTEXAI", "GCLOUD_PROJECT", "CLOUDSDK_CORE_PROJECT",
+    "AGY_ACP_CCPA_PROJECT", "AGY_ACP_ENABLE_OAUTH", "GEMINI_HOME",
+    "AGY_ACP_FORCE_FILE_STORAGE", "AGY_CLI_DISABLE_AUTO_UPDATE", "BROWSER",
+    "PYTHONUNBUFFERED", "ELECTRON_RUN_AS_NODE", "CHROME_CRASHPAD_PIPE_NAME",
+})
+
+
+def _t3_home():
+    return os.path.realpath(_expand_path(os.environ.get("T3CODE_HOME")) or os.path.join(HOME, ".t3"))
+
+
+def _t3_antigravity_profiles():
+    """Signed-in T3 Antigravity profiles, most recently refreshed sign-in first."""
+    root = os.path.join(_t3_home(), "userdata", "providers", "antigravity")
+    profiles = []
+    for profile in glob.glob(os.path.join(glob.escape(root), "*")):
+        token = os.path.join(profile, "antigravity-acp", "antigravity-oauth-token")
+        if os.path.islink(token) or not os.path.isfile(token):
+            continue
+        try:
+            profiles.append((os.path.getmtime(token), profile, token))
+        except OSError:
+            continue
+    return [(profile, token) for _mtime, profile, token in sorted(profiles, reverse=True)]
+
+
+def _t3_antigravity_executable():
+    """Newest T3-managed Antigravity CLI; T3 keeps older versions side by side."""
+    pattern = os.path.join(glob.escape(_t3_home()), "tools", "antigravity-acp", "*", "versions", "*", "antigravity*")
+    found = []
+    for path in glob.glob(pattern):
+        if os.path.basename(path).lower() not in ("antigravity", "antigravity.exe"):
+            continue
+        if not os.path.isfile(path) or not os.access(path, os.X_OK):
+            continue
+        try:
+            found.append((os.path.getmtime(path), path))
+        except OSError:
+            continue
+    return max(found)[1] if found else None
+
+
+def _antigravity_token_email(token_path):
+    data = _load_json(token_path, {})
+    email = data.get("id_token_email") if isinstance(data, dict) else None
+    return email.strip() if isinstance(email, str) and "@" in email else None
+
+
+def _antigravity_account_key(account):
+    """Stable, non-reversible account identity for matching synced readings."""
+    if not isinstance(account, str) or not account.strip():
+        return None
+    return hashlib.sha256(account.strip().casefold().encode("utf-8")).hexdigest()[:16]
+
+
+def _antigravity_cli_usage_summary(payload):
+    """Map `agy usage --json` onto the language server's quota summary shape."""
+    if not isinstance(payload, dict) or payload.get("status") != "SUCCESS":
+        return None
+    command = payload.get("command")
+    data = command.get("data") if isinstance(command, dict) and command.get("name") == "usage" else None
+    groups = data.get("groups") if isinstance(data, dict) else None
+    if not isinstance(groups, list):
+        return None
+    summary = []
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        buckets = []
+        for bucket in group.get("buckets") or []:
+            if not isinstance(bucket, dict):
+                continue
+            # An untouched window reports 1970-01-01 instead of a reset time.
+            reset = _provider_epoch(bucket.get("reset_time"))
+            buckets.append({
+                "bucketId": bucket.get("id"), "displayName": bucket.get("name"),
+                "window": bucket.get("window"), "remainingFraction": bucket.get("remaining_fraction"),
+                "resetTime": reset if reset and reset > 0 else None,
+            })
+        summary.append({"displayName": group.get("name"), "buckets": buckets})
+    return {"groups": summary}
+
+
+def _run_antigravity_usage(executable, token_path):
+    """Run `agy usage --json` against a private copy of one sign-in.
+
+    agy reads its sign-in from $HOME/.gemini and may refresh it in place, so it
+    runs in a throwaway home: the T3 session's token file is never written, and
+    no credential copy outlives the call.
+    """
+    import shutil
+    import tempfile
+    os.makedirs(_USER_DIR, mode=0o700, exist_ok=True)
+    home = tempfile.mkdtemp(prefix="antigravity-usage-", dir=_USER_DIR)
+    try:
+        cli_dir = os.path.join(home, ".gemini", "antigravity-cli")
+        os.makedirs(cli_dir, mode=0o700)
+        copied = os.path.join(cli_dir, "antigravity-oauth-token")
+        shutil.copyfile(token_path, copied)
+        os.chmod(copied, 0o600)
+        env = {key: value for key, value in os.environ.items()
+               if key.upper() not in _ANTIGRAVITY_USAGE_DROPPED_ENV}
+        env.update({
+            "HOME": home, "USERPROFILE": home,
+            # Keeps agy from trying to open a browser for sign-in.
+            "SSH_CONNECTION": os.environ.get("SSH_CONNECTION") or "127.0.0.1 0 127.0.0.1 0",
+            "AGY_ACP_FORCE_FILE_STORAGE": "1",
+            "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+        })
+        result = subprocess.run(
+            [executable, "usage", "--json"], cwd=home, env=env, stdin=subprocess.DEVNULL,
+            capture_output=True, timeout=_ANTIGRAVITY_USAGE_TIMEOUT, check=False, **_NO_WINDOW)
+        if result.returncode != 0:
+            message = result.stderr.decode("utf-8", "replace")
+            if re.search(r"please sign in", message, re.I):
+                raise RuntimeError("Antigravity 未登录")
+            if 'unexpected argument "usage"' in message:
+                raise RuntimeError("Antigravity CLI 版本过旧，需要 1.5.22 或更新")
+            raise RuntimeError(f"agy usage 退出码 {result.returncode}")
+        if len(result.stdout) > _ANTIGRAVITY_USAGE_MAX_BYTES:
+            raise RuntimeError("agy usage 输出过大")
+        return json.loads(result.stdout.decode("utf-8"))
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def fetch_t3_antigravity_quota():
+    executable = _t3_antigravity_executable()
+    if not executable:
+        return {}
+    last_error = None
+    for profile, token_path in _t3_antigravity_profiles():
+        # Keyed by profile and CLI build, not the token, which T3 rewrites on refresh.
+        marker = _provider_credential_marker("antigravity-t3", "agy-usage-v1", profile, executable)
+        cached = _cached_provider_quota("antigravity-t3", marker, _PROVIDER_QUOTA_TTL)
+        if cached:
+            return cached
+        try:
+            summary = _antigravity_cli_usage_summary(_run_antigravity_usage(executable, token_path))
+            quota = _normalize_antigravity_quota_summary(summary or {})
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            last_error = error
+            quota = {}
+        if quota.get("available"):
+            quota["account"] = _antigravity_token_email(token_path)
+            quota["source"] = "antigravity-t3"
+            _save_provider_quota_cache("antigravity-t3", marker, quota)
+            return quota
+        fallback = _cached_provider_quota(
+            "antigravity-t3", marker, _PROVIDER_QUOTA_FALLBACK_TTL, stale=True)
+        if fallback:
+            return fallback
+    if last_error:
+        raise last_error
+    return {}
+
+
+def fetch_antigravity_quota():
+    """Prefer a running app/CLI language server, then T3 Code's sign-in."""
+    process_error = None
+    try:
+        local = _fetch_antigravity_process_quota()
+    except Exception as error:
+        local, process_error = {}, error
+    if local and not local.get("stale"):
+        return local
+    t3_error = None
+    try:
+        t3 = fetch_t3_antigravity_quota()
+    except Exception as error:
+        t3, t3_error = {}, error
+    if t3 and (not t3.get("stale") or not local):
+        return t3
+    if local:
+        return local
+    if process_error or t3_error:
+        raise process_error or t3_error
+    return {}
+
+
+def _local_antigravity_account_key(quota):
+    """This device's Antigravity account, even when its quota could not be read."""
+    key = _antigravity_account_key((quota or {}).get("account"))
+    if key:
+        return key
+    for _profile, token_path in _t3_antigravity_profiles():
+        key = _antigravity_account_key(_antigravity_token_email(token_path))
+        if key:
+            return key
+    return None
+
+
+_ANTIGRAVITY_PEER_MAX_AGE = 20 * 60
+
+
+def _sync_antigravity_quota(quota):
+    """The account-wide reading other devices may chart: no email, plan or readout details."""
+    if (not isinstance(quota, dict) or not quota.get("available") or quota.get("stale")
+            or quota.get("source") == "peer"):
+        return None
+    updated = _provider_epoch(quota.get("updated"))
+    windows = [{key: row[key] for key in ("id", "title", "used_pct", "reset", "window_minutes", "scope")
+                if key in row}
+               for row in quota.get("windows") or []
+               if isinstance(row, dict) and row.get("usage_known") is not False
+               and row.get("used_pct") is not None]
+    if not updated or not windows:
+        return None
+    return {"updated": updated, "account_key": _antigravity_account_key(quota.get("account")),
+            "windows": windows}
+
+
+def _peer_antigravity_quota(account_key=None, now=None):
+    """Freshest synced reading of the same account (any account when either side is unknown)."""
+    now = int(now if now is not None else time.time())
+    best = None
+    for device, snapshot in _sync_peer_snapshots():
+        reading = snapshot.get("_antigravity_quota")
+        if not isinstance(reading, dict):
+            continue
+        updated = reading.get("updated")
+        if type(updated) is not int or not now - _ANTIGRAVITY_PEER_MAX_AGE <= updated <= now + 300:
+            continue
+        peer_key = reading.get("account_key")
+        if account_key and isinstance(peer_key, str) and peer_key != account_key:
+            continue
+        if best is None or updated > best[0]:
+            best = (updated, device, reading)
+    if best is None:
+        return None
+    updated, device, reading = best
+    rows = []
+    for row in reading.get("windows") or []:
+        if not isinstance(row, dict) or not str(row.get("id") or "").startswith("antigravity-"):
+            continue
+        window = _provider_window(row["id"], row.get("title") or row["id"], row.get("used_pct"),
+                                  row.get("reset"), row.get("window_minutes"))
+        if window["used_pct"] is None:
+            continue
+        if row.get("scope") == "model":
+            window["scope"] = "model"
+        rows.append(window)
+    if not rows:
+        return None
+    return {"available": True, "plan": None, "account": None, "windows": rows, "details": [],
+            "source": "peer", "device": device, "updated": updated, "stale": False}
+
+
 def scan_antigravity_quota():
-    return fetch_antigravity_quota() if _antigravity_quota_enabled() else {}
+    if not _antigravity_quota_enabled():
+        return {}
+    error = None
+    try:
+        quota = fetch_antigravity_quota()
+    except Exception as failure:
+        quota, error = {}, failure
+    if not quota.get("available") or quota.get("stale"):
+        # The quota is account-wide: another device that can read it is as good
+        # as this one, and it keeps this device's quota history continuous.
+        peer = _peer_antigravity_quota(_local_antigravity_account_key(quota))
+        if peer:
+            return peer
+    if error:
+        raise error
+    return quota
 
 
 def _pi_session_dirs():
@@ -8576,9 +8849,11 @@ def _write_sync_snapshot(sync_dir, device_id, payload, *, preserve_timestamp=Fal
 
 def _sync_safe_usage_payload(payload):
     snapshot = dict(payload)
-    # Provider quotas are account-local, are not merged by SyncManager, and may
-    # contain an email/login label. Keep them in the local cache only.
-    snapshot.pop("antigravity", None)
+    # The raw provider quota may carry an email/login label and readout details;
+    # peers only get the windows, keyed by a hashed account (SyncManager skips "_" keys).
+    reading = _sync_antigravity_quota(snapshot.pop("antigravity", None))
+    if reading:
+        snapshot["_antigravity_quota"] = reading
     errors = snapshot.get("_errors")
     if isinstance(errors, dict) and "antigravity_quota" in errors:
         # Readout errors can include local connection or header details.
@@ -9991,9 +10266,12 @@ def _antigravity_cycle_windows():
             if minutes == 10080]
 
 
-def _quota_antigravity_readings(payload, now):
+def _quota_antigravity_readings(payload, now, observed_only=True):
     quota = (payload or {}).get("antigravity") or {}
     if not quota.get("available") or quota.get("stale"):
+        return {}
+    # A synced reading is already published with the peer's own anchors.
+    if observed_only and quota.get("source") == "peer":
         return {}
     known = {key: 7 * 86400
              for key, _title, window in _antigravity_cycle_windows()}
@@ -10162,7 +10440,7 @@ def _quota_antigravity_cycles(payload, cache, anchors, now, peers=()):
                 sums.append(sums[-1] + (amount if name == device else 0))
         indexes[pool] = stamps, totals, costs, per_device
     unknown.sort()
-    readings = _quota_antigravity_readings(payload, now)
+    readings = _quota_antigravity_readings(payload, now, observed_only=False)
     cycles = []
     for key, title, _window in windows:
         pool = "argon" if "argon" in key else "3p" if "-3p-" in key else "gemini"
@@ -10203,6 +10481,19 @@ def _quota_device_ledgers():
     own_tools = (_load_ledger() or {}).get("tools") or {}
     devices = [(_QUOTA_SELF_DEVICE, own_tools, None, _quota_daily_from_tools(own_tools))]
     peer_anchors = []
+    for device, snapshot in _sync_peer_snapshots():
+        # 锚点不看 _ledger:周期历史推不出来,哪台机器观测到的都得收下。
+        incoming = snapshot.get("_quota_anchors")
+        if isinstance(incoming, dict):
+            peer_anchors.append(incoming)
+        tools = (snapshot.get("_ledger") or {}).get("tools")
+        if isinstance(tools, dict) and tools:
+            devices.append((device, tools, snapshot, _quota_daily_from_tools(tools)))
+    return devices, peer_anchors
+
+
+def _sync_peer_snapshots():
+    """(device, snapshot) for every other device in the local sync directory."""
     cfg = _load_tokei_config() or {}
     sync_dir = (os.path.expanduser(cfg.get("sync_dir") or "")
                 or os.path.join(HOME, ".tokei", "sync"))
@@ -10210,7 +10501,7 @@ def _quota_device_ledgers():
     try:
         names = sorted(os.listdir(sync_dir))
     except OSError:
-        return devices, peer_anchors
+        return
     for name in names:
         # 自己那份快照是本地账本的副本,再算一遍就是双倍。
         if not name.endswith(".json") or name.casefold() == own.casefold():
@@ -10220,17 +10511,8 @@ def _quota_device_ledgers():
                 snapshot = json.load(f)
         except (OSError, ValueError):
             continue
-        if not isinstance(snapshot, dict):
-            continue
-        # 锚点不看 _ledger:周期历史推不出来,哪台机器观测到的都得收下。
-        incoming = snapshot.get("_quota_anchors")
-        if isinstance(incoming, dict):
-            peer_anchors.append(incoming)
-        tools = (snapshot.get("_ledger") or {}).get("tools")
-        if isinstance(tools, dict) and tools:
-            devices.append((snapshot.get("_device") or name[:-5], tools, snapshot,
-                            _quota_daily_from_tools(tools)))
-    return devices, peer_anchors
+        if isinstance(snapshot, dict):
+            yield snapshot.get("_device") or name[:-5], snapshot
 
 
 def _quota_day_tokens(tool, entry):
@@ -10647,19 +10929,45 @@ def _quota_anchor_spans(anchors, tool, limit, now):
     套餐变更切出来的两段自带 start，不按窗口长度回推。
     """
     rows = sorted(anchors.get(tool) or [], key=lambda r: int(r.get("reset", 0)))
-    # 窗口空着的时候 reset 会一直跟着当前时间往后漂,那不是真周期。真实消耗和
-    # 「旧窗口有消耗后回到 0%」两种证据都能确认周期;没有证据时只展示最新读数。
-    rows = [
-        row for row in rows
-        if row.get("max_used", 0) >= _QUOTA_CYCLE_MIN_USED_PCT or
-        row.get("confirmed_reset") is True
-    ] or rows[-1:]
+    # 提前回满后窗口空着,reset 会一直跟着当前时间往后漂,直到第一次使用才定下来。
+    # 漂移中的空读数和它后面那条重叠(后者的起点早于前者的 reset),说的是同一个周期:
+    # 并进后者,周期从回满那一刻算起,不再切出一段段零消耗的短周期。
+    carried = {}
+    absorbed = set()
+    for index in range(len(rows) - 1):
+        row, following = rows[index], rows[index + 1]
+        window = row.get("window", "week")
+        if (row.get("max_used", 0) >= _QUOTA_CYCLE_MIN_USED_PCT
+                or following.get("window", "week") != window
+                or isinstance(following.get("start"), (int, float))):
+            continue
+        if _quota_cycle_start(int(following["reset"]), window) >= int(row["reset"]):
+            continue
+        start, confirmed = carried.get(index, (
+            int(row["start"]) if isinstance(row.get("start"), (int, float))
+            else _quota_cycle_start(int(row["reset"]), window),
+            row.get("confirmed_reset") is True))
+        carried[index + 1] = (start, confirmed)
+        absorbed.add(index)
+    # 真实消耗和「旧窗口有消耗后回到 0%」两种证据都能确认周期;没有证据时只展示最新读数。
+    kept = [
+        index for index, row in enumerate(rows)
+        if index not in absorbed and (
+            row.get("max_used", 0) >= _QUOTA_CYCLE_MIN_USED_PCT or
+            row.get("confirmed_reset") is True or carried.get(index, (0, False))[1])
+    ] or [len(rows) - 1] if rows else []
+    carried_starts = {position: carried[index][0]
+                      for position, index in enumerate(kept) if index in carried}
+    rows = [rows[index] for index in kept]
 
     # 月末账单日会被短月截到月底;相邻月锚点足够接近时,沿用实际重置边界。
     starts = []
     for index, row in enumerate(rows):
         if isinstance(row.get("start"), (int, float)):
             starts.append(int(row["start"]))
+            continue
+        if index in carried_starts:
+            starts.append(carried_starts[index])
             continue
         start = _quota_cycle_start(int(row["reset"]), row.get("window", "week"))
         if index > 0 and row.get("window") == "month":

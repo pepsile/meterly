@@ -36,7 +36,7 @@
 "Codex 还没有周额度卡片：跑一次 codex 让它刷新额度读数。" = "Aucune carte de quota hebdomadaire Codex : lancez codex une fois pour actualiser la lecture.";
 "Reserve 剩余" = "Réserve restante";
 "Tokei · 知度" = "Tokei · Utilisation IA";
-"Tokei 每 30 秒刷新，曲线按分钟聚合。保持应用运行后，这里会逐步出现数据。" = "Tokei s'actualise toutes les 30 s, courbes agrégées par minute. Laissez l'application ouverte, les données apparaîtront progressivement.";
+"Meterly 每 30 秒刷新，曲线按分钟聚合。保持应用运行后，这里会逐步出现数据。" = "Meterly s'actualise toutes les 30 s, courbes agrégées par minute. Laissez l'application ouverte, les données apparaîtront progressivement.";
 "Tokei 用量" = "Consommation Tokei";
 "Tokei 用量 · %@" = "Consommation Tokei · %@";
 "≈成本" = "≈Coût";
@@ -564,3 +564,11 @@
 "%@ 次会话" = "%@ sessions";
 "%@亿" = "%@ × 100 millions";
 "连续 %@ · 24h" = "%@ 24 h/24";
+"Antigravity 未登录" = "Antigravity n'est pas connecté.";
+"Antigravity CLI 版本过旧，需要 1.5.22 或更新" = "La CLI Antigravity est trop ancienne : la version 1.5.22 ou ultérieure est requise.";
+"agy usage 输出过大" = "La sortie d'agy usage est trop volumineuse.";
+"agy usage 退出码 %@" = "agy usage s'est arrêté avec le code %@.";
+"额度更新于 %@ · 来自 %@" = "Quota mis à jour à %@ · depuis %@";
+"最近 %@ 没有额度读数" = "Aucune mesure de quota sur les dernières %@";
+"上次读数 %@" = "Dernière mesure %@";
+"查看 1 周" = "Voir 1 semaine";

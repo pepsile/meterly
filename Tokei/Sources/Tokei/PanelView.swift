@@ -793,7 +793,8 @@ struct PanelView: View {
             HStack(spacing: 5) {
                 Image(systemName: "clock")
                     .font(.system(size: Theme.fontSize(8.5)))
-                Text(L("额度更新于 %@", Fmt.reset(updated)))
+                Text(quota.device.map { L("额度更新于 %@ · 来自 %@", Fmt.reset(updated), $0) }
+                     ?? L("额度更新于 %@", Fmt.reset(updated)))
                     .font(.system(size: Theme.fontSize(9), design: .monospaced))
                 Spacer(minLength: 4)
             }

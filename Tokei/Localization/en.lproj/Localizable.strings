@@ -43,7 +43,7 @@
 "Gemini 4 Argon 周" = "Gemini 4 Argon weekly";
 "Reserve 剩余" = "Reserve remaining";
 "Tokei · 知度" = "Tokei · AI Usage";
-"Tokei 每 30 秒刷新，曲线按分钟聚合。保持应用运行后，这里会逐步出现数据。" = "Tokei refreshes every 30s, curves aggregated per minute. Keep the app running and data will appear here gradually.";
+"Meterly 每 30 秒刷新，曲线按分钟聚合。保持应用运行后，这里会逐步出现数据。" = "Meterly refreshes every 30s, curves aggregated per minute. Keep the app running and data will appear here gradually.";
 "Tokei 用量 · %@" = "Tokei Usage · %@";
 "Tokei 用量" = "Tokei Usage";
 "≈成本" = "≈Cost";
@@ -583,3 +583,11 @@
 "%@ 次会话" = "%@ sessions";
 "%@亿" = "%@ × 100 million";
 "连续 %@ · 24h" = "%@ around the clock";
+"Antigravity 未登录" = "Antigravity is not signed in.";
+"Antigravity CLI 版本过旧，需要 1.5.22 或更新" = "The Antigravity CLI is too old; version 1.5.22 or later is required.";
+"agy usage 输出过大" = "agy usage returned too much output.";
+"agy usage 退出码 %@" = "agy usage exited with code %@.";
+"额度更新于 %@ · 来自 %@" = "Quota updated %@ · from %@";
+"最近 %@ 没有额度读数" = "No quota readings in the last %@";
+"上次读数 %@" = "Last reading %@";
+"查看 1 周" = "View 1 week";
