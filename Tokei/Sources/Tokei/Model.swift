@@ -546,6 +546,8 @@ struct ProviderQuotaStat: Codable {
     var windows: [ProviderQuotaWindow] = []
     var details: [ProviderQuotaDetail] = []
     var source: String?
+    /// Set when the reading was borrowed from another synced device.
+    var device: String?
     var updated: Int?
     var stale = false
 
@@ -570,6 +572,8 @@ struct ProviderQuotaStat: Codable {
         account = try? c.decodeIfPresent(String.self, forKey: .account)
         windows = (try? c.decodeIfPresent([ProviderQuotaWindow].self, forKey: .windows)) ?? []
         details = (try? c.decodeIfPresent([ProviderQuotaDetail].self, forKey: .details)) ?? []
+        source = try? c.decodeIfPresent(String.self, forKey: .source)
+        device = try? c.decodeIfPresent(String.self, forKey: .device)
         updated = try? c.decodeIfPresent(Int.self, forKey: .updated)
         stale = (try? c.decodeIfPresent(Bool.self, forKey: .stale)) ?? false
     }

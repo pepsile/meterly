@@ -165,6 +165,33 @@ class AnchorCyclesTests(unittest.TestCase):
         self.assertEqual(len(cycles), 2)
         self.assertEqual(cycles[0][0], first_zero_reset - WEEK)
 
+    def test_idle_drift_until_first_use_stays_one_cycle(self):
+        # Antigravity: after an early refill the reset slides with the clock until the
+        # window is first used; two devices may each confirm that refill minutes apart.
+        old_reset = 6 * WEEK
+        refill = old_reset - 2 * 24 * 3600
+        first_use = refill + 4 * 3600
+        anchors = {"codex": [_anchor(old_reset, 58.0)]}
+        for minute in range(0, 4 * 60, 5):
+            USAGE._record_quota_anchor(anchors, "codex", refill + minute * 60 + WEEK, 0.0,
+                                       refill + minute * 60)
+        USAGE._merge_quota_anchors(anchors, {"codex": [
+            {**_anchor(refill + 7 * 60 + WEEK, 0.0, refill + 7 * 60), "confirmed_reset": True}]})
+        USAGE._record_quota_anchor(anchors, "codex", first_use + WEEK, 12.0, first_use + 3600)
+
+        cycles = USAGE._quota_anchor_cycles(anchors, "codex", 8, first_use + 3600)
+
+        self.assertEqual(len(cycles), 2)
+        self.assertEqual(cycles[0][:4], (refill, first_use + WEEK, 12.0, True))
+        self.assertEqual(cycles[1][:2], (old_reset - WEEK, refill))
+
+    def test_idle_reading_after_an_expired_window_is_not_folded_into_the_next(self):
+        anchors = {"codex": [_anchor(6 * WEEK, 0.0), _anchor(7 * WEEK + 3600, 30.0)]}
+        anchors["codex"][0]["confirmed_reset"] = True
+        cycles = USAGE._quota_anchor_cycles(anchors, "codex", 8, 7 * WEEK)
+        self.assertEqual([cycle[:2] for cycle in cycles],
+                         [(6 * WEEK + 3600, 7 * WEEK + 3600), (5 * WEEK, 6 * WEEK)])
+
     def test_confirmed_peer_reset_is_kept_without_local_history(self):
         reset = 6 * WEEK
         anchors = {}

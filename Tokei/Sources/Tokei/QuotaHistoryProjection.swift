@@ -250,6 +250,19 @@ struct QuotaHistoryProjection {
         return latest
     }
 
+    /// Time of the newest reading for the selected windows, wherever it falls.
+    static func latestReading(
+        in points: [QuotaHistoryPoint],
+        tool: QuotaHistoryTool,
+        selectedWindow: String? = nil
+    ) -> Date? {
+        let windows = tool.windowNames.filter { selectedWindow == nil || $0 == selectedWindow }
+        let point = points.last { point in
+            windows.contains { value(for: $0, point: point, tool: tool) != nil }
+        }
+        return point.map { Date(timeIntervalSince1970: TimeInterval($0.timestamp)) }
+    }
+
     private static func isRecovery(from previous: Double, to remaining: Double) -> Bool {
         let increase = remaining - previous
         return increase >= 10 || (remaining == 100 && increase >= 0.05)

@@ -51,6 +51,8 @@ private struct QuotaHistoryFrame {
     var start: Date
     var projection: QuotaHistoryProjection
     var latestRecovery: QuotaChangeEvent?
+    /// Newest reading before this span, so an empty chart can say readings stopped rather than never started.
+    var lastReading: Date?
     /// 每天用了多少额度。取本机留着的全部快照（最多 7 天），不跟着上面的跨度走，
     /// 否则选 24h 时只剩今天和半个昨天。
     var daily: [QuotaDailyConsumption]
@@ -174,15 +176,17 @@ struct QuotaHistoryView: View {
                     }
                 }
                 if let recovery = frame.latestRecovery {
-                    recoveryNotice(recovery, start: frame.start)
+                    // An empty chart already offers the longer span.
+                    recoveryNotice(recovery, start: frame.start,
+                                   linksToChart: !frame.projection.lineData.isEmpty)
                 }
-                if frame.projection.lineData.isEmpty { emptyState }
+                if frame.projection.lineData.isEmpty { emptyState(lastReading: frame.lastReading) }
                 else { quotaChart(frame) }
             }
         }
     }
 
-    private func recoveryNotice(_ event: QuotaChangeEvent, start: Date) -> some View {
+    private func recoveryNotice(_ event: QuotaChangeEvent, start: Date, linksToChart: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.up.circle.fill")
                 .foregroundStyle(seriesColor(for: event.window))
@@ -195,7 +199,7 @@ struct QuotaHistoryView: View {
                     .foregroundStyle(Color.primary.opacity(0.82))
             }
             Spacer(minLength: 4)
-            if event.timestamp < start {
+            if linksToChart && event.timestamp < start {
                 Button(L("查看曲线")) { span = .week }
                     .font(.system(size: Theme.fontSize(10), weight: .semibold))
                     .buttonStyle(.plain)
@@ -644,18 +648,35 @@ struct QuotaHistoryView: View {
         )
     }
 
-    private var emptyState: some View {
+    private func emptyState(lastReading: Date?) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "chart.xyaxis.line")
                 .font(.system(size: Theme.fontSize(24)))
                 .foregroundStyle(tool.tint.opacity(0.8))
-            Text(L("正在开始记录额度轨迹"))
-                .font(.system(size: Theme.fontSize(12), weight: .semibold))
-                .foregroundStyle(Color.primary.opacity(0.82))
-            Text(L("Tokei 每 30 秒刷新，曲线按分钟聚合。保持应用运行后，这里会逐步出现数据。"))
-                .font(.system(size: Theme.fontSize(10)))
-                .foregroundStyle(Color.secondary)
-                .multilineTextAlignment(.center)
+            if let lastReading {
+                // Readings exist, just not in this span: the source stopped reporting.
+                Text(L("最近 %@ 没有额度读数", span.label))
+                    .font(.system(size: Theme.fontSize(12), weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.82))
+                Text(L("上次读数 %@", Self.eventTimeFormatter.string(from: lastReading)))
+                    .font(.system(size: Theme.fontSize(10), design: .monospaced))
+                    .foregroundStyle(Color.secondary)
+                if span.rawValue < QuotaHistorySpan.week.rawValue {
+                    Button(L("查看 1 周")) { span = .week }
+                        .font(.system(size: Theme.fontSize(10), weight: .semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(tool.tint)
+                        .padding(.top, 2)
+                }
+            } else {
+                Text(L("正在开始记录额度轨迹"))
+                    .font(.system(size: Theme.fontSize(12), weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.82))
+                Text(L("Meterly 每 30 秒刷新，曲线按分钟聚合。保持应用运行后，这里会逐步出现数据。"))
+                    .font(.system(size: Theme.fontSize(10)))
+                    .foregroundStyle(Color.secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: 210)
@@ -752,6 +773,10 @@ struct QuotaHistoryView: View {
             ),
             latestRecovery: QuotaHistoryProjection.latestRecovery(
                 from: history.points, tool: tool,
+                selectedWindow: tool == .antigravity ? antigravityWindow.title : nil
+            ),
+            lastReading: QuotaHistoryProjection.latestReading(
+                in: history.points, tool: tool,
                 selectedWindow: tool == .antigravity ? antigravityWindow.title : nil
             ),
             daily: QuotaHistoryProjection.dailyConsumption(from: history.points, tool: tool)

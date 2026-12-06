@@ -237,13 +237,17 @@ enum PanelPreview {
     private static func quotaDetail(now: Int) -> QuotaDetailPayload {
         let duration = 7 * 24 * 3_600
         let end = now + 4 * 24 * 3_600
-        let cycles = (0..<5).flatMap { index -> [QuotaCycle] in
-            ["claude", "codex"].map { tool in
-                QuotaCycle(tool: tool, window: "week", start: end - (index + 1) * duration,
-                           end: end - index * duration, used_pct: index == 0 ? 17 : Double(55 + index * 8),
+        // Typed intermediates keep this literal-heavy expression within the type checker's budget.
+        let cycles = (0..<5).flatMap { (index: Int) -> [QuotaCycle] in
+            let start: Int = end - (index + 1) * duration
+            let usedPct: Double = index == 0 ? 17 : Double(55 + index * 8)
+            let devices: [String: Int] = [DeviceScope.localLedgerKey: 38_400_000 + index * 23_000_000,
+                                          "Preview Home": 15_600_000, "Preview Office": 7_200_000]
+            return ["claude", "codex"].map { (tool: String) -> QuotaCycle in
+                QuotaCycle(tool: tool, window: "week", start: start,
+                           end: end - index * duration, used_pct: usedPct,
                            tokens: 61_200_000 + index * 23_000_000, cost: 78.40 + Double(index) * 32,
-                           devices: [DeviceScope.localLedgerKey: 38_400_000 + index * 23_000_000, "Preview Home": 15_600_000, "Preview Office": 7_200_000],
-                           approx: false, current: index == 0)
+                           devices: devices, approx: false, current: index == 0)
             }
         }
         return QuotaDetailPayload(daily: [], cycles: cycles,
