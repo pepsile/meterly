@@ -10255,6 +10255,9 @@ _QUOTA_CYCLE_MIN_USED_PCT = 2
 _QUOTA_PLAN_CHANGE_DROP_PCT = 2
 # 只有读数单调可信的工具才认回落：Codex 的会话日志读数会乱序，回落不代表换套餐。
 _QUOTA_PLAN_CHANGE_TOOLS = {"claude": "claudeWeekRemaining"}
+# 分钟快照记下读数所属窗口的 reset，周期归属按它认，不靠时间猜。
+_QUOTA_HISTORY_RESET_FIELDS = {"claudeWeekRemaining": "claudeWeekReset",
+                               "codexWeekRemaining": "codexWeekReset"}
 # 有额度周期的三个工具 → 日表里的短键。
 _QUOTA_TOOLS = (("claude", "c"), ("codex", "x"))
 
@@ -11010,7 +11013,8 @@ def _load_quota_history_points():
 
 
 def _quota_history_samples(points, field):
-    """分钟快照里某个周窗口的 [(时间, 已用%)]，按时间排序；缺失或越界的读数丢掉。"""
+    """分钟快照里某个周窗口的 [(时间, 已用%, 读数所属的 reset 或 None)]，按时间排序；缺失或越界的读数丢掉。"""
+    reset_field = _QUOTA_HISTORY_RESET_FIELDS.get(field)
     samples = []
     for point in points:
         if not isinstance(point, dict):
@@ -11020,9 +11024,46 @@ def _quota_history_samples(points, field):
                 or type(remaining) not in (int, float) or not math.isfinite(remaining)
                 or not 0 <= remaining <= 100):
             continue
-        samples.append((timestamp, 100 - remaining))
+        reset = point.get(reset_field) if reset_field else None
+        if type(reset) not in (int, float) or not math.isfinite(reset) or reset <= 0:
+            reset = None
+        samples.append((timestamp, 100 - remaining, reset))
     samples.sort(key=lambda sample: sample[0])
     return samples
+
+
+def _quota_span_samples(samples, spans, index, own_rows, now):
+    """→ (属于这一段窗口的 [(时间, 已用%)], 时间落在段内却属于别的窗口的读数)。
+
+    段起点是 reset 倒推 7 天，可本机往往晚几分钟才读到回满，这几分钟的快照还是
+    旧窗口的高用量，按时间切会被算成新周期的峰值。带 reset 的快照直接按 reset 认领；
+    旧快照没有 reset，只认本机最后一次看到更早窗口之后的读数。
+    """
+    span = spans[index]
+    row = span["row"]
+    # 套餐变更切出的前一段没有自己的 reset，真实窗口是紧挨着的后一段。
+    effective = index
+    while effective > 0 and spans[effective]["row"].get("plan_change"):
+        effective -= 1
+    reset = int(spans[effective]["row"]["reset"])
+    earlier_seen = max((
+        int(other.get("last_seen", 0)) for other in own_rows
+        # 边界表是复制出来的，按 reset 认出同一段，不能按对象身份。
+        if abs(int(other.get("reset", 0)) - int(row["reset"])) > _QUOTA_ANCHOR_JITTER
+        and other.get("window", "week") == span["window"]
+        and int(other.get("reset", 0)) < reset - _QUOTA_ANCHOR_JITTER
+    ), default=None)
+    start, end = span["start"], min(span["end"], now + 1)
+    owned, foreign = [], []
+    for timestamp, used, sample_reset in samples:
+        if not start <= timestamp < end:
+            continue
+        if sample_reset is not None:
+            belongs = abs(int(sample_reset) - reset) <= _QUOTA_ANCHOR_JITTER
+        else:
+            belongs = earlier_seen is None or timestamp > earlier_seen
+        (owned if belongs else foreign).append((timestamp, used))
+    return owned, foreign
 
 
 def _quota_plan_change_at(observed):
@@ -11056,12 +11097,14 @@ def _split_quota_plan_changes(anchors, now, points=None):
         # 一段里可能换过不止一次套餐；每切一刀重新排一遍区间，最多切到没得切。
         for _attempt in range(8):
             split = None
-            for span in _quota_anchor_spans(anchors, tool, _QUOTA_CYCLE_HISTORY, now):
+            spans = _quota_anchor_spans(anchors, tool, _QUOTA_CYCLE_HISTORY, now)
+            for index, span in enumerate(spans):
                 row = span["row"]
                 if span["window"] != "week" or row not in anchors.get(tool, []):
                     continue
-                start, end = span["start"], min(span["end"], now + 1)
-                observed = [sample for sample in samples if start <= sample[0] < end]
+                start = span["start"]
+                observed, _foreign = _quota_span_samples(
+                    samples, spans, index, anchors.get(tool, []), now)
                 change = _quota_plan_change_at(observed)
                 if not change:
                     continue
@@ -11091,7 +11134,11 @@ def _split_quota_plan_changes(anchors, now, points=None):
 
 
 def _reconcile_quota_anchor_peaks(anchors, boundaries, now):
-    """用已有分钟快照补齐漏采的历史峰值，只抬高已知周期，不推测缺失读数。"""
+    """用已有分钟快照补齐漏采的历史峰值，只抬高已知周期，不推测缺失读数。
+
+    旧版按时间切快照，把回满前几分钟的旧窗口读数算进了新周期：峰值若只有这些
+    读数撑得住，就退回到本窗口快照的真实峰值。
+    """
     points = _load_quota_history_points()
     if not points:
         return False
@@ -11099,22 +11146,25 @@ def _reconcile_quota_anchor_peaks(anchors, boundaries, now):
     dirty = False
     for tool, field in fields.items():
         samples = _quota_history_samples(points, field)
-        for span in _quota_anchor_spans(boundaries, tool, _QUOTA_CYCLE_HISTORY, now):
+        own_rows = anchors.get(tool, [])
+        spans = _quota_anchor_spans(boundaries, tool, _QUOTA_CYCLE_HISTORY, now)
+        for index, span in enumerate(spans):
             if span["window"] != "week":
                 continue
-            start, end = span["start"], span["end"]
             reset = int(span["row"]["reset"])
             # peer 提供边界可避免跨周期归错；只补本机已有的锚点，不把 peer 的账回写。
-            own = next((row for row in anchors.get(tool, [])
+            own = next((row for row in own_rows
                         if abs(int(row["reset"]) - reset) <= _QUOTA_ANCHOR_JITTER), None)
             if own is None:
                 continue
-            observed = [(timestamp, used) for timestamp, used in samples
-                        if start <= timestamp < min(end, now + 1)]
+            observed, foreign = _quota_span_samples(samples, spans, index, own_rows, now)
             if not observed:
                 continue
             peak = max(used for _timestamp, used in observed)
-            if peak > own.get("max_used", 0):
+            stored = own.get("max_used", 0)
+            misattributed = foreign and stored > peak and abs(
+                stored - max(used for _timestamp, used in foreign)) < 0.5
+            if peak > stored or misattributed:
                 own["max_used"] = peak
                 own["last_seen"] = max(own.get("last_seen", 0), max(t for t, _u in observed))
                 dirty = True

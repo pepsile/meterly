@@ -117,6 +117,11 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk \
 
 ## 更新日志
 
+### v1.1.8
+
+- 修复额度回满后「剩余」误显示为上一周期余量（例如实际剩 80% 却显示剩 24%）：回满后几分钟内本机还没读到新窗口时的旧读数，不再被算进新周期。已经写错的周期峰值会自动改回；各台同步设备都更新到这个版本后显示才会恢复。
+- 额度分钟快照同时记下读数所属窗口的回满时间，周期归属按它判断。
+
 ### v1.1.7
 
 - Antigravity 额度可以从 T3 Code 的登录读取：没开 Antigravity 桌面版时，用 `agy usage` 拿到 Gemini、Claude/GPT 的周额度和 5 小时额度。

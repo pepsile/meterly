@@ -102,11 +102,30 @@ struct QuotaHistoryStoreCheck {
         try expect(reloaded.points.count == 1, "points outside retention should be pruned")
         reloaded.flushPendingWrites()
 
+        try checkWindowReset(base: base, directory: directory)
         try checkProjection()
         try checkRecovery()
         try checkDailyConsumption()
         try checkAntigravity(base: base, directory: directory)
         print("quota history store checks passed")
+    }
+
+    private static func checkWindowReset(base: Date, directory: URL) throws {
+        let store = QuotaHistoryStore(fileURL: directory.appendingPathComponent("reset.json"))
+        let minute = base.addingTimeInterval(30 * 24 * 60 * 60)
+        store.record(QuotaCapture(claudeWeekRemaining: 52, codexWeekRemaining: 24,
+                                  claudeWeekReset: 1_000, codexWeekReset: 2_000), at: minute)
+        try expect(store.points.last?.codexWeekReset == 2_000, "a reading keeps its window reset")
+        store.record(QuotaCapture(codexWeekRemaining: 100, codexWeekReset: 9_000),
+                     at: minute.addingTimeInterval(20))
+        try expect(store.points.last?.codexWeekRemaining == 100 && store.points.last?.codexWeekReset == 9_000,
+                   "the reset follows the reading that replaced it")
+        try expect(store.points.last?.claudeWeekReset == 1_000, "an absent reading keeps its own reset")
+        store.record(QuotaCapture(claudeWeekRemaining: 51, codexWeekReset: 9_000),
+                     at: minute.addingTimeInterval(60))
+        try expect(store.points.count == 2 && store.points.last?.codexWeekReset == nil,
+                   "a reset without a reading is not recorded")
+        store.flushPendingWrites()
     }
 
     private static func checkAntigravity(base: Date, directory: URL) throws {
