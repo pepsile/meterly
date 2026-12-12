@@ -14,6 +14,10 @@ struct QuotaHistoryPoint: Codable, Equatable, Identifiable {
     var claudeWeekRemaining: Double?
     var claudeFableWeekRemaining: Double?
     var codexWeekRemaining: Double?
+    /// Reset epoch of the window each week reading came from, so the collector can
+    /// attribute readings taken just before a reset was noticed to the old window.
+    var claudeWeekReset: Int?
+    var codexWeekReset: Int?
     var claudeActivity: [QuotaModelActivity] = []
     var codexActivity: [QuotaModelActivity] = []
     /// Provider window IDs stay stable across display-language changes.
@@ -27,6 +31,8 @@ struct QuotaCapture {
     var claudeWeekRemaining: Double?
     var claudeFableWeekRemaining: Double?
     var codexWeekRemaining: Double?
+    var claudeWeekReset: Int?
+    var codexWeekReset: Int?
     var claudeModelTotals: [String: Int]
     var codexModelTotals: [String: Int]
     var antigravityRemaining: [String: Double]
@@ -36,6 +42,8 @@ struct QuotaCapture {
         claudeWeekRemaining: Double? = nil,
         claudeFableWeekRemaining: Double? = nil,
         codexWeekRemaining: Double? = nil,
+        claudeWeekReset: Int? = nil,
+        codexWeekReset: Int? = nil,
         claudeModelTotals: [String: Int] = [:],
         codexModelTotals: [String: Int] = [:],
         antigravityRemaining: [String: Double] = [:]
@@ -44,6 +52,8 @@ struct QuotaCapture {
         self.claudeWeekRemaining = claudeWeekRemaining
         self.claudeFableWeekRemaining = claudeFableWeekRemaining
         self.codexWeekRemaining = codexWeekRemaining
+        self.claudeWeekReset = claudeWeekReset
+        self.codexWeekReset = codexWeekReset
         self.claudeModelTotals = claudeModelTotals
         self.codexModelTotals = codexModelTotals
         self.antigravityRemaining = antigravityRemaining
@@ -137,12 +147,16 @@ final class QuotaHistoryStore: ObservableObject {
         state.hasCodexBaseline = nextCodexBaseline.hasBaseline
         state.codexBaselineDay = nextCodexBaseline.day
 
+        let claudeWeekRemaining = normalized(capture.claudeWeekRemaining)
+        let codexWeekRemaining = normalized(capture.codexWeekRemaining)
         let incoming = QuotaHistoryPoint(
             timestamp: minute,
             claudeFiveHourRemaining: normalized(capture.claudeFiveHourRemaining),
-            claudeWeekRemaining: normalized(capture.claudeWeekRemaining),
+            claudeWeekRemaining: claudeWeekRemaining,
             claudeFableWeekRemaining: normalized(capture.claudeFableWeekRemaining),
-            codexWeekRemaining: normalized(capture.codexWeekRemaining),
+            codexWeekRemaining: codexWeekRemaining,
+            claudeWeekReset: claudeWeekRemaining == nil ? nil : capture.claudeWeekReset,
+            codexWeekReset: codexWeekRemaining == nil ? nil : capture.codexWeekReset,
             claudeActivity: claudeActivity,
             codexActivity: codexActivity,
             antigravityRemaining: normalizedWindows(capture.antigravityRemaining)
@@ -285,12 +299,17 @@ final class QuotaHistoryStore: ObservableObject {
         var merged = existing
         merged.claudeFiveHourRemaining =
             incoming.claudeFiveHourRemaining ?? existing.claudeFiveHourRemaining
-        merged.claudeWeekRemaining =
-            incoming.claudeWeekRemaining ?? existing.claudeWeekRemaining
+        // A reading and its window reset are one fact; never pair one minute's value with another's reset.
+        if incoming.claudeWeekRemaining != nil {
+            merged.claudeWeekRemaining = incoming.claudeWeekRemaining
+            merged.claudeWeekReset = incoming.claudeWeekReset
+        }
         merged.claudeFableWeekRemaining =
             incoming.claudeFableWeekRemaining ?? existing.claudeFableWeekRemaining
-        merged.codexWeekRemaining =
-            incoming.codexWeekRemaining ?? existing.codexWeekRemaining
+        if incoming.codexWeekRemaining != nil {
+            merged.codexWeekRemaining = incoming.codexWeekRemaining
+            merged.codexWeekReset = incoming.codexWeekReset
+        }
         if let windows = incoming.antigravityRemaining {
             merged.antigravityRemaining = (existing.antigravityRemaining ?? [:])
                 .merging(windows) { _, latest in latest }

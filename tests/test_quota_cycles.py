@@ -411,6 +411,81 @@ class HistoryQuotaPeakTests(unittest.TestCase):
         self.assertEqual(anchors["codex"][0]["max_used"], 75)
 
 
+class QuotaResetLagTests(unittest.TestCase):
+    """回满后本机晚几分钟才读到新窗口，这几分钟的旧读数不能算进新周期。"""
+    OLD, NEW = 6 * WEEK + 86400, 7 * WEEK
+    START = NEW - WEEK
+
+    def _anchors(self, current_used):
+        old = _anchor(self.OLD, 76.0, self.START + 170)
+        new = _anchor(self.NEW, current_used, self.START + 3600)
+        new["first_seen"] = self.START + 200
+        return {"codex": [old, new]}
+
+    def _reconcile(self, anchors, points, now):
+        with mock.patch.object(USAGE, "_load_quota_history_points", return_value=points):
+            return USAGE._reconcile_quota_anchor_peaks(anchors, anchors, now)
+
+    def test_lagging_old_window_readings_do_not_become_the_new_peak(self):
+        anchors = self._anchors(19.0)
+        points = [{"timestamp": self.START + 60, "codexWeekRemaining": 24},
+                  {"timestamp": self.START + 120, "codexWeekRemaining": 24},
+                  {"timestamp": self.START + 180, "codexWeekRemaining": 100},
+                  {"timestamp": self.START + 3600, "codexWeekRemaining": 81}]
+        self.assertFalse(self._reconcile(anchors, points, self.START + 3660))
+        self.assertEqual(anchors["codex"][1]["max_used"], 19.0)
+
+    def test_a_peak_only_lagging_readings_support_is_repaired(self):
+        anchors = self._anchors(76)
+        points = [{"timestamp": self.START + 120, "codexWeekRemaining": 24},
+                  {"timestamp": self.START + 3600, "codexWeekRemaining": 81}]
+        self.assertTrue(self._reconcile(anchors, points, self.START + 3660))
+        self.assertEqual(anchors["codex"][1]["max_used"], 19)
+        self.assertEqual(anchors["codex"][0]["max_used"], 76.0)
+
+    def test_a_peak_backed_by_its_own_readings_is_kept(self):
+        anchors = self._anchors(30.0)
+        points = [{"timestamp": self.START + 120, "codexWeekRemaining": 24},
+                  {"timestamp": self.START + 3600, "codexWeekRemaining": 81}]
+        self.assertFalse(self._reconcile(anchors, points, self.START + 3660))
+        self.assertEqual(anchors["codex"][1]["max_used"], 30.0)
+
+    def test_readings_are_claimed_by_their_recorded_reset(self):
+        anchors = self._anchors(10.0)
+        # 本机早就看过旧窗口（last_seen 很晚），但快照带了 reset，归属不用猜。
+        anchors["codex"][0]["last_seen"] = self.START + 7200
+        points = [{"timestamp": self.START + 600, "codexWeekRemaining": 24,
+                   "codexWeekReset": self.OLD},
+                  {"timestamp": self.START + 3600, "codexWeekRemaining": 85,
+                   "codexWeekReset": self.NEW + 5}]
+        self.assertTrue(self._reconcile(anchors, points, self.START + 3660))
+        self.assertEqual(anchors["codex"][1]["max_used"], 15)
+
+    def test_plan_change_segment_still_takes_its_own_peak_from_copied_boundaries(self):
+        changed = self.START + 3 * 86400
+        anchors = {"claude": [
+            {**_anchor(changed, 3, changed), "start": self.START, "plan_change": True},
+            {**_anchor(self.NEW, 1, changed + 3600), "start": changed, "confirmed_reset": True},
+        ]}
+        boundaries = json.loads(json.dumps(anchors))
+        with mock.patch.object(USAGE, "_load_quota_history_points", return_value=[
+            {"timestamp": changed - 600, "claudeWeekRemaining": 95},
+        ]):
+            self.assertTrue(USAGE._reconcile_quota_anchor_peaks(anchors, boundaries, changed + 7200))
+        self.assertEqual([r["max_used"] for r in anchors["claude"]], [5, 1])
+
+    def test_lagging_readings_do_not_look_like_a_plan_change(self):
+        start = self.START
+        anchors = {"claude": [_anchor(self.OLD, 48.0, start + 600),
+                              {**_anchor(self.NEW, 3.0, start + 7200), "confirmed_reset": True}]}
+        points = [{"timestamp": start + minute * 60, "claudeWeekRemaining": 52}
+                  for minute in range(1, 10)]
+        points += [{"timestamp": start + 3600 + hour * 3600, "claudeWeekRemaining": 99 - hour}
+                   for hour in range(3)]
+        self.assertFalse(USAGE._split_quota_plan_changes(anchors, start + 7300, points))
+        self.assertEqual(len(anchors["claude"]), 2)
+
+
 class QuotaPlanChangeTests(unittest.TestCase):
     RESET = 10 * WEEK
     START = 9 * WEEK
