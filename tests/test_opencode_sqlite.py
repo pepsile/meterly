@@ -250,6 +250,26 @@ class OpenCodeV2Tests(unittest.TestCase):
         self.assertEqual(day["in"], 107, "重叠的那条以 V2 为准，V1 只补 V2 没有的")
         self.assertEqual(sorted(message_ids), ["msg-old", "msg-v1-only"])
 
+    def test_v2_message_times_feed_ttft_and_output_speed(self):
+        created = int(datetime.now().astimezone().timestamp() * 1000)
+        message = self.v2_assistant(created, 100)
+        message["tokens"]["output"] = 300
+        message["tokens"]["reasoning"] = 70
+        message["time"] = {
+            "created": created,
+            "firstToken": created + 1500,
+            "streamed": created + 5500,
+            "completed": created + 5580,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.database(tmp, v2=[
+                ("msg-timed", "ses-1", "assistant", created, message)])
+            days, _ = USAGE._scan_opencode_database(path)
+        perf = USAGE._perf_summary(next(iter(days.values()))["perf"])
+        self.assertEqual(perf["n"], 1)
+        self.assertEqual(perf["tps"], 92.5, "含推理 token 的 370 token / 4 秒")
+        self.assertAlmostEqual(perf["ttft"], 1.5, delta=0.05)
+
     def test_a_database_without_v2_tables_still_scans(self):
         """MiMoCode 等沿用 V1 结构的库不受影响。"""
         created = int(datetime.now().astimezone().timestamp() * 1000)
