@@ -117,6 +117,10 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk \
 
 ## 更新日志
 
+### v1.1.9
+
+- 修复 OpenCode v2.5+ 的主面板不显示 TTFT 和输出速度：新版把消息计时写在 `session_message` 的 `firstToken` / `streamed` 字段，采集器现在会读取并换算；缓存版本升级后会补算最近数据。
+
 ### v1.1.8
 
 - 修复额度回满后「剩余」误显示为上一周期余量（例如实际剩 80% 却显示剩 24%）：回满后几分钟内本机还没读到新窗口时的旧读数，不再被算进新周期。已经写错的周期峰值会自动改回；各台同步设备都更新到这个版本后显示才会恢复。

@@ -328,6 +328,30 @@ class LogAndDatabasePerfTests(unittest.TestCase):
         timing = USAGE._opencode_step_timing(connection, {"message", "part"})
         self.assertEqual(timing["m1"], [(4.0, 2.0, 400), (2.0, 2.5, 200)])
 
+    def test_opencode_v2_message_times_give_ttft_and_generation_time(self):
+        import sqlite3
+        connection = sqlite3.connect(":memory:")
+        connection.execute("CREATE TABLE session_message (id TEXT, type TEXT, data TEXT)")
+        rows = [
+            ("m2", {"type": "assistant",
+                    "time": {"created": 1000, "firstToken": 2500,
+                             "streamed": 6500, "completed": 6600},
+                    "tokens": {"output": 300, "reasoning": 70}}),
+            ("m3", {"type": "assistant",
+                    "time": {"created": 1000, "firstToken": 2000, "completed": 5000},
+                    "tokens": {"output": 100, "reasoning": 0}}),
+            ("m4", {"type": "assistant",
+                    "time": {"created": 1000, "streamed": 5000, "completed": 5100},
+                    "tokens": {"output": 100, "reasoning": 0}}),
+        ]
+        connection.executemany(
+            "INSERT INTO session_message VALUES (?, 'assistant', ?)",
+            [(message_id, json.dumps(data)) for message_id, data in rows])
+        timing = USAGE._opencode_step_timing(connection, {"session_message"})
+        self.assertEqual(timing["m2"], [(4.0, 1.5, 370)])
+        self.assertEqual(timing["m3"], [(3.0, 1.0, 100)], "没有 streamed 时用 completed")
+        self.assertNotIn("m4", timing, "没有首字时间就无法算 TTFT 和纯生成速度")
+
 
 class PerfStatMergeSwiftTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin", "Native Swift app tests require macOS")

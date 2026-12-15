@@ -7832,7 +7832,8 @@ def scan_deepseek_harness(bounds, cache):
 # 引用，tokens / cost 与 V1 同形。迁移过来的历史两张表都有，同一条消息 ID 相同。
 # 4：数据库里的每一步附上计时（首字延迟、生成时间）。
 # 6：TTFT 改存细分桶直方图，取中位数。
-_OPENCODE_COST_CACHE_VERSION = 6
+# 7：V2 消息（session_message）里的 firstToken / streamed 也计入 TTFT 和速度。
+_OPENCODE_COST_CACHE_VERSION = 7
 
 
 def _opencode_db_paths():
@@ -7946,46 +7947,75 @@ def _opencode_database_messages(connection, tables):
 def _opencode_step_timing(connection, tables):
     """message_id → [(生成秒, 首字秒, 输出 token)]，一步一个样本。
 
-    part 表里每一步依次是 step-start、reasoning / text（带 time.start / time.end）、
+    V1 part 表里每一步依次是 step-start、reasoning / text（带 time.start / time.end）、
     step-finish（带这一步的 token）。请求起点：第一步取消息创建时刻，后续步取上一步
-    结束时刻（中间是工具执行）。只用 json_extract 取这几个字段，不把正文读进内存。
+    结束时刻（中间是工具执行）。
+    V2 的 session_message 直接记录 time.firstToken / time.streamed：首字到流式结束
+    是纯生成时间，消息创建到首字是 TTFT。只用 json_extract 取这几个字段，不把正文
+    读进内存；同一消息 V1 有分步记录时优先保留 V1。
     """
     import sqlite3
-    if "part" not in tables or "message" not in tables:
-        return {}
-    try:
-        created = {message_id: value for message_id, value in connection.execute(
-            "SELECT id, json_extract(data, '$.time.created') FROM message "
-            "WHERE json_extract(data, '$.role') = 'assistant'")}
-        rows = connection.execute("""
-            SELECT message_id, time_created, json_extract(data, '$.type'),
-                   json_extract(data, '$.time.start'),
-                   json_extract(data, '$.tokens.output'), json_extract(data, '$.tokens.reasoning')
-            FROM part
-            WHERE json_extract(data, '$.type') IN ('step-start', 'step-finish', 'reasoning', 'text')
-            ORDER BY message_id, time_created""").fetchall()
-    except sqlite3.Error:
-        return {}
     timing = {}
-    current = request_start = first = None
-    for message_id, written, kind, started, output, reasoning in rows:
-        if message_id != current:
-            current, first = message_id, None
-            request_start = created.get(message_id)
-        if kind == "step-start":
-            first = None
-        elif kind in ("reasoning", "text"):
-            if isinstance(started, (int, float)) and (first is None or started < first):
-                first = started
-        elif kind == "step-finish" and isinstance(written, (int, float)):
+    if "part" in tables and "message" in tables:
+        try:
+            created = {message_id: value for message_id, value in connection.execute(
+                "SELECT id, json_extract(data, '$.time.created') FROM message "
+                "WHERE json_extract(data, '$.role') = 'assistant'")}
+            rows = connection.execute("""
+                SELECT message_id, time_created, json_extract(data, '$.type'),
+                       json_extract(data, '$.time.start'),
+                       json_extract(data, '$.tokens.output'), json_extract(data, '$.tokens.reasoning')
+                FROM part
+                WHERE json_extract(data, '$.type') IN ('step-start', 'step-finish', 'reasoning', 'text')
+                ORDER BY message_id, time_created""").fetchall()
+        except sqlite3.Error:
+            rows = []
+            created = {}
+        current = request_start = first = None
+        for message_id, written, kind, started, output, reasoning in rows:
+            if message_id != current:
+                current, first = message_id, None
+                request_start = created.get(message_id)
+            if kind == "step-start":
+                first = None
+            elif kind in ("reasoning", "text"):
+                if isinstance(started, (int, float)) and (first is None or started < first):
+                    first = started
+            elif kind == "step-finish" and isinstance(written, (int, float)):
+                tokens = int(output or 0) + int(reasoning or 0)
+                if first is not None and written > first:
+                    ttft = ((first - request_start) / 1000
+                            if isinstance(request_start, (int, float)) and first >= request_start
+                            else None)
+                    timing.setdefault(message_id, []).append(
+                        ((written - first) / 1000, ttft, tokens))
+                request_start, first = written, None
+    if "session_message" in tables:
+        try:
+            rows = connection.execute("""
+                SELECT id,
+                       json_extract(data, '$.time.created'),
+                       json_extract(data, '$.time.firstToken'),
+                       json_extract(data, '$.time.streamed'),
+                       json_extract(data, '$.time.completed'),
+                       json_extract(data, '$.tokens.output'),
+                       json_extract(data, '$.tokens.reasoning')
+                FROM session_message
+                WHERE type = 'assistant'
+                  AND json_extract(data, '$.time.firstToken') IS NOT NULL""").fetchall()
+        except sqlite3.Error:
+            rows = []
+        for message_id, created, first, streamed, completed, output, reasoning in rows:
+            if message_id in timing or not isinstance(first, (int, float)):
+                continue
+            end = streamed if isinstance(streamed, (int, float)) else completed
+            if not isinstance(end, (int, float)) or end <= first:
+                continue
+            ttft = ((first - created) / 1000
+                    if isinstance(created, (int, float)) and first >= created
+                    else None)
             tokens = int(output or 0) + int(reasoning or 0)
-            if first is not None and written > first:
-                ttft = ((first - request_start) / 1000
-                        if isinstance(request_start, (int, float)) and first >= request_start
-                        else None)
-                timing.setdefault(message_id, []).append(
-                    ((written - first) / 1000, ttft, tokens))
-            request_start, first = written, None
+            timing[message_id] = [((end - first) / 1000, ttft, tokens)]
     return timing
 
 
