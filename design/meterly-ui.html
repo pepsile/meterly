@@ -107,22 +107,22 @@
   --heat-3: #3b82f6;
   --heat-4: #1d4ed8;
 
-  /* Wrapped badge series tokens (Light) */
-  --badge-gold: #b45309;
-  --badge-gold-bg: rgba(217, 119, 6, 0.13);
-  --badge-green: #15803d;
-  --badge-green-bg: rgba(21, 128, 61, 0.12);
-  --badge-coral: #c95232;
-  --badge-coral-bg: rgba(201, 93, 60, 0.13);
-  --badge-blue: #1d63dc;
-  --badge-blue-bg: rgba(37, 99, 235, 0.12);
-  --badge-purple: #7c3aed;
-  --badge-purple-bg: rgba(124, 58, 237, 0.12);
-  --badge-pink: #be185d;
-  --badge-pink-bg: rgba(219, 39, 119, 0.12);
-  --badge-card-bg: rgba(0, 0, 0, 0.025);
-  --badge-card-hover: rgba(0, 0, 0, 0.045);
-  --badge-card-border: rgba(0, 0, 0, 0.065);
+  /* Wrapped badge series tokens (Light) — aligned with main panel palette */
+  --badge-gold: #d98218;
+  --badge-gold-bg: rgba(229, 149, 40, 0.12);
+  --badge-green: #1f9d57;
+  --badge-green-bg: rgba(46, 179, 104, 0.12);
+  --badge-coral: #dd6547;
+  --badge-coral-bg: rgba(235, 118, 88, 0.12);
+  --badge-blue: #3178e8;
+  --badge-blue-bg: rgba(74, 144, 245, 0.12);
+  --badge-purple: #7e5ce6;
+  --badge-purple-bg: rgba(146, 114, 240, 0.12);
+  --badge-pink: #dd6547;
+  --badge-pink-bg: rgba(235, 118, 88, 0.12);
+  --badge-card-bg: rgba(15, 23, 42, 0.028);
+  --badge-card-hover: rgba(15, 23, 42, 0.05);
+  --badge-card-border: rgba(15, 23, 42, 0.08);
 
   /* Shadows */
   --shadow-window:
@@ -202,22 +202,22 @@
   --heat-3: rgba(91, 156, 246, 0.74);
   --heat-4: #60a5fa;
 
-  /* Wrapped badge series tokens (Dark) */
-  --badge-gold: #fbbf24;
-  --badge-gold-bg: rgba(251, 191, 36, 0.16);
-  --badge-green: #4ade80;
-  --badge-green-bg: rgba(74, 222, 128, 0.15);
-  --badge-coral: #f08a6b;
-  --badge-coral-bg: rgba(240, 138, 107, 0.16);
-  --badge-blue: #60a5fa;
-  --badge-blue-bg: rgba(96, 165, 250, 0.16);
-  --badge-purple: #b794f6;
-  --badge-purple-bg: rgba(183, 148, 246, 0.16);
-  --badge-pink: #f472b6;
-  --badge-pink-bg: rgba(244, 114, 182, 0.16);
+  /* Wrapped badge series tokens (Dark) — aligned with main panel palette */
+  --badge-gold: #f7be58;
+  --badge-gold-bg: rgba(247, 190, 88, 0.16);
+  --badge-green: #57d68d;
+  --badge-green-bg: rgba(87, 214, 141, 0.16);
+  --badge-coral: #f08a6c;
+  --badge-coral-bg: rgba(240, 138, 108, 0.16);
+  --badge-blue: #6cb0ff;
+  --badge-blue-bg: rgba(108, 176, 255, 0.16);
+  --badge-purple: #b497ff;
+  --badge-purple-bg: rgba(180, 151, 255, 0.16);
+  --badge-pink: #f08a6c;
+  --badge-pink-bg: rgba(240, 138, 108, 0.16);
   --badge-card-bg: rgba(255, 255, 255, 0.035);
   --badge-card-hover: rgba(255, 255, 255, 0.065);
-  --badge-card-border: rgba(255, 255, 255, 0.075);
+  --badge-card-border: rgba(255, 255, 255, 0.085);
 
   /* Shadows */
   --shadow-window:
@@ -2471,6 +2471,66 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 }
 
 /* Wrapped (回顾) Pane */
+.badge-wall-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 9px;
+}
+
+.badge-wall-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-wall-count {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.badge-wall-progress {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.badge-wall-bar {
+  width: 68px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-bg-track);
+  overflow: hidden;
+}
+
+.badge-wall-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--badge-blue), var(--badge-purple));
+}
+
+.badge-locked-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 13px 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+}
+
+.badge-locked-divider::after {
+  content: "";
+  flex: 1;
+  height: 0.75px;
+  background: var(--color-separator);
+}
+
 .badge-grid-wrap {
   container-type: inline-size;
 }
@@ -2479,7 +2539,7 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-flow: row dense;
-  gap: 8px;
+  gap: 9px;
 }
 
 @container (max-width: 540px) {
@@ -2491,110 +2551,137 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 }
 
 .badge-card {
-  border-radius: 8px;
-  background: var(--badge-card-bg);
-  box-shadow: inset 0 0 0 0.5px var(--badge-card-border);
+  position: relative;
+  border-radius: 13px;
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--series-c) 9%, transparent) 0%,
+      color-mix(in srgb, var(--series-c) 1.5%, transparent) 65%,
+      transparent 100%),
+    var(--color-bg-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c) 22%, transparent);
   overflow: hidden;
-  transition-property: background-color, box-shadow, opacity;
-  transition-duration: 140ms;
+  transition-property: transform, background-color, box-shadow;
+  transition-duration: 150ms;
   transition-timing-function: var(--ease-mac);
 }
 
+.badge-card.is-max {
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--series-c) 13%, transparent) 0%,
+      color-mix(in srgb, var(--series-c) 2.5%, transparent) 70%,
+      transparent 100%),
+    var(--color-bg-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c) 32%, transparent);
+}
+
 .badge-card:hover {
-  background: var(--badge-card-hover);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c) 44%, transparent);
 }
 
 .badge-card.is-expanded {
-  /* Span the row so an open card never leaves empty cells beside it. */
   grid-column: 1 / -1;
-  background: var(--badge-card-hover);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c, var(--color-accent-solid)) 48%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c) 52%, transparent);
 }
 
 .badge-card.is-locked {
-  background: transparent;
-  opacity: 0.78;
+  background: var(--badge-card-bg);
+  box-shadow: none;
+  border: 1px dashed var(--color-border-control);
 }
 
 .badge-card.is-locked:hover,
 .badge-card.is-locked.is-expanded {
-  background: var(--badge-card-bg);
-  opacity: 0.96;
+  background: var(--color-bg-surface);
+  border-style: solid;
 }
 
-.badge-card.is-locked.is-expanded {
-  box-shadow: inset 0 0 0 1px var(--color-border-control);
+.badge-watermark {
+  position: absolute;
+  right: -10px;
+  top: 22px;
+  width: 60px;
+  height: 60px;
+  color: var(--series-c);
+  opacity: 0.065;
+  pointer-events: none;
+}
+
+.badge-card.is-expanded .badge-watermark {
+  right: 16px;
+  top: 10px;
+  width: 54px;
+  height: 54px;
+  opacity: 0.05;
+}
+
+.badge-watermark svg {
+  width: 100%;
+  height: 100%;
 }
 
 .badge-card-hit {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  padding: 10px 10px 9px;
+  min-height: 98px;
+  padding: 11px 12px 10px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 8px;
   text-align: start;
+}
+
+.badge-card.is-locked .badge-card-hit {
+  min-height: 86px;
 }
 
 .badge-card-hit:focus-visible {
   outline: 2px solid var(--color-accent-solid);
   outline-offset: -2px;
-  border-radius: 8px;
+  border-radius: 13px;
 }
 
 .badge-top {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
 }
 
 .badge-orb {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   color: var(--series-c);
   background: var(--series-bg);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--series-c) 24%, transparent);
 }
 
 .badge-orb svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   display: block;
 }
 
 .badge-card.is-locked .badge-orb {
   color: var(--color-text-tertiary);
   background: var(--color-bg-track);
-  box-shadow: none;
-}
-
-.badge-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.badge-title-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
 }
 
 .badge-name {
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.25;
   color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .badge-card.is-locked .badge-name {
@@ -2608,53 +2695,82 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   border-radius: var(--radius-pill);
   background: var(--series-bg);
   color: var(--series-c);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 650;
   line-height: 15px;
-  letter-spacing: 0.01em;
 }
 
-.badge-chev {
-  flex-shrink: 0;
+.badge-pips {
   margin-inline-start: auto;
-  width: 12px;
-  height: 12px;
-  color: var(--color-text-tertiary);
-  opacity: 0.65;
-  transition-property: transform, opacity;
-  transition-duration: 150ms;
-  transition-timing-function: var(--ease-mac);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
-.badge-card:hover .badge-chev,
-.badge-card.is-expanded .badge-chev {
-  opacity: 1;
+.badge-pip {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
 }
 
-.badge-card.is-expanded .badge-chev {
-  transform: rotate(180deg);
+.badge-pip.on {
+  background: var(--series-c);
+}
+
+.badge-single-check {
+  margin-inline-start: auto;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--series-c);
+  background: var(--series-bg);
+}
+
+.badge-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.badge-val {
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--color-text-primary);
 }
 
 .badge-desc {
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 1.3;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.badge-card.is-locked .badge-desc {
+  margin-top: 6px;
+  color: var(--color-text-tertiary);
+}
+
 .badge-foot {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 22px;
-  justify-content: flex-end;
+  gap: 5px;
 }
 
 .badge-bar {
   height: 3px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--color-bg-track);
   overflow: hidden;
 }
@@ -2662,43 +2778,60 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 .badge-bar-fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--series-c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--series-c) 65%, transparent), var(--series-c));
   transition-property: width;
   transition-duration: 240ms;
   transition-timing-function: var(--ease-mac);
 }
 
+.badge-card.is-max .badge-bar-fill {
+  opacity: 0.72;
+}
+
 .badge-card.is-locked .badge-bar-fill {
   background: var(--color-text-tertiary);
-  opacity: 0.55;
+  opacity: 0.6;
+}
+
+.badge-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.25;
 }
 
 .badge-hint {
-  font-size: 10.5px;
-  line-height: 1.25;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.badge-status-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10.5px;
+.badge-pct {
+  flex-shrink: 0;
   font-weight: 600;
-  line-height: 1.25;
+  color: var(--series-c);
+}
+
+.badge-card.is-locked .badge-pct {
+  color: var(--color-text-secondary);
+}
+
+.badge-status-tag {
+  font-weight: 600;
   color: var(--series-c);
 }
 
 .badge-tiers {
-  padding: 8px 10px 9px;
-  border-top: 0.5px solid var(--color-separator);
-  background: color-mix(in srgb, var(--color-bg-sunken) 55%, transparent);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px 20px;
+  position: relative;
+  z-index: 1;
+  padding: 10px 12px 11px;
+  border-top: 0.75px solid var(--color-separator);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2716,38 +2849,60 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  padding-bottom: 3px;
-  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+}
+
+.badge-tier-rail {
+  display: grid;
+  grid-template-columns: repeat(var(--tier-cols, 4), minmax(0, 1fr));
+  gap: 7px;
 }
 
 .badge-tier-row {
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: var(--badge-card-bg);
+  box-shadow: inset 0 0 0 1px var(--color-separator);
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--color-text-tertiary);
+  flex-direction: column;
+  gap: 4px;
 }
 
 .badge-tier-row.achieved {
-  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--series-c) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c) 18%, transparent);
+}
+
+.badge-tier-row.current {
+  background: color-mix(in srgb, var(--series-c) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--series-c) 42%, transparent);
+}
+
+.badge-tier-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .badge-tier-mark {
   width: 13px;
   height: 13px;
+  border-radius: 999px;
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-tertiary);
+  display: grid;
+  place-items: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  border: 1.4px solid color-mix(in srgb, var(--color-text-primary) 18%, transparent);
 }
 
-.badge-tier-row.achieved .badge-tier-mark {
-  color: var(--series-c);
+.badge-tier-row.achieved .badge-tier-mark,
+.badge-tier-row.current .badge-tier-mark {
+  border-color: transparent;
+  background: var(--series-c);
+  color: #fff;
 }
 
 .badge-tier-name {
@@ -2755,32 +2910,40 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 11px;
   font-weight: 500;
+  color: var(--color-text-secondary);
 }
 
+.badge-tier-row.achieved .badge-tier-name,
 .badge-tier-row.current .badge-tier-name {
-  font-weight: 650;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.badge-tier-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .badge-tier-cur {
   flex-shrink: 0;
-  font-size: 9.5px;
-  font-weight: 600;
-  padding: 0 4px;
-  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 650;
+  padding: 0.5px 4.5px;
+  border-radius: 4px;
   background: var(--series-bg);
   color: var(--series-c);
 }
 
 .badge-tier-req {
-  margin-inline-start: auto;
-  flex-shrink: 0;
-  font-size: 10.5px;
-  color: var(--color-text-tertiary);
-}
-
-.badge-tier-row.achieved .badge-tier-req {
+  font-size: 10px;
   color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Peak Days */
@@ -5621,7 +5784,68 @@ function renderDashWrapped() {
   const maxWeekdayVal = Math.max(...d.weekdays.map(w => w.value), 1);
   const totalWeekdayVal = d.weekdays.reduce((s, w) => s + w.value, 0) || 1;
 
-  pane.innerHTML = `
+    const unlockedBadges = sortedBadges.filter(b => b.unlocked);
+    const lockedBadges = sortedBadges.filter(b => !b.unlocked);
+    const wallPct = Math.round((unlockedCount / Math.max(1, sortedBadges.length)) * 100);
+    const renderBadgeCard = b => {
+      const open = state.expandedBadgeId === b.id;
+      const styleVars = `--series-c:var(--badge-${b.color});--series-bg:var(--badge-${b.color}-bg);`;
+      const pipsHTML = !b.unlocked ? ''
+        : b.single ? '<span class="badge-single-check">✓</span>'
+        : `<span class="badge-pips">${b.tierRows.map(tr => `<span class="badge-pip${tr.achieved ? ' on' : ''}"></span>`).join('')}</span>`;
+      const footHTML = b.maxed
+        ? `<div class="badge-foot">
+             <div class="badge-bar"><div class="badge-bar-fill" style="width:100%;"></div></div>
+             <div class="badge-foot-row"><span class="badge-status-tag">${b.single ? '已达成' : '已满级'}</span><span class="badge-status-tag">${b.single ? '✓' : 'MAX'}</span></div>
+           </div>`
+        : `<div class="badge-foot">
+             <div class="badge-bar"><div class="badge-bar-fill" style="width:${b.pct.toFixed(1)}%;"></div></div>
+             <div class="badge-foot-row"><span class="badge-hint tabular" title="${escHTML(b.nextHint)}">${escHTML(b.nextHint)}</span>${b.pct > 0 ? `<span class="badge-pct tabular">${Math.round(b.pct)}%</span>` : ''}</div>
+           </div>`;
+      return `
+        <div class="badge-card ${b.unlocked ? '' : 'is-locked'} ${b.maxed ? 'is-max' : ''} ${open ? 'is-expanded' : ''}" style="${styleVars}">
+          ${b.unlocked ? `<div class="badge-watermark" aria-hidden="true">${BADGE_ICONS[b.icon]}</div>` : ''}
+          <button type="button" class="badge-card-hit" data-badge-id="${b.id}" aria-expanded="${open}">
+            <div>
+              <div class="badge-top">
+                <span class="badge-orb">${BADGE_ICONS[b.icon]}</span>
+                <span class="badge-name" title="${escHTML(b.displayName)}">${escHTML(b.displayName)}</span>
+                ${b.isNew && b.unlocked ? '<span class="badge-new">新</span>' : ''}
+                ${pipsHTML}
+              </div>
+              ${b.unlocked
+                ? `<div class="badge-metric"><span class="badge-val tabular">${escHTML(b.currentLabel)}</span></div>`
+                : `<div class="badge-desc tabular" title="${escHTML(b.displayDesc)}">${escHTML(b.displayDesc)}</div>`}
+            </div>
+            ${footHTML}
+          </button>
+          ${open ? `
+            <div class="badge-tiers">
+              <div class="badge-tiers-meta tabular">
+                <span>${escHTML(b.series)}</span>
+                <span>${escHTML(b.currentLabel)}</span>
+              </div>
+              <div class="badge-tier-rail" style="--tier-cols:${Math.min(b.tierRows.length, 5)}">
+                ${b.tierRows.map(tr => `
+                  <div class="badge-tier-row ${tr.achieved ? 'achieved' : ''} ${tr.current ? 'current' : ''}">
+                    <div class="badge-tier-top">
+                      <span class="badge-tier-name">${escHTML(tr.name)}</span>
+                      <span class="badge-tier-mark">${tr.achieved ? '✓' : ''}</span>
+                    </div>
+                    <div class="badge-tier-bot">
+                      <span class="badge-tier-req tabular">${escHTML(tr.reqLabel)}</span>
+                      ${tr.current && !b.single ? '<span class="badge-tier-cur">当前</span>' : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    };
+
+    pane.innerHTML = `
     <div class="kpi-grid">
       <div class="kpi-card">
         <span class="kpi-label">累计 Token</span>
@@ -5645,59 +5869,26 @@ function renderDashWrapped() {
       </div>
     </div>
 
-    <div class="section-card">
-      <div class="section-head">
-        <span class="section-title">勋章</span>
-        <span class="section-meta tabular">已解锁 ${unlockedCount} / ${sortedBadges.length}</span>
-      </div>
-      <div class="badge-grid-wrap">
-        <div class="badge-grid">
-          ${sortedBadges.map(b => {
-            const open = state.expandedBadgeId === b.id;
-            const styleVars = `--series-c:var(--badge-${b.color});--series-bg:var(--badge-${b.color}-bg);`;
-            const footHTML = b.maxed
-              ? `<div class="badge-foot"><span class="badge-status-tag">${b.single ? '已达成' : '已满级'}</span></div>`
-              : `<div class="badge-foot">
-                   <div class="badge-bar"><div class="badge-bar-fill" style="width:${b.pct.toFixed(1)}%;"></div></div>
-                   <span class="badge-hint tabular" title="${escHTML(b.nextHint)}">${escHTML(b.nextHint)}</span>
-                 </div>`;
-            return `
-              <div class="badge-card ${b.unlocked ? '' : 'is-locked'} ${open ? 'is-expanded' : ''}" style="${styleVars}">
-                <button type="button" class="badge-card-hit" data-badge-id="${b.id}" aria-expanded="${open}">
-                  <div class="badge-top">
-                    <span class="badge-orb">${BADGE_ICONS[b.icon]}</span>
-                    <div class="badge-info">
-                      <div class="badge-title-row">
-                        <span class="badge-name" title="${escHTML(b.displayName)}">${escHTML(b.displayName)}</span>
-                        ${b.isNew && b.unlocked ? '<span class="badge-new">新</span>' : ''}
-                        ${chevSvg}
-                      </div>
-                      <span class="badge-desc tabular" title="${escHTML(b.displayDesc)}">${escHTML(b.displayDesc)}</span>
-                    </div>
-                  </div>
-                  ${footHTML}
-                </button>
-                ${open ? `
-                  <div class="badge-tiers">
-                    <div class="badge-tiers-meta tabular">
-                      <span>${escHTML(b.series)}</span>
-                      <span>${escHTML(b.currentLabel)}</span>
-                    </div>
-                    ${b.tierRows.map(tr => `
-                      <div class="badge-tier-row ${tr.achieved ? 'achieved' : ''} ${tr.current ? 'current' : ''}">
-                        <span class="badge-tier-mark">${tr.achieved ? checkSvg : dotSvg}</span>
-                        <span class="badge-tier-name">${escHTML(tr.name)}</span>
-                        ${tr.current && !b.single ? '<span class="badge-tier-cur">当前</span>' : ''}
-                        <span class="badge-tier-req tabular">${escHTML(tr.reqLabel)}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
+    <div class="badge-grid-wrap">
+      <div class="badge-wall-head">
+        <div class="badge-wall-title-group">
+          <span class="section-title">勋章</span>
+          <span class="badge-wall-count tabular">${unlockedCount} / ${sortedBadges.length}</span>
+        </div>
+        <div class="badge-wall-progress">
+          <div class="badge-wall-bar"><div class="badge-wall-fill" style="width:${wallPct}%"></div></div>
+          <span class="section-meta tabular">${wallPct}%</span>
         </div>
       </div>
+      <div class="badge-grid">
+        ${unlockedBadges.map(renderBadgeCard).join('')}
+      </div>
+      ${lockedBadges.length ? `
+        <div class="badge-locked-divider">待解锁 · ${lockedBadges.length}</div>
+        <div class="badge-grid">
+          ${lockedBadges.map(renderBadgeCard).join('')}
+        </div>
+      ` : ''}
     </div>
 
     <div class="section-card">

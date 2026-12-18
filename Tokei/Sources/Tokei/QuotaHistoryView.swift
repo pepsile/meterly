@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import SwiftUI
 
@@ -571,7 +572,7 @@ struct QuotaHistoryView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
                 toolChips
-                Spacer(minLength: 10)
+                Spacer(minLength: 8)
                 rangeControls
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -619,14 +620,9 @@ struct QuotaHistoryView: View {
     }
 
     private var rangeControls: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if tool == .antigravity {
-                Picker("Antigravity", selection: $antigravityWindow) {
-                    ForEach(AntigravityHistoryWindow.allCases) { window in Text(L(window.title)).tag(window) }
-                }
-                .labelsHidden()
-                .controlSize(.small)
-                .fixedSize()
+                AntigravityWindowPicker(selection: $antigravityWindow, palette: palette)
             }
             SegmentedTabs(selection: $span, items: availableSpans, style: .wide, title: \.label)
                 .accessibilityLabel(L("时间范围"))
@@ -1141,4 +1137,85 @@ private struct QuotaHistoryChart: View {
         formatter.dateFormat = "HH:mm"
         return formatter
     }()
+}
+
+/// Compact 32pt menu button sized to the selected Antigravity window rather than
+/// NSPopUpButton's widest menu item, keeping the quota toolbar on one row.
+private struct AntigravityWindowPicker: View {
+    @Binding var selection: AntigravityHistoryWindow
+    let palette: PopoverPalette
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9)
+        let title = L(selection.title)
+        HStack(spacing: 5) {
+            Text(title)
+                .font(.system(size: Theme.fontSize(12), weight: .medium))
+                .foregroundStyle(palette.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: Theme.fontSize(8.5), weight: .semibold))
+                .foregroundStyle(palette.secondary)
+                .fixedSize()
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(palette.sunken, in: shape)
+        .overlay { shape.strokeBorder(palette.rule, lineWidth: 0.75) }
+        .frame(maxWidth: 132)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityHidden(true)
+        .overlay {
+            AntigravityWindowMenuButton(selection: selection) { selection = $0 }
+        }
+    }
+}
+
+private struct AntigravityWindowMenuButton: NSViewRepresentable {
+    let selection: AntigravityHistoryWindow
+    let select: (AntigravityHistoryWindow) -> Void
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(title: "", target: context.coordinator, action: #selector(Coordinator.open(_:)))
+        button.isBordered = false
+        button.setAccessibilityRole(.popUpButton)
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.button = self
+        let title = L(selection.title)
+        button.setAccessibilityLabel("Antigravity")
+        button.setAccessibilityValue(title)
+        button.toolTip = title
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(button: self) }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var button: AntigravityWindowMenuButton
+
+        init(button: AntigravityWindowMenuButton) { self.button = button }
+
+        @objc func open(_ anchor: NSButton) {
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            for window in AntigravityHistoryWindow.allCases {
+                let item = NSMenuItem(title: L(window.title), action: #selector(pick(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = window
+                item.state = window == button.selection ? .on : .off
+                menu.addItem(item)
+            }
+            let y = anchor.isFlipped ? anchor.bounds.maxY + 4 : anchor.bounds.minY - 4
+            menu.popUp(positioning: nil, at: NSPoint(x: anchor.bounds.minX, y: y), in: anchor)
+        }
+
+        @objc private func pick(_ item: NSMenuItem) {
+            guard let window = item.representedObject as? AntigravityHistoryWindow else { return }
+            button.select(window)
+        }
+    }
 }
