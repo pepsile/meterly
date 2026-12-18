@@ -10911,13 +10911,20 @@ def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False,
     return True
 
 
+def _quota_anchor_keys():
+    """All anchor keys accepted in local and synced quota_cycles tables."""
+    keys = {tool for tool, _key in _QUOTA_TOOLS}
+    keys.update(key for key, _title, _window in _antigravity_cycle_windows())
+    return keys
+
+
 def _merge_quota_anchors(anchors, incoming):
     """把 peer 快照里的锚点并进内存表 —— 只为渲染,不回写自己的账。
 
     周期边界只有亲眼观测到的那台机器知道,所以谁看到都算数。抖动对齐交给
     _record_quota_anchor:同一个窗口在两台机器上读出的 reset 差几秒也能并成一条。
     """
-    known = {tool for tool, _key in _QUOTA_TOOLS}
+    known = _quota_anchor_keys()
     for tool, rows in (incoming or {}).items():
         if tool not in known or not isinstance(rows, list):
             continue
@@ -11226,8 +11233,7 @@ def _quota_cycle_specs(payload, devices, peer_anchors, now):
             dirty |= _record_quota_anchor(anchors, key, reset, used, now, window=window)
     # 先切套餐变更，再拿去当边界：否则 peer 合并和峰值回补看到的还是没切开的旧锚点。
     dirty |= _split_quota_plan_changes(anchors, now)
-    supported = {tool for tool, _key in _QUOTA_TOOLS}
-    supported.update(key for key, _title, _window in _antigravity_cycle_windows())
+    supported = _quota_anchor_keys()
     boundaries = {tool: [dict(row) for row in rows if isinstance(row, dict)]
                   for tool, rows in anchors.items() if tool in supported and isinstance(rows, list)}
     for incoming in peer_anchors:

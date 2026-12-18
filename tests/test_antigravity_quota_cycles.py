@@ -183,6 +183,80 @@ class AntigravityQuotaCycleTests(unittest.TestCase):
         self.assertEqual(cycles["antigravity-gemini-weekly"]["tokens"], 0)
         self.assertEqual(cycles["antigravity-gemini-weekly"]["devices"], {})
 
+    def test_peer_antigravity_anchors_supply_current_and_past_cycles_without_local_write(self):
+        # A device relying on peer Antigravity readings does not persist them
+        # locally, so peer _quota_anchors must merge in memory to render both
+        # the active cycle card and recent completed cycles.
+        current_reset = self.now + 6 * 86400 + 23 * 3600
+        previous_reset = self.now - 3600
+        older_reset = previous_reset - 7 * 86400
+        # Local anchor stopped at an older cycle, matching a machine that no
+        # longer queries Antigravity directly.
+        Path(USAGE._QUOTA_ANCHOR_FILE).write_text(json.dumps({
+            "anchors": {
+                "antigravity-gemini-weekly": [
+                    {"reset": older_reset, "first_seen": older_reset - 86400,
+                     "last_seen": older_reset - 60, "max_used": 33.0,
+                     "window": "week", "confirmed_reset": True},
+                ]
+            }
+        }), encoding="utf-8")
+        peer_anchors = {
+            "antigravity-gemini-weekly": [
+                {"reset": older_reset, "first_seen": older_reset - 86400,
+                 "last_seen": older_reset - 10, "max_used": 36.0,
+                 "window": "week", "confirmed_reset": True},
+                {"reset": previous_reset, "first_seen": older_reset + 60,
+                 "last_seen": previous_reset - 10, "max_used": 98.5,
+                 "window": "week", "confirmed_reset": True},
+                {"reset": current_reset, "first_seen": previous_reset + 60,
+                 "last_seen": self.now - 30, "max_used": 0.7,
+                 "window": "week", "confirmed_reset": True},
+            ],
+            "antigravity-3p-weekly": [
+                {"reset": current_reset, "first_seen": previous_reset + 60,
+                 "last_seen": self.now - 30, "max_used": 20.0,
+                 "window": "week", "confirmed_reset": True},
+            ],
+            "unknown-provider-weekly": [
+                {"reset": current_reset, "max_used": 50.0, "window": "week"},
+            ],
+        }
+        peer = self.peer_snapshot([self.event("remote-current", 300),
+                                   self.event("remote-prev", 500, offset=-7200)])
+        peer_payload = self.payload()
+        peer_payload["antigravity"]["source"] = "peer"
+        devices = [(USAGE._QUOTA_SELF_DEVICE, {}, None, {}), ("Mac mini", {}, peer, {})]
+        with mock.patch.object(USAGE, "_quota_detail_inputs", return_value=(peer_payload, {})), \
+             mock.patch.object(USAGE, "_quota_device_ledgers", return_value=(devices, [peer_anchors])), \
+             mock.patch.object(USAGE, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromtimestamp(self.now, timezone.utc)
+            result = USAGE.build_quota_detail()
+
+        gemini_cycles = [c for c in result["cycles"]
+                         if c["tool"] == "antigravity" and c["window_id"] == "antigravity-gemini-weekly"]
+        self.assertEqual(len(gemini_cycles), 3)
+        current, previous, older = gemini_cycles
+        self.assertTrue(current["current"])
+        self.assertEqual(current["used_pct"], 10.0)
+        self.assertTrue(current["projection_available"])
+        self.assertEqual(current["tokens"], 325)
+        self.assertEqual(current["devices"], {"Mac mini": 325})
+        self.assertFalse(previous["current"])
+        self.assertEqual(previous["used_pct"], 98.5)
+        self.assertEqual(previous["tokens"], 525)
+        self.assertEqual(older["used_pct"], 36.0)
+        third_party = [c for c in result["cycles"]
+                       if c["tool"] == "antigravity" and c["window_id"] == "antigravity-3p-weekly"]
+        self.assertEqual(len(third_party), 1)
+        self.assertTrue(third_party[0]["current"])
+
+        # Peer anchors are merged for rendering only, never persisted back as local observations.
+        saved = json.loads(Path(USAGE._QUOTA_ANCHOR_FILE).read_text(encoding="utf-8"))
+        self.assertEqual([row["reset"] for row in saved["anchors"]["antigravity-gemini-weekly"]],
+                         [older_reset])
+        self.assertNotIn("unknown-provider-weekly", saved["anchors"])
+
 
 if __name__ == "__main__":
     unittest.main()

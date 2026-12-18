@@ -117,6 +117,10 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk \
 
 ## 更新日志
 
+### v1.1.10
+
+- 修复依赖同步读数的设备不显示 Antigravity 当前周期卡片和最新过往周期：合并跨设备额度锚点时补上 Antigravity 各周额度池，本机未直连 Antigravity 也能同步看到完整周期与预估。
+
 ### v1.1.9
 
 - 修复 OpenCode v2.5+ 的主面板不显示 TTFT 和输出速度：新版把消息计时写在 `session_message` 的 `firstToken` / `streamed` 字段，采集器现在会读取并换算；缓存版本升级后会补算最近数据。
