@@ -62,10 +62,15 @@ private struct QuotaHistoryFrame {
 struct QuotaHistoryView: View {
     private static let collapsedCycleLimit = 8
 
+    @AppStorage(SubscriptionQuotaPresentation.decimalKey) private var quotaDecimal = false
     @ObservedObject var history: QuotaHistoryStore
     let onLoad: () -> Void
     @ObservedObject private var detail = QuotaDetailRepository.shared
     @Binding var tool: QuotaHistoryTool
+    var claudeQuotaSource: ClaudeQuotaSource = .claudeLogin
+    var t3ClaudeInstance: T3ClaudeQuota.Instance?
+    var sharedClaudeHistoryInstanceID: String?
+    var antigravityAccountKey: String?
     var ledgerDeviceKey: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -81,8 +86,17 @@ struct QuotaHistoryView: View {
     @State private var antigravityWindow: AntigravityHistoryWindow = .geminiWeek
     @State private var expandedCycleHistory: Set<String> = []
 
+    private var showsT3Claude: Bool { tool == .claude && claudeQuotaSource == .t3Code }
+
+    private var sharedClaudeInstanceID: String? {
+        guard tool == .claude, let sharedClaudeHistoryInstanceID else { return nil }
+        if showsT3Claude && t3ClaudeInstance?.id != sharedClaudeHistoryInstanceID { return nil }
+        return sharedClaudeHistoryInstanceID
+    }
+
     private var cycles: [QuotaCycle] {
-        (detail.payload?.cycles ?? []).filter {
+        guard !showsT3Claude else { return [] }
+        return (detail.payload?.cycles ?? []).filter {
             $0.tool == cycleTool &&
                 (tool != .antigravity || $0.window_id == antigravityWindow.rawValue)
         }
@@ -105,7 +119,11 @@ struct QuotaHistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             controls
-            if let current = cycles.first(where: \.current) {
+            if showsT3Claude {
+                Text(["T3 Code", t3ClaudeInstance?.name].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: Theme.fontSize(11)))
+                    .foregroundStyle(.secondary)
+            } else if let current = cycles.first(where: \.current) {
                 quotaSurface { cycleCard(current) }
             } else if detail.payload == nil {
                 quotaSurface { cyclePlaceholder(L("正在读取额度周期…")) }
@@ -124,7 +142,9 @@ struct QuotaHistoryView: View {
                 pastCycles
                 dailyConsumptionSection(frame.daily)
                 changesSection(frame.projection)
-                if tool != .antigravity { activitySection(frame.projection) }
+                if tool != .antigravity && !showsT3Claude && sharedClaudeInstanceID == nil {
+                    activitySection(frame.projection)
+                }
             }
             footnote
         }
@@ -133,6 +153,9 @@ struct QuotaHistoryView: View {
             if !availableSpans.contains(span) { span = .day }
         }
         .onChange(of: filtersMergedLedger) { _ in
+            if !availableSpans.contains(span) { span = .day }
+        }
+        .onChange(of: showsT3Claude) { _ in
             if !availableSpans.contains(span) { span = .day }
         }
     }
@@ -260,7 +283,11 @@ struct QuotaHistoryView: View {
     }
 
     private var footnote: some View {
-        Text(span.showsDailyTokens
+        Text(sharedClaudeInstanceID != nil && !span.showsDailyTokens
+             ? L("此曲线共用 Claude 登录和已关联 T3 实例的额度记录。")
+             : showsT3Claude
+             ? L("额度曲线来自所选 T3 Claude 实例的本机快照，仅记录有效读数。")
+             : span.showsDailyTokens
              ? L("长跨度画的是每日真实 token 消耗，已合并所有设备的账本（CLI 清理旧日志也不缩水）；额度百分比快照只保留 7 天，画不了这么长。")
              : tool == .antigravity
              ? L("Antigravity 额度来自本机定时快照；不同额度窗口分别记录，缺失或过期读数会跳过。历史从开始采集后逐步积累。")
@@ -296,7 +323,7 @@ struct QuotaHistoryView: View {
                     .foregroundStyle(Color.secondary)
             }
             if let used = cycle.used_pct {
-                cycleProgress(used, tint: cycleTint(cycle.tool))
+                cycleProgress(used, cycle: cycle, tint: cycleTint(cycle.tool))
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -344,6 +371,29 @@ struct QuotaHistoryView: View {
                     }
                 }
             }
+            if let used = cycle.used_pct, cycle.projection_available != false,
+               let pace = QuotaPace(start: cycle.start, end: cycle.end, now: Int(Date().timeIntervalSince1970),
+                                    used: used, tokens: cycle.tokens, capacity: cycle.projectedTotal) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let left = pace.remaining, let daily = pace.daily {
+                        Text(L("预计剩余 %@ tokens · 每日预算 %@ tokens", Fmt.human(left), Fmt.human(daily)))
+                    }
+                    let delta = used - pace.elapsed
+                    let status = abs(delta) < 0.5 ? L("进度相当") : delta > 0 ? L("消耗超前") : L("消耗滞后")
+                    Text(L("时间 %@%% · 已用 %@%% · %@", String(format: "%.1f", pace.elapsed),
+                           String(format: "%.1f", used), status))
+                    if used >= 100 {
+                        Text(L("已用尽"))
+                    } else if let end = pace.exhaustion {
+                        Text(L("预计 %@ 用尽，早于重置", Fmt.reset(end)))
+                            .foregroundStyle(Color.orange)
+                    } else if used > 0 {
+                        Text(L("按当前用量可用到重置"))
+                    }
+                }
+                .font(.system(size: Theme.fontSize(10)))
+                .foregroundStyle(Color.secondary)
+            }
             if cycle.deviceBreakdown.count > 1 {
                 Text(cycle.deviceBreakdown
                         .map { "\(L10n.data($0.name)) \(Fmt.human($0.tokens))" }
@@ -356,7 +406,7 @@ struct QuotaHistoryView: View {
         }
     }
 
-    private func cycleProgress(_ used: Double, tint: Color) -> some View {
+    private func cycleProgress(_ used: Double, cycle: QuotaCycle, tint: Color) -> some View {
         HStack(spacing: 8) {
             GeometryReader { geometry in
                 let ratio = 1 - min(max(used, 0), 100) / 100
@@ -369,7 +419,8 @@ struct QuotaHistoryView: View {
                 }
             }
             .frame(height: 7)
-            Text(L("剩 %@%%", Int((100 - used).rounded())))
+            Text(L("剩 %@%%", SubscriptionQuotaPresentation.number(100 - used,
+                key: cycle.window_id ?? (cycle.tool + "Week"), reset: cycle.end, decimal: quotaDecimal)))
                 .font(.system(size: Theme.fontSize(10), weight: .semibold, design: .monospaced))
                 .foregroundStyle(Color.primary.opacity(0.82))
                 .lineLimit(1)
@@ -565,7 +616,7 @@ struct QuotaHistoryView: View {
     }
 
     private var availableSpans: [QuotaHistorySpan] {
-        QuotaHistorySpan.allCases.filter { !($0.showsDailyTokens && (filtersMergedLedger || tool == .antigravity)) }
+        QuotaHistorySpan.allCases.filter { !($0.showsDailyTokens && (filtersMergedLedger || tool == .antigravity || showsT3Claude)) }
     }
 
     private var controls: some View {
@@ -759,23 +810,37 @@ struct QuotaHistoryView: View {
     private func makeFrame() -> QuotaHistoryFrame {
         let now = Date()
         let start = now.addingTimeInterval(TimeInterval(-span.rawValue * 60 * 60))
+        let cutoff = Int(start.timeIntervalSince1970)
+        let sharedID = sharedClaudeInstanceID
+        let points: [QuotaHistoryPoint]
+        if let sharedID {
+            points = history.t3ClaudePoints(for: sharedID, includingClaudeLogin: true)
+        } else if showsT3Claude {
+            points = t3ClaudeInstance.map { history.t3ClaudePoints(for: $0.id) } ?? []
+        } else if tool == .antigravity {
+            points = history.antigravityPoints(for: antigravityAccountKey)
+        } else {
+            points = history.points
+        }
         return QuotaHistoryFrame(
             now: now,
             start: start,
             projection: QuotaHistoryProjection(
-                points: history.points(since: start),
+                points: points.filter { $0.timestamp >= cutoff },
                 tool: tool,
-                selectedWindow: tool == .antigravity ? antigravityWindow.title : nil
+                selectedWindow: tool == .antigravity ? antigravityWindow.title : nil,
+                breakOnMissingClaudeReadings: sharedID != nil
             ),
             latestRecovery: QuotaHistoryProjection.latestRecovery(
-                from: history.points, tool: tool,
-                selectedWindow: tool == .antigravity ? antigravityWindow.title : nil
+                from: points, tool: tool,
+                selectedWindow: tool == .antigravity ? antigravityWindow.title : nil,
+                breakOnMissingClaudeReadings: sharedID != nil
             ),
             lastReading: QuotaHistoryProjection.latestReading(
-                in: history.points, tool: tool,
+                in: points, tool: tool,
                 selectedWindow: tool == .antigravity ? antigravityWindow.title : nil
             ),
-            daily: QuotaHistoryProjection.dailyConsumption(from: history.points, tool: tool)
+            daily: QuotaHistoryProjection.dailyConsumption(from: points, tool: tool, breakOnMissingClaudeReadings: sharedID != nil)
         )
     }
 
@@ -969,12 +1034,31 @@ private struct QuotaHistoryChart: View {
 
     var body: some View {
         let recoveryIDs = Set(projection.recoveryEvents.map(\.id))
+        let domain = max(end.timeIntervalSince(start), 1)
         Chart {
+            ForEach(projection.waitingGaps) { gap in
+                let gapEnd = gap.end ?? end
+                RectangleMark(
+                    xStart: .value(L("时间"), gap.start),
+                    xEnd: .value(L("时间"), gapEnd)
+                )
+                .foregroundStyle(Color.primary.opacity(0.05))
+                .annotation(position: .overlay, alignment: .center) {
+                    // Narrow gaps keep only the band; the label would spill over the lines.
+                    if gapEnd.timeIntervalSince(gap.start) / domain >= 0.14 {
+                        Text(L("等待 T3 读数"))
+                            .font(.system(size: Theme.fontSize(9)))
+                            .foregroundStyle(Color.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
             ForEach(projection.lineData) { item in
                 if item.window == projection.windowNames.last {
                     AreaMark(
                         x: .value(L("时间"), item.timestamp),
-                        y: .value(L("剩余额度"), item.remaining)
+                        y: .value(L("剩余额度"), item.remaining),
+                        series: .value(L("额度窗口"), item.seriesID)
                     )
                     .interpolationMethod(.stepEnd)
                     .foregroundStyle((colors[item.window] ?? Theme.claude).opacity(0.12))
@@ -982,7 +1066,7 @@ private struct QuotaHistoryChart: View {
                 LineMark(
                     x: .value(L("时间"), item.timestamp),
                     y: .value(L("剩余额度"), item.remaining),
-                    series: .value(L("额度窗口"), L(item.window))
+                    series: .value(L("额度窗口"), item.seriesID)
                 )
                 .foregroundStyle(by: .value(L("额度窗口"), L(item.window)))
                 .interpolationMethod(.stepEnd)

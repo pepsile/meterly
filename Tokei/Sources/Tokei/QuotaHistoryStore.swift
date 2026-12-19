@@ -9,6 +9,19 @@ struct QuotaModelActivity: Codable, Equatable, Identifiable {
 }
 
 struct QuotaHistoryPoint: Codable, Equatable, Identifiable {
+    struct ClaudeReading: Codable, Equatable {
+        var fiveHour: Double?
+        var week: Double?
+        var fableWeek: Double?
+
+        var hasValue: Bool { fiveHour != nil || week != nil || fableWeek != nil }
+
+        func filled(from earlier: ClaudeReading) -> ClaudeReading {
+            ClaudeReading(fiveHour: fiveHour ?? earlier.fiveHour,
+                          week: week ?? earlier.week,
+                          fableWeek: fableWeek ?? earlier.fableWeek)
+        }
+    }
     var timestamp: Int
     var claudeFiveHourRemaining: Double?
     var claudeWeekRemaining: Double?
@@ -22,8 +35,15 @@ struct QuotaHistoryPoint: Codable, Equatable, Identifiable {
     var codexActivity: [QuotaModelActivity] = []
     /// Provider window IDs stay stable across display-language changes.
     var antigravityRemaining: [String: Double]?
+    var antigravityAccountKey: String?
+    var t3ClaudeReadings: [String: ClaudeReading]?
 
     var id: Int { timestamp }
+
+    var claudeReading: ClaudeReading {
+        ClaudeReading(fiveHour: claudeFiveHourRemaining, week: claudeWeekRemaining,
+                      fableWeek: claudeFableWeekRemaining)
+    }
 }
 
 struct QuotaCapture {
@@ -36,6 +56,8 @@ struct QuotaCapture {
     var claudeModelTotals: [String: Int]
     var codexModelTotals: [String: Int]
     var antigravityRemaining: [String: Double]
+    var antigravityAccountKey: String?
+    var t3ClaudeInstanceID: String?
 
     init(
         claudeFiveHourRemaining: Double? = nil,
@@ -46,7 +68,9 @@ struct QuotaCapture {
         codexWeekReset: Int? = nil,
         claudeModelTotals: [String: Int] = [:],
         codexModelTotals: [String: Int] = [:],
-        antigravityRemaining: [String: Double] = [:]
+        antigravityRemaining: [String: Double] = [:],
+        antigravityAccountKey: String? = nil,
+        t3ClaudeInstanceID: String? = nil
     ) {
         self.claudeFiveHourRemaining = claudeFiveHourRemaining
         self.claudeWeekRemaining = claudeWeekRemaining
@@ -57,6 +81,8 @@ struct QuotaCapture {
         self.claudeModelTotals = claudeModelTotals
         self.codexModelTotals = codexModelTotals
         self.antigravityRemaining = antigravityRemaining
+        self.antigravityAccountKey = antigravityAccountKey
+        self.t3ClaudeInstanceID = t3ClaudeInstanceID
     }
 }
 
@@ -90,6 +116,12 @@ final class QuotaHistoryStore: ObservableObject {
         retentionSeconds = max(24, retentionHours) * 60 * 60
         state = Self.loadState(from: fileURL)
         points = state.points.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    func antigravityPoints(for accountKey: String?) -> [QuotaHistoryPoint] {
+        // Preserve the old, anonymous series only while there is no identified history.
+        if accountKey == nil && points.contains(where: { $0.antigravityAccountKey != nil }) { return [] }
+        return points.filter { $0.antigravityRemaining != nil && $0.antigravityAccountKey == accountKey }
     }
 
     func record(_ capture: QuotaCapture, at date: Date = Date()) {
@@ -147,19 +179,28 @@ final class QuotaHistoryStore: ObservableObject {
         state.hasCodexBaseline = nextCodexBaseline.hasBaseline
         state.codexBaselineDay = nextCodexBaseline.day
 
-        let claudeWeekRemaining = normalized(capture.claudeWeekRemaining)
+        let claude = QuotaHistoryPoint.ClaudeReading(
+            fiveHour: normalized(capture.claudeFiveHourRemaining),
+            week: normalized(capture.claudeWeekRemaining),
+            fableWeek: normalized(capture.claudeFableWeekRemaining)
+        )
+        let instanceID = capture.t3ClaudeInstanceID
+        // An empty T3 reading marks a sampled minute with no available quota.
+        let t3Readings = instanceID.map { [$0: claude] }
         let codexWeekRemaining = normalized(capture.codexWeekRemaining)
         let incoming = QuotaHistoryPoint(
             timestamp: minute,
-            claudeFiveHourRemaining: normalized(capture.claudeFiveHourRemaining),
-            claudeWeekRemaining: claudeWeekRemaining,
-            claudeFableWeekRemaining: normalized(capture.claudeFableWeekRemaining),
+            claudeFiveHourRemaining: instanceID == nil ? claude.fiveHour : nil,
+            claudeWeekRemaining: instanceID == nil ? claude.week : nil,
+            claudeFableWeekRemaining: instanceID == nil ? claude.fableWeek : nil,
             codexWeekRemaining: codexWeekRemaining,
-            claudeWeekReset: claudeWeekRemaining == nil ? nil : capture.claudeWeekReset,
+            claudeWeekReset: instanceID != nil || claude.week == nil ? nil : capture.claudeWeekReset,
             codexWeekReset: codexWeekRemaining == nil ? nil : capture.codexWeekReset,
             claudeActivity: claudeActivity,
             codexActivity: codexActivity,
-            antigravityRemaining: normalizedWindows(capture.antigravityRemaining)
+            antigravityRemaining: normalizedWindows(capture.antigravityRemaining),
+            antigravityAccountKey: capture.antigravityAccountKey,
+            t3ClaudeReadings: t3Readings
         )
 
         let hasUsefulData = incoming.claudeFiveHourRemaining != nil ||
@@ -167,6 +208,7 @@ final class QuotaHistoryStore: ObservableObject {
             incoming.claudeFableWeekRemaining != nil ||
             incoming.codexWeekRemaining != nil ||
             incoming.antigravityRemaining != nil ||
+            incoming.t3ClaudeReadings != nil ||
             !incoming.claudeActivity.isEmpty ||
             !incoming.codexActivity.isEmpty
 
@@ -189,9 +231,24 @@ final class QuotaHistoryStore: ObservableObject {
         }
     }
 
-    func points(since date: Date) -> [QuotaHistoryPoint] {
-        let cutoff = Int(date.timeIntervalSince1970)
-        return points.filter { $0.timestamp >= cutoff }
+    func t3ClaudePoints(for instanceID: String, includingClaudeLogin: Bool = false) -> [QuotaHistoryPoint] {
+        points.compactMap { point in
+            let t3 = point.t3ClaudeReadings?[instanceID]
+            let reading: QuotaHistoryPoint.ClaudeReading
+            if includingClaudeLogin {
+                let login = point.claudeReading
+                guard login.hasValue || t3 != nil else { return nil }
+                reading = t3?.filled(from: login) ?? login
+            } else {
+                guard let t3, t3.hasValue else { return nil }
+                reading = t3
+            }
+            return QuotaHistoryPoint(timestamp: point.timestamp,
+                                     claudeFiveHourRemaining: reading.fiveHour,
+                                     claudeWeekRemaining: reading.week,
+                                     claudeFableWeekRemaining: reading.fableWeek,
+                                     codexWeekRemaining: nil)
+        }
     }
 
     func flushPendingWrites() {
@@ -311,8 +368,15 @@ final class QuotaHistoryStore: ObservableObject {
             merged.codexWeekReset = incoming.codexWeekReset
         }
         if let windows = incoming.antigravityRemaining {
-            merged.antigravityRemaining = (existing.antigravityRemaining ?? [:])
-                .merging(windows) { _, latest in latest }
+            let sameAccount = existing.antigravityAccountKey == incoming.antigravityAccountKey
+            merged.antigravityAccountKey = incoming.antigravityAccountKey
+            merged.antigravityRemaining = sameAccount
+                ? (existing.antigravityRemaining ?? [:]).merging(windows) { _, latest in latest }
+                : windows
+        }
+        if let readings = incoming.t3ClaudeReadings {
+            merged.t3ClaudeReadings = (existing.t3ClaudeReadings ?? [:])
+                .merging(readings) { earlier, latest in latest.filled(from: earlier) }
         }
         merged.claudeActivity = mergeActivity(existing.claudeActivity, incoming.claudeActivity)
         merged.codexActivity = mergeActivity(existing.codexActivity, incoming.codexActivity)

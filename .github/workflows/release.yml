@@ -37,7 +37,7 @@ jobs:
 
       - name: Run tests
         run: |
-          python -m pip install pytest
+          python -m pip install pytest cryptography
           python -m pytest tests -q
 
       - name: Sign and package
@@ -64,8 +64,10 @@ jobs:
           # Hosted runners only resolve `codesign --keychain` identities from the user search list.
           security list-keychains -d user -s "$TOKEI_CODESIGN_KEYCHAIN" \
             $(security list-keychains -d user | tr -d '"')
+          python -m scripts.sign_collector "$signing_dir/signing.p12" "$GITHUB_REF_NAME" > collector.json
           rm -f "$signing_dir/signing.p12"
           unset MACOS_SIGNING_P12 MACOS_SIGNING_P12_PASSWORD
+          bash scripts/windows/build-bundle.sh Meterly-Collector.zip
           Tokei/package.sh
 
       - name: Upload, verify and publish release
@@ -103,6 +105,17 @@ jobs:
             echo "GitHub's asset digest does not match the local DMG. Release left as a draft." >&2
             exit 1
           fi
+          gh release upload "$tag" collector.json usage.30s.py Meterly-Collector.zip --clobber
+          for file in collector.json usage.30s.py Meterly-Collector.zip; do
+            expected="sha256:$(shasum -a 256 "$file" | cut -d' ' -f1)"
+            for attempt in {1..5}; do
+              digest="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" |
+                jq -r --arg file "$file" '.[] | select(.name == $file) | .digest // empty')"
+              if [[ "$digest" == "$expected" ]]; then break; fi
+              sleep 2
+            done
+            [[ "$digest" == "$expected" ]] || { echo "Invalid digest for $file" >&2; exit 1; }
+          done
           # The app reads this through /releases/latest/download/, which is not subject to the
           # 60-per-hour anonymous API limit. Same shape as the API's release JSON.
           jq -n --arg tag "$tag" --arg name "$asset" --arg digest "$actual" \

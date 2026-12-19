@@ -131,15 +131,14 @@ final class DashboardRepository: ObservableObject {
 
 struct DashboardView: View {
     enum Pane: String, CaseIterable, Identifiable {
-        case summary, models, projects, heatmap, quota, wrapped
+        case summary, models, insights, quota, wrapped
 
         var id: Self { self }
         var title: String {
             switch self {
             case .summary: L("汇总")
             case .models: L("按模型")
-            case .projects: L("按项目")
-            case .heatmap: L("热力图")
+            case .insights: L("分析")
             case .quota: L("额度历史")
             case .wrapped: L("回顾")
             }
@@ -164,15 +163,12 @@ struct DashboardView: View {
     @Environment(\.colorScheme) private var scheme
     @Binding var pane: Pane
     @State private var range: RangeKey = .month
-    @State private var projectCache: [TrailProject]?
     @State private var quotaTool: QuotaHistoryTool = .claude
     @State private var filter: String?
     @State private var sorting: ModelSort = .cost
     @State private var expandedModels: Set<String> = []
-    @State private var heatRange = 2
-    @State private var selectedCell = Self.dayKey.string(from: Date())
+    var insightFixture: InsightData?
     var fixture: DashboardPayload?
-    var projectFixture: [TrailProject]?
 
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
     private var scope: DeviceScope { store.effectiveDeviceScope }
@@ -186,6 +182,7 @@ struct DashboardView: View {
             .values.sorted { $0.date < $1.date }
     }
 
+    @AppStorage(SubscriptionQuotaPresentation.decimalKey) private var quotaDecimal = false
     var body: some View {
         VStack(spacing: 12) {
             if pane == .summary || pane == .models {
@@ -220,13 +217,13 @@ struct DashboardView: View {
             summaryPane
         case .models:
             modelSection
-        case .projects:
-            ProjectTrailView(cached: $projectCache, peers: store.scopedPeers, includesLocal: scope.includesLocal,
-                             fixture: projectFixture)
-        case .heatmap:
-            heatmapSection
+        case .insights:
+            InsightsView(store: store, fixture: insightFixture)
         case .quota:
             QuotaHistoryView(history: store.quotaHistory, onLoad: store.loadQuotaDetail, tool: $quotaTool,
+                             claudeQuotaSource: store.claudeQuotaSource, t3ClaudeInstance: store.t3ClaudeInstance,
+                             sharedClaudeHistoryInstanceID: store.sharedClaudeHistoryInstanceID,
+                             antigravityAccountKey: store.usage?.antigravity.account_key,
                              ledgerDeviceKey: store.scopedLedgerDeviceKey)
         case .wrapped:
             wrappedSection
@@ -234,7 +231,7 @@ struct DashboardView: View {
     }
 
     private func loadDashboard() {
-        if scope.includesLocal && fixture == nil && (pane == .summary || pane == .heatmap || pane == .wrapped) {
+        if scope.includesLocal && fixture == nil && (pane == .summary || pane == .wrapped) {
             repository.load(.all)
         }
     }
@@ -287,15 +284,8 @@ struct DashboardView: View {
                 .sorted { ($0.tokens ?? 0) > ($1.tokens ?? 0) }
         } ?? []
         let total = UsageSummaryBuilder.totals(for: lines)
-        // Not named `performance`: Xcode 26.6's Swift rejects a local that shadows the method it calls.
-        let overallPerf = lines.compactMap { performance(for: $0.id)?.overall }
-            .reduce(nil as PerfModelStat?) { total, value in total.map { $0.merged(with: value) } ?? value }
-        let cacheSamples = lines.compactMap { line in
-            line.hit.map { (value: $0, input: (line.input ?? 0) + (line.cacheRead ?? 0) + (line.cacheWrite ?? 0)) }
-        }
-        let denominator = cacheSamples.reduce(0) { $0 + $1.input }
-        let hit = denominator > 0
-            ? cacheSamples.reduce(0.0) { $0 + $1.value * Double($1.input) } / Double(denominator) : nil
+        let overallPerf = UsageSummaryBuilder.combinedPerformance(lines.compactMap { performance(for: $0.id) })
+        let hit = UsageSummaryBuilder.cacheHit(lines)
         let streak = Set(daily.filter { $0.tokens > 0 }.map(\.date))
         let activity = activityCaption(streak)
         return VStack(alignment: .leading, spacing: 12) {
@@ -356,7 +346,7 @@ struct DashboardView: View {
         let antigravity: [MenuBarQuotaSource] = [.antigravityGemini5h, .antigravityClaudeGPT5h,
                                                .antigravityClaudeGPTWeek, .antigravityGeminiWeek, .antigravityArgonWeek]
         let showFirst = (claude + codex).contains { $0.reading(in: usage).value != nil }
-            || usage.codex.reserveQuota?.usedPercent != nil
+            || usage.codex.reserveQuota?.usedPercent != nil || store.claudeQuotaSource == .t3Code
         let showAntigravity = antigravity.contains { $0.reading(in: usage).value != nil }
         if showFirst || showAntigravity {
             VStack(alignment: .leading, spacing: 8) {
@@ -384,7 +374,8 @@ struct DashboardView: View {
         _ tool: QuotaHistoryTool, sources: [MenuBarQuotaSource], usage: Usage, reserve: CodexReserveQuota? = nil
     ) -> some View {
         let active = sources.filter { $0.reading(in: usage).value != nil }
-        if !active.isEmpty || reserve?.usedPercent != nil {
+        let waiting = tool == .claude && store.claudeQuotaSource == .t3Code && active.isEmpty
+        if !active.isEmpty || reserve?.usedPercent != nil || waiting {
             HStack(spacing: 10) {
                 Button {
                     quotaTool = tool
@@ -398,16 +389,21 @@ struct DashboardView: View {
                     .fixedSize()
                 }
                 .buttonStyle(.plain)
+                if waiting {
+                    Text(store.t3ClaudeStatus)
+                        .font(.system(size: Theme.fontSize(10)))
+                        .foregroundStyle(palette.secondary)
+                }
                 ForEach(active) { source in
                     let reading = source.reading(in: usage)
                     if let used = reading.value {
-                        quotaCell(source.shortLabel, used: used, stale: reading.stale == true,
+                        quotaCell(source.shortLabel, key: source.antigravityWindowID ?? source.id, used: used, stale: reading.stale == true,
                                   reset: source.reset(in: usage), tint: source.themeColor)
                             .help(source.label)
                     }
                 }
                 if let reserve, let used = reserve.usedPercent {
-                    quotaCell("Reserve", used: used, stale: reserve.stale == true,
+                    quotaCell("Reserve", key: "reserve", used: used, stale: reserve.stale == true,
                               reset: reserve.resetsAt, tint: Theme.codex)
                         .help("Luna Reserve")
                 }
@@ -415,7 +411,7 @@ struct DashboardView: View {
         }
     }
 
-    private func quotaCell(_ label: String, used: Double, stale: Bool, reset: Int?, tint: Color) -> some View {
+    private func quotaCell(_ label: String, key: String, used: Double, stale: Bool, reset: Int?, tint: Color) -> some View {
         let didReset = SubscriptionQuotaPresentation.hasResetSinceReading(stale: stale, reset: reset)
         let remaining = max(0, min(100, 100 - used))
         let fill: Color = stale ? palette.tertiary : remaining <= 15 ? .red : tint
@@ -423,7 +419,7 @@ struct DashboardView: View {
             HStack(spacing: 3) {
                 Text(label).foregroundStyle(palette.secondary).lineLimit(1)
                 Spacer(minLength: 0)
-                Text(didReset ? "—" : percent(remaining)).fontWeight(.semibold).fixedSize()
+                Text(didReset ? "—" : SubscriptionQuotaPresentation.number(remaining, key: key, reset: reset, decimal: quotaDecimal) + "%").fontWeight(.semibold).fixedSize()
             }
             .font(.system(size: Theme.fontSize(10)))
             meter(didReset ? 0 : remaining / 100, tint: fill)
@@ -701,191 +697,6 @@ struct DashboardView: View {
             .help(value)
     }
 
-    // MARK: Heatmap
-
-    private var heatmapSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    sectionTitle(L("活跃热力图"))
-                    Spacer()
-                    Picker(L("时间范围"), selection: $heatRange) {
-                        Text(L("周")).tag(0)
-                        Text(L("月")).tag(1)
-                        Text(L("年")).tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .controlSize(.small)
-                    .fixedSize()
-                }
-                if payload == nil {
-                    dashboardPlaceholder
-                } else if heatRange == 0 {
-                    heatmapWeek
-                } else {
-                    heatmapGrid
-                    HStack(spacing: 3) {
-                        Spacer()
-                        Text(L("少"))
-                        ForEach(0..<5) { level in
-                            RoundedRectangle(cornerRadius: 2).fill(palette.heat(level)).frame(width: 12, height: 12)
-                        }
-                        Text(L("多"))
-                    }
-                    .font(.system(size: Theme.fontSize(10)))
-                    .foregroundStyle(palette.tertiary)
-                }
-            }
-            .padding(15)
-            .modifier(InsetSurface())
-            if let day = daily.first(where: { $0.date == selectedCell }) {
-                heatDetail(day)
-            }
-        }
-    }
-
-    private var heatmapWeek: some View {
-        let latest = recentDays(7)
-        let entries = Dictionary(uniqueKeysWithValues: daily.map { ($0.date, $0) })
-        let maximum = max(1, latest.compactMap { entries[$0]?.tokens }.max() ?? 0)
-        return VStack(spacing: 6) {
-            ForEach(latest, id: \.self) { date in
-                let day = entries[date]
-                Button { selectedCell = selectedCell == date ? "" : date } label: {
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(heatColor(tokens: day?.tokens ?? 0, maximum: maximum))
-                            .frame(width: 16, height: 16)
-                        Text(date).font(.system(size: Theme.fontSize(11), design: .monospaced))
-                        Spacer()
-                        Text(day.map { Fmt.human($0.tokens) } ?? "—").foregroundStyle(palette.tertiary)
-                        Text(day.map { nativeMoney($0.total, $0.cost_cny) } ?? "—")
-                            .fontWeight(.semibold)
-                            .frame(minWidth: 70, alignment: .trailing)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(selectedCell == date ? palette.selection : palette.sunken,
-                                in: RoundedRectangle(cornerRadius: 8))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedCell == date ? .isSelected : [])
-            }
-        }
-    }
-
-    private var heatmapGrid: some View {
-        let calendar = Calendar.current
-        let datesInRange = recentDays(heatRange == 1 ? 35 : 371)
-        let dates = daily.first.map { first in datesInRange.filter { $0 >= first.date } } ?? datesInRange
-        let firstDate = dates.first.flatMap(Self.dayKey.date) ?? Date()
-        let cellSize: CGFloat = heatRange == 1 ? 24 : 12
-        let spacing: CGFloat = heatRange == 1 ? 4 : 3
-        let leading = (calendar.component(.weekday, from: firstDate) + 5) % 7
-        let columns = (dates.count + leading + 6) / 7
-        let byDate = Dictionary(uniqueKeysWithValues: daily.map { ($0.date, $0.tokens) })
-        let maxTokens = max(1, dates.compactMap { byDate[$0] }.max() ?? 0)
-        return HStack(alignment: .top, spacing: 4) {
-            VStack(spacing: spacing) {
-                ForEach(Fmt.weekdayLabels.indices, id: \.self) { index in
-                    Text(Fmt.weekdayLabels[index])
-                        .font(.system(size: Theme.fontSize(8.5)))
-                        .foregroundStyle(palette.tertiary)
-                        .frame(height: cellSize)
-                }
-            }
-            ScrollViewReader { scroll in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: spacing) {
-                        ForEach(0..<columns, id: \.self) { column in
-                            VStack(spacing: spacing) {
-                                ForEach(0..<7) { row in
-                                    let index = column * 7 + row - leading
-                                    if dates.indices.contains(index) {
-                                        let day = dates[index]
-                                        heatCell(day, tokens: byDate[day] ?? 0, maxTokens: maxTokens, size: cellSize)
-                                    } else {
-                                        Color.clear.frame(width: cellSize, height: cellSize)
-                                    }
-                                }
-                            }
-                            .id(column)
-                        }
-                    }
-                }
-                .task(id: heatRange) { scroll.scrollTo(columns - 1, anchor: .trailing) }
-            }
-        }
-    }
-
-    private func heatColor(tokens: Int, maximum: Int) -> Color {
-        let ratio = Double(tokens) / Double(maximum)
-        let level = tokens == 0 ? 0 : ratio < 0.22 ? 1 : ratio < 0.48 ? 2 : ratio < 0.74 ? 3 : 4
-        return palette.heat(level)
-    }
-
-    private func heatCell(_ day: String, tokens: Int, maxTokens: Int, size: CGFloat) -> some View {
-        let description = day + " · " + Fmt.human(tokens) + " tok"
-        return Button {
-            selectedCell = day == selectedCell ? "" : day
-        } label: {
-            RoundedRectangle(cornerRadius: 2.5)
-                .fill(heatColor(tokens: tokens, maximum: maxTokens))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .strokeBorder(day == selectedCell ? palette.primary : .clear, lineWidth: 1)
-                }
-                .frame(width: size, height: size)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(description)
-        .accessibilityAddTraits(day == selectedCell ? .isSelected : [])
-        .help(description)
-    }
-
-    private func heatDetail(_ day: DailyCost) -> some View {
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle(day.date)
-                Spacer()
-                Text(nativeMoney(day.total, day.cost_cny)).fontWeight(.semibold)
-                Text(Fmt.human(day.tokens) + " tok").foregroundStyle(palette.tertiary)
-            }
-            EqualHeightGrid(columns: day.gemini == nil ? 3 : 4, hSpacing: 8) {
-                heatTile("Codex", tint: toolTint("codex"), cost: day.codexCost, tokens: day.codexTokens)
-                heatTile("Claude Code", tint: toolTint("claude"), cost: day.claude, tokens: day.claudeTokens)
-                if let gemini = day.gemini {
-                    // The daily payload has Gemini cost but no separate Gemini token count.
-                    heatTile("Gemini", tint: toolTint("gemini"), cost: gemini, tokens: nil)
-                    heatTile(L("其他工具"), tint: Theme.pi,
-                             cost: max(0, day.total - day.codexCost - day.claude - gemini),
-                             tokens: nil, cny: day.cost_cny)
-                } else {
-                    heatTile(L("其他工具"), tint: Theme.pi,
-                             cost: max(0, day.total - day.codexCost - day.claude),
-                             tokens: max(0, day.tokens - day.codexTokens - day.claudeTokens), cny: day.cost_cny)
-                }
-            }
-        }
-        .padding(15)
-        .modifier(InsetSurface())
-    }
-
-    private func heatTile(_ title: String, tint: Color, cost: Double, tokens: Int?, cny: Double? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            toolLabel(title, tint: tint)
-            Text(nativeMoney(cost, cny)).fontWeight(.semibold)
-            if let tokens {
-                Text(Fmt.human(tokens)).font(.system(size: Theme.fontSize(10))).foregroundStyle(palette.tertiary)
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.sunken, in: RoundedRectangle(cornerRadius: 7))
-    }
-
     // MARK: Presentation
 
     @ViewBuilder
@@ -902,17 +713,7 @@ struct DashboardView: View {
 
     private func performance(for tool: String) -> PerfStat? {
         guard let usage = scopedUsage else { return nil }
-        switch tool {
-        case "claude": return usage.claude.ranges.get(range).perf
-        case "codex": return usage.codex.ranges.get(range).perf
-        case "codex_reserve": return usage.codex.reserveRanges?.get(range).perf
-        case "gemini": return usage.gemini.ranges.get(range).perf
-        case "zcode": return usage.zcode.ranges.get(range).perf
-        case "pi": return usage.pi.ranges.get(range).perf
-        case "deepseek_harness": return usage.deepseekHarness.ranges.get(range).perf
-        case "opencode": return usage.opencode.ranges.get(range).perf
-        default: return nil
-        }
+        return UsageSummaryBuilder.performance(for: tool, usage: usage, range: range)
     }
 
     private func toolName(_ tool: String) -> String {

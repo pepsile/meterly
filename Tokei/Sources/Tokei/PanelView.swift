@@ -8,8 +8,9 @@ struct PanelView: View {
     var scrollable = true
     @State var detailPane: DashboardView.Pane = .summary
     @State var settingsTab: SettingsView.Tab = .general
+    @State private var revealClaudeCard = false
+    var insightFixture: InsightData?
     var dashboardFixture: DashboardPayload?
-    var projectFixture: [TrailProject]?
     var preview = false
     var previewShowsDiagnostics = false
     var initiallyExpandedCodexModel: String? = nil
@@ -17,6 +18,7 @@ struct PanelView: View {
     static var initialRange: RangeKey = .today
     @State private var sel: RangeKey = PanelView.initialRange
     @State private var codexResetCardsOpen = false
+    @AppStorage(SubscriptionQuotaPresentation.decimalKey) private var quotaDecimal = false
     @State private var antigravityQuotasOpen = false
     private struct ToolCardItem: Identifiable {
         let id: String
@@ -178,14 +180,25 @@ struct PanelView: View {
         switch layout.page {
         case .cards:
             if scrollable {
-                ScrollView(.vertical) { cardsContent }
+                ScrollViewReader { reader in
+                    ScrollView(.vertical) { cardsContent }
+                        .onAppear {
+                            guard revealClaudeCard else { return }
+                            revealClaudeCard = false
+                            DispatchQueue.main.async { reader.scrollTo("claude", anchor: .top) }
+                        }
+                }
             } else {
                 cardsContent
             }
         case .detail:
-            DashboardView(store: store, pane: $detailPane, fixture: dashboardFixture, projectFixture: projectFixture)
+            DashboardView(store: store, pane: $detailPane, insightFixture: insightFixture, fixture: dashboardFixture)
         case .settings:
-            SettingsView(store: store, tab: settingsTab, preview: preview) {
+            SettingsView(store: store, tab: settingsTab, preview: preview, onViewClaude: {
+                showClaude = true
+                revealClaudeCard = scrollable
+                layout.page = .cards
+            }) {
                 diagnostics = true
             }
         }
@@ -201,11 +214,11 @@ struct PanelView: View {
             let cards = toolCards(for: usage)
             let ordered = UsageCardOrdering.sorted(cards.filter(\.active)) { $0.usage.tokens }
             VStack(spacing: 10) {
-                overviewCard(ordered)
+                overviewCard(ordered, usage: usage)
                 if !ordered.isEmpty {
                     EqualHeightGrid(columns: cardLayout.columns, hSpacing: 10, vSpacing: 10) {
                         ForEach(ordered) { item in
-                            toolCard(item, usage: usage)
+                            toolCard(item, usage: usage).id(item.id)
                         }
                     }
                 }
@@ -340,7 +353,7 @@ struct PanelView: View {
                     PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
                                   perf: claude.perf, usage: ModelUsageBreakdown(model))
                 },
-                hasQuota: showsAccountQuotas && (u.claude.q5 != nil || u.claude.q7 != nil || u.claude.qf != nil),
+                hasQuota: showsAccountQuotas && (store.claudeQuotaSource == .t3Code || u.claude.q5 != nil || u.claude.q7 != nil || u.claude.qf != nil),
                 logo: .claude))
         }
         if showCodex {
@@ -409,22 +422,15 @@ struct PanelView: View {
         }
     }
 
-    private func overviewCard(_ cards: [ToolCardItem]) -> some View {
+    private func overviewCard(_ cards: [ToolCardItem], usage: Usage) -> some View {
         let active = cards.filter { $0.usage.tokens > 0 }
         let total = active.reduce(0) { $0 + $1.usage.tokens }
         let sessions = cards.reduce(0) { $0 + $1.usage.sessions }
-        let hit = total > 0 ? active.reduce(0.0) {
-            $0 + $1.usage.hit * Double($1.usage.tokens) / Double(total)
-        } : 0
-        let timed = active.map(\.usage).filter { ($0.perf?.n ?? 0) > 0 }
-        let avgTTFT = weightedAverage(timed.compactMap { usage in
-            usage.perf?.ttft.map { ($0, max(1, usage.sessions)) }
+        let lines = UsageSummaryBuilder.toolLines(usage: usage, range: sel, visibility: toolVisibility)
+        let hit = UsageSummaryBuilder.cacheHit(lines).map { "\(Int($0.rounded()))%" } ?? "—"
+        let combined = UsageSummaryBuilder.combinedPerformance(lines.compactMap {
+            UsageSummaryBuilder.performance(for: $0.id, usage: usage, range: sel)
         })
-        let avgSpeed = weightedAverage(timed.compactMap { usage in
-            guard let perf = usage.perf, perf.tps > 0 else { return nil }
-            return (perf.tps, max(1, usage.output))
-        })
-        let includesWait = timed.contains { ($0.perf?.en ?? 0) > 0 }
 
         return PanelCardSurface(tint: nil) {
             VStack(alignment: .leading, spacing: 10) {
@@ -434,17 +440,17 @@ struct PanelView: View {
                         .foregroundStyle(panelPrimary)
                     PanelCountBadge(count: sessions)
                     Spacer(minLength: 0)
-                    Text(L("%@ 个活跃工具 · 缓存命中 %@%%", active.count, Int(hit.rounded())))
+                    Text(L("%@ 个活跃工具 · 缓存命中 %@", active.count, hit))
                         .font(.system(size: Theme.fontSize(10.5)))
                         .monospacedDigit()
                         .foregroundStyle(panelTertiary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
-                PanelUsageHeadline(tokens: total, ttft: avgTTFT, speed: avgSpeed,
-                    includesWait: includesWait, overview: true,
-                    ttftHelp: L("各工具首字延迟中位数，按会话数加权"),
-                    speedHelp: L("各工具输出速度，按输出 Token 数加权"))
+                PanelUsageHeadline(tokens: total, ttft: combined?.ttft, speed: combined?.tps,
+                    includesWait: (combined?.en ?? 0) > 0, overview: true,
+                    ttftHelp: L("有效请求的首字延迟中位数，旧数据按样本数估算"),
+                    speedHelp: L("有效输出 Token 总数 ÷ 总耗时，旧数据按样本数估算"))
                 GeometryReader { geometry in
                     HStack(spacing: 0) {
                         ForEach(active) { card in
@@ -461,12 +467,6 @@ struct PanelView: View {
                 .frame(height: 5)
             }
         }
-    }
-
-    private func weightedAverage(_ samples: [(value: Double, weight: Int)]) -> Double? {
-        let totalWeight = samples.reduce(0) { $0 + $1.weight }
-        guard totalWeight > 0 else { return nil }
-        return samples.reduce(0) { $0 + $1.value * Double($1.weight) } / Double(totalWeight)
     }
 
     private func toolCard(_ item: ToolCardItem, usage u: Usage) -> some View {
@@ -506,6 +506,13 @@ struct PanelView: View {
                             ? L("输出 token 总数 ÷ 记录耗时；%@ 个请求中，%@ 个包含首字等待，无法还原纯生成速度", $0.n, $0.en ?? 0)
                             : L("输出 token 总数 ÷ 生成总时长，来自 %@ 个请求；拿不到首字时间的请求按整个请求的耗时算", $0.n)
                     } ?? "")
+
+                if hasUsage && perf == nil {
+                    Text(L("缺少有效计时。若使用旧快照，请更新采集器后重新同步。"))
+                        .font(.system(size: Theme.fontSize(11)))
+                        .foregroundStyle(panelTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 PanelModelTable(models: item.models, reserveModels: reserveRows, tint: item.tint,
                                 initiallyExpanded: item.id == "codex" ? initiallyExpandedCodexModel : nil)
@@ -553,26 +560,30 @@ struct PanelView: View {
         if quotaState != .unavailable {
             thinDivider
             if let q5 = c.q5 {
-                quotaRow(title: L("5h 剩余"), pct: 100 - q5, reset: c.q5_reset,
+                quotaRow(title: L("5h 剩余"), key: "claude5h", pct: 100 - q5, reset: c.q5_reset,
                          tint: Theme.claude, stale: c.q5_stale == true, dimWhenStale: false)
             }
             if let q7 = c.q7 {
-                quotaRow(title: L("周 · 全部剩余"), pct: 100 - q7, reset: c.q7_reset,
+                quotaRow(title: L("周 · 全部剩余"), key: "claudeWeek", pct: 100 - q7, reset: c.q7_reset,
                          tint: Theme.claude, stale: c.q7_stale == true, dimWhenStale: false)
-                cycleSpendRow("claude", reset: c.q7_reset)
+                if store.claudeQuotaSource == .claudeLogin { cycleSpendRow("claude", reset: c.q7_reset) }
             }
             if let qf = c.qf {
-                quotaRow(title: L("周 · Fable 剩余"), pct: 100 - qf, reset: c.qf_reset,
+                quotaRow(title: L("周 · Fable 剩余"), key: "claudeFable", pct: 100 - qf, reset: c.qf_reset,
                          tint: .orange, stale: c.qf_stale == true, dimWhenStale: false)
             }
             claudeQuotaStatus(c)
+        } else if store.claudeQuotaSource == .t3Code {
+            thinDivider
+            quotaStateNotice(title: store.t3ClaudeStatus, detail: store.t3ClaudeHint ?? "",
+                             source: t3ClaudeSourceLabel, updated: nil, tint: Theme.claude)
         } else if hasUsage {
             thinDivider
             quotaStateNotice(
                 title: L("暂未获取到额度数据"),
                 detail: claudeCLIQuotaEnabled
                     ? L("用量统计不受影响；登录态或网络恢复后会自动重试。")
-                    : L("仅使用 CLI 时，可在「隐私与额度」开启 Claude Code CLI 额度查询。"),
+                    : L("仅使用 CLI 时，可在「额度与提醒」开启 Claude Code CLI 额度查询。"),
                 source: L("Claude Code 额度缓存"),
                 updated: c.q_updated,
                 tint: Theme.claude
@@ -586,17 +597,17 @@ struct PanelView: View {
             thinDivider
         }
         if let p5 = x.p5 {
-            quotaRow(title: L("5h 剩余"), pct: 100 - p5, reset: x.r5,
+            quotaRow(title: L("5h 剩余"), key: "codex5h", pct: 100 - p5, reset: x.r5,
                      tint: Theme.codex, stale: x.p5_stale == true)
         }
         if let pw = x.pw {
-            quotaRow(title: L("周剩余"), pct: 100 - pw, reset: x.rw,
+            quotaRow(title: L("周剩余"), key: "codexWeek", pct: 100 - pw, reset: x.rw,
                      tint: Theme.codex, stale: x.pw_stale == true)
             cycleSpendRow("codex", reset: x.rw)
         }
         // Reserve 常驻:额度行跟 5h/周排在一起;按模型紧跟额度行,不跟重置卡/plan隔开。
         if let q = x.reserveQuota, let pct = q.usedPercent {
-            quotaRow(title: L("Reserve 剩余"), pct: 100 - pct, detail: L("常规额度外"),
+            quotaRow(title: L("Reserve 剩余"), key: "reserve", pct: 100 - pct, detail: L("常规额度外"),
                      reset: q.resetsAt, tint: Theme.codex, stale: q.stale == true)
         }
         if x.p5_stale == true || x.pw_stale == true || x.reserveQuota?.stale == true {
@@ -721,7 +732,7 @@ struct PanelView: View {
             if window.usage_known, let used = window.used_pct {
                 // 采集器给的窗口名、说明是中文原文，显示时才翻译。
                 quotaRow(
-                    title: L10n.data(window.title),
+                    title: L10n.data(window.title), key: window.id,
                     pct: max(0, min(100, 100 - used)),
                     detail: window.detail.map { L10n.data($0) },
                     reset: window.reset,
@@ -1004,7 +1015,7 @@ struct PanelView: View {
         Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)
     }
 
-    func quotaRow(title: String, pct: Double, detail: String? = nil, reset: Int?,
+    func quotaRow(title: String, key: String, pct: Double, detail: String? = nil, reset: Int?,
                   tint: Color, stale: Bool = false, dimWhenStale: Bool = true) -> some View {
         let low = pct <= 15 && !stale
         let dimmed = stale && dimWhenStale
@@ -1024,7 +1035,7 @@ struct PanelView: View {
                         .font(.system(size: Theme.fontSize(11), weight: .semibold))
                         .foregroundStyle(panelTertiary)
                 } else {
-                    Text(SubscriptionQuotaPresentation.remainingLabel(pct))
+                    Text(pct <= 0 ? L("已用尽") : SubscriptionQuotaPresentation.number(pct, key: key, reset: reset, decimal: quotaDecimal) + "%")
                         .font(.system(size: Theme.fontSize(12), weight: .semibold, design: .monospaced))
                         .foregroundStyle(low ? AnyShapeStyle(.red)
                                              : AnyShapeStyle(dimmed ? panelTertiary : panelPrimary))
@@ -1085,7 +1096,18 @@ struct PanelView: View {
         let hasFreshQuota = (stat.q5 != nil && stat.q5_stale != true) ||
             (stat.q7 != nil && stat.q7_stale != true) ||
             (stat.qf != nil && stat.qf_stale != true)
-        if hasFreshQuota {
+        if store.claudeQuotaSource == .t3Code {
+            HStack(spacing: 5) {
+                Image(systemName: hasFreshQuota ? "clock" : "clock.arrow.circlepath")
+                    .accessibilityHidden(true)
+                Text([t3ClaudeSourceLabel, stat.q_updated.map {
+                    hasFreshQuota ? L("更新 %@", Fmt.reset($0)) : L("上次更新 %@", Fmt.reset($0))
+                }].compactMap { $0 }.joined(separator: " · "))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
+            .foregroundStyle(panelTertiary)
+        } else if hasFreshQuota {
             HStack(spacing: 5) {
                 Image(systemName: "clock")
                     .font(.system(size: Theme.fontSize(9)))
@@ -1106,6 +1128,10 @@ struct PanelView: View {
                 updated: stat.q_updated,
                 help: L("Claude Code 或 Claude 桌面端下次读到额度时自动刷新"))
         }
+    }
+
+    private var t3ClaudeSourceLabel: String {
+        ["T3 Code", store.t3ClaudeInstance?.name].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// 读数过期时的落款。照常展示最后一次读数，这里只轻轻标一下是什么时候读到的——

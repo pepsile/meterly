@@ -8,11 +8,11 @@ output="$(cd "$(dirname -- "$output")" && pwd)/$(basename -- "$output")"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
-cp "$root/scripts/windows/install-collector.ps1" "$root/usage.30s.py" \
+cp "$root/scripts/collector_update.py" "$root/scripts/install-collector.py" "$root/scripts/windows/install-collector.ps1" "$root/usage.30s.py" \
     "$root/pricing.json" "$root/pricing_overrides.json" "$stage/"
 (
     cd "$stage"
-    zip -q bundle.zip install-collector.ps1 usage.30s.py pricing.json pricing_overrides.json
+    zip -q bundle.zip collector_update.py install-collector.py install-collector.ps1 usage.30s.py pricing.json pricing_overrides.json
 )
 mv -f "$stage/bundle.zip" "$output"
 printf '%s\n' "$output"

@@ -40,8 +40,18 @@ struct QuotaChartDatum: Identifiable {
     var remaining: Double
     var window: String
     var activity: [QuotaModelActivity]
+    var segment = 0
 
     var id: String { "\(Int(timestamp.timeIntervalSince1970)):\(window)" }
+    var seriesID: String { "\(window):\(segment)" }
+}
+
+/// A span with no linked T3 reading; `end == nil` means it is still waiting at the chart's end.
+struct QuotaWaitingGap: Identifiable, Equatable {
+    var start: Date
+    var end: Date?
+
+    var id: Date { start }
 }
 
 struct QuotaChangeEvent: Identifiable {
@@ -113,8 +123,10 @@ struct QuotaHistoryProjection {
     var recoveryEvents: [QuotaChangeEvent]
     var activityEvents: [QuotaActivityEvent]
     var hoverSamples: [QuotaHoverSample]
+    var waitingGaps: [QuotaWaitingGap]
 
-    init(points: [QuotaHistoryPoint], tool: QuotaHistoryTool, selectedWindow: String? = nil) {
+    init(points: [QuotaHistoryPoint], tool: QuotaHistoryTool, selectedWindow: String? = nil,
+         breakOnMissingClaudeReadings: Bool = false) {
         let windows = tool.windowNames.filter { selectedWindow == nil || $0 == selectedWindow }
         let points = tool == .antigravity
             ? points.filter { point in windows.contains { Self.value(for: $0, point: point, tool: tool) != nil } }
@@ -133,14 +145,30 @@ struct QuotaHistoryProjection {
         var activityEvents: [QuotaActivityEvent] = []
         var hoverSamples: [QuotaHoverSample] = []
         hoverSamples.reserveCapacity(points.count)
+        var segment = 0
+        var waitingGaps: [QuotaWaitingGap] = []
+        var lastReadingDate: Date?
+        var openGapStart: Date?
 
         for point in points {
+            let date = Date(timeIntervalSince1970: TimeInterval(point.timestamp))
+            if breakOnMissingClaudeReadings && !point.claudeReading.hasValue {
+                segment += 1
+                previousByWindow.removeAll()
+                hoverSamples.append(.init(timestamp: date, rows: [], activity: []))
+                if openGapStart == nil { openGapStart = lastReadingDate ?? date }
+                continue
+            }
+            if let start = openGapStart {
+                waitingGaps.append(.init(start: start, end: date))
+                openGapStart = nil
+            }
+            lastReadingDate = date
             let pointActivity = Self.activity(for: point, tool: tool)
             if !pointActivity.isEmpty {
                 activityEvents.append(.init(timestamp: point.timestamp, activity: pointActivity))
             }
 
-            let date = Date(timeIntervalSince1970: TimeInterval(point.timestamp))
             var hoverRows: [QuotaHoverRow] = []
             hoverRows.reserveCapacity(windows.count)
             for window in windows {
@@ -152,7 +180,8 @@ struct QuotaHistoryProjection {
                     timestamp: date,
                     remaining: remaining,
                     window: window,
-                    activity: windowActivity
+                    activity: windowActivity,
+                    segment: segment
                 )
                 seriesByWindow[window, default: []].append(datum)
                 latestValues[window] = remaining
@@ -196,15 +225,19 @@ struct QuotaHistoryProjection {
             lineData.append(contentsOf: Self.compactFlatSegments(series))
 
             var previousActivitySignature: String?
-            for datum in series {
+            for (index, datum) in series.enumerated() {
                 let signature = Self.activitySignature(datum.activity)
-                if let signature, signature != previousActivitySignature {
+                let beforeGap = index + 1 < series.count && series[index + 1].segment != datum.segment
+                let afterGap = index > 0 && series[index - 1].segment != datum.segment
+                if beforeGap || afterGap || (signature != nil && signature != previousActivitySignature) {
                     markerByID[datum.id] = datum
                 }
                 previousActivitySignature = signature
             }
         }
 
+        if let start = openGapStart { waitingGaps.append(.init(start: start, end: nil)) }
+        self.waitingGaps = waitingGaps
         self.latestValues = latestValues
         self.latestDatumIDs = latestDatumIDs
         self.lineData = lineData
@@ -227,11 +260,16 @@ struct QuotaHistoryProjection {
     static func latestRecovery(
         from points: [QuotaHistoryPoint],
         tool: QuotaHistoryTool,
-        selectedWindow: String? = nil
+        selectedWindow: String? = nil,
+        breakOnMissingClaudeReadings: Bool = false
     ) -> QuotaChangeEvent? {
         var previous: [String: (point: QuotaHistoryPoint, remaining: Double)] = [:]
         var latest: QuotaChangeEvent?
         for point in points {
+            if breakOnMissingClaudeReadings && !point.claudeReading.hasValue {
+                previous.removeAll()
+                continue
+            }
             for window in tool.windowNames where selectedWindow == nil || window == selectedWindow {
                 guard let remaining = value(for: window, point: point, tool: tool) else { continue }
                 if let prior = previous[window], isRecovery(from: prior.remaining, to: remaining) {
@@ -283,7 +321,8 @@ struct QuotaHistoryProjection {
         tool: QuotaHistoryTool,
         calendar: Calendar = .current,
         refillThreshold: Double = 10,
-        edgeTolerance: TimeInterval = 2 * 3600
+        edgeTolerance: TimeInterval = 2 * 3600,
+        breakOnMissingClaudeReadings: Bool = false
     ) -> [QuotaDailyConsumption] {
         struct Day {
             var consumed = 0.0
@@ -297,11 +336,19 @@ struct QuotaHistoryProjection {
         }
         var days: [String: [Date: Day]] = [:]
         var previous: [String: (value: Double, timestamp: Int)] = [:]
+        var interruptedWindows: Set<String> = []
         for point in points.sorted(by: { $0.timestamp < $1.timestamp }) {
             let today = dayStart(point.timestamp)
+            if breakOnMissingClaudeReadings && !point.claudeReading.hasValue {
+                interruptedWindows.formUnion(previous.keys)
+                previous.removeAll()
+                for window in interruptedWindows { days[window]?[today]?.uncertain = true }
+                continue
+            }
             for window in tool.windowNames {
                 guard let remaining = value(for: window, point: point, tool: tool) else { continue }
                 var day = days[window]?[today] ?? Day()
+                if interruptedWindows.remove(window) != nil { day.uncertain = true }
                 day.first = min(day.first, point.timestamp)
                 day.last = max(day.last, point.timestamp)
                 if let prior = previous[window] {
@@ -387,7 +434,8 @@ struct QuotaHistoryProjection {
             let previous = series[index - 1]
             let current = series[index]
             let next = series[index + 1]
-            if current.remaining != previous.remaining ||
+            if current.segment != previous.segment || current.segment != next.segment ||
+                current.remaining != previous.remaining ||
                 current.remaining != next.remaining {
                 compacted.append(current)
             }

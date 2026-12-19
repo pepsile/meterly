@@ -281,7 +281,7 @@ final class SyncManager {
                 continue
             }
             var cleaned = raw
-            for key in cleaned.keys where key.hasPrefix("_") { cleaned.removeValue(forKey: key) }
+            Usage.cleanSnapshot(&cleaned)
             let usage: Usage
             do {
                 let cleanData = try JSONSerialization.data(withJSONObject: cleaned)

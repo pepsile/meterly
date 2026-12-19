@@ -13,6 +13,8 @@ def test_bundle_contains_the_collector_and_both_pricing_files(tmp_path):
     bundle = tmp_path / "Windows collector.zip"
     subprocess.run(["bash", str(ROOT / "scripts/windows/build-bundle.sh"), str(bundle)], check=True)
     sources = {
+        "collector_update.py": ROOT / "scripts/collector_update.py",
+        "install-collector.py": ROOT / "scripts/install-collector.py",
         "install-collector.ps1": ROOT / "scripts/windows/install-collector.ps1",
         "usage.30s.py": ROOT / "usage.30s.py",
         "pricing.json": ROOT / "pricing.json",

@@ -141,8 +141,51 @@ class T3AntigravityQuotaTests(unittest.TestCase):
         quota = USAGE._peer_antigravity_quota(key, now=NOW)
         self.assertEqual((quota["device"], quota["windows"][0]["used_pct"]), ("Mac mini", 40.0))
         self.assertEqual(quota["source"], "peer")
-        # Without a local sign-in any account's freshest reading is shown.
-        self.assertEqual(USAGE._peer_antigravity_quota(None, now=NOW)["device"], "home")
+        self.assertIsNone(USAGE._peer_antigravity_quota(None, now=NOW))
+        with self.assertRaisesRegex(RuntimeError, "账号冲突"):
+            USAGE._peer_antigravity_quota(None, now=NOW, report_conflict=True)
+
+    def test_signed_out_accepts_only_one_identifiable_account(self):
+        self.token.unlink()
+        now = int(USAGE.time.time())
+        self.peer("missing", now, account=None)
+        self.assertIsNone(USAGE._peer_antigravity_quota(None, now=now))
+        self.peer("laptop", now - 5)
+        self.peer("desktop", now - 10)
+        self.peer("invalid", now, used=None, account="invalid@example.com")
+        with mock.patch.object(USAGE, "fetch_antigravity_quota", return_value={}):
+            self.assertEqual(USAGE.scan_antigravity_quota()["device"], "laptop")
+            self.peer("foreign", now, account="other@example.com")
+            with self.assertRaisesRegex(RuntimeError, "账号冲突"):
+                USAGE.scan_antigravity_quota()
+
+    def test_only_matching_peer_supplies_anchors_and_events(self):
+        key = USAGE._antigravity_account_key("me@example.com")
+        window = "antigravity-gemini-weekly"
+        snapshots = [(name, {"_ledger": {"tools": {"codex": {}}},
+                             "_antigravity_quota": {"account_key": identity},
+                             "_quota_anchors": {window: [name], "codex": [name]},
+                             "_antigravity_quota_events": {"sample": []}})
+                     for name, identity in [("mine", key), ("unknown", None), ("other", "a" * 16)]]
+        with mock.patch.object(USAGE, "_sync_peer_snapshots", return_value=snapshots), \
+             mock.patch.object(USAGE, "_load_ledger", return_value={}):
+            devices, anchors = USAGE._quota_device_ledgers(key)
+        self.assertEqual([a[window] for a in anchors if window in a], [["mine"]])
+        self.assertEqual([a["codex"] for a in anchors], [["mine"], ["unknown"], ["other"]])
+        self.assertEqual([n for n, _, snap, _ in devices if snap and "_antigravity_quota_events" in snap],
+                         ["mine"])
+
+    def test_anchor_switch_restores_only_the_selected_account(self):
+        window = "antigravity-gemini-weekly"
+        anchors = {window: ["legacy"], "codex": ["stable"]}
+        USAGE._select_antigravity_anchors(anchors, "a" * 16)
+        self.assertNotIn(window, anchors)
+        anchors[window] = ["mine"]
+        USAGE._select_antigravity_anchors(anchors, "b" * 16)
+        self.assertNotIn(window, anchors)
+        USAGE._select_antigravity_anchors(anchors, "a" * 16)
+        self.assertEqual(anchors[window], ["mine"])
+        self.assertEqual(anchors["codex"], ["stable"])
 
     def test_scan_falls_back_to_peer_and_does_not_record_its_anchors(self):
         now = int(USAGE.time.time())

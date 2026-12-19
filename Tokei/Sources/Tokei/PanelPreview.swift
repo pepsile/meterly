@@ -40,10 +40,12 @@ enum PanelPreview {
         defaults.register(defaults: ["syncEnabled": true, "deviceName": "Preview Mac",
                                      "localLastSync": Date(timeIntervalSince1970: Double(now - 30)), "sitReminderOn": true])
         let store = Store(offline: true, defaults: defaults, quotaHistoryURL: fixtures.appendingPathComponent("quota-history.json"))
-        let usage = try fixture(now: now)
+        var usage = try fixture(now: now)
+        usage.collectorVersion = String(AppVersion.releaseTag.dropFirst())
         let dashboard = dashboardFixture(now: now)
         store.localUsage = usage
         var homeUsage = usage
+        homeUsage.collectorVersion = "1.1.9"
         homeUsage.pi.ranges = .empty
         for key in RangeKey.allCases {
             homeUsage.claude.ranges.set(key, ClaudeRange(hit: 0, in: 0, out: 0, cr: 0, cw: 0, cost: 0))
@@ -91,15 +93,25 @@ enum PanelPreview {
                                   height: layout.contentSize.height)
             for pane in DashboardView.Pane.allCases {
                 let size = pane == .wrapped ? CGSize(width: wideSize.width, height: 1540) : wideSize
-                let detailLayout = pane == .wrapped ? PanelLayoutContext(contentSize: size) : layout
+                // A previous card host can still observe its layout during the next render.
+                // Isolate detail navigation so that host never starts a live dashboard load.
+                let detailLayout = PanelLayoutContext(contentSize: size)
                 detailLayout.page = .detail
                 let content = PanelView(
                     store: store, layout: detailLayout, detailPane: pane,
-                    dashboardFixture: dashboard, projectFixture: projectFixture(now: now), preview: true)
+                    insightFixture: .preview, dashboardFixture: dashboard, preview: true)
                     .defaultAppStorage(defaults)
                     .environment(\.colorScheme, scheme)
                 try renderPanel(content, size: size, scheme: scheme,
                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
+            }
+            for section in InsightsView.Section.allCases where section != .models {
+                let page = ScrollView {
+                    InsightsView(store: store, fixture: .preview, section: section)
+                        .font(.system(size: Theme.fontSize(13))).monospacedDigit().padding(14)
+                }.defaultAppStorage(defaults).environment(\.colorScheme, scheme)
+                try renderPanel(page, size: wideSize, scheme: scheme, to: output,
+                                name: "insights-\(section.rawValue)-\(name)")
             }
             // A shorter viewport makes the maintenance scroll position visible in the preview.
             let maintenanceSize = CGSize(width: wideSize.width, height: 460)
@@ -212,20 +224,6 @@ enum PanelPreview {
             }
         }
         return WrappedData(cost_cny: 618, total_cost: 12_480, hours: hours, review: counters)
-    }
-
-    private static func projectFixture(now: Int) -> [TrailProject] {
-        let today = Date(timeIntervalSince1970: Double(now))
-        return ["meterly", "sync-dashboard", "workbench", "collector", "daily-report", "dotfiles"]
-            .enumerated().map { index, name in
-                let day = Calendar.current.date(byAdding: .day, value: -[0, 0, 1, 5, 13, 18][index], to: today) ?? today
-                return TrailProject(path: "~/work/" + name, name: name, last_active: dayKey(day),
-                                    sessions: 30 - index * 4, tokens: 204_500_000 / (index + 1),
-                                    cost: 524.80 / Double(index + 1),
-                                    top_model: index.isMultiple(of: 2) ? "GPT-5.6 Sol" : "Claude Opus 4.7",
-                                    tools: index.isMultiple(of: 2) ? ["codex", "claude"] : ["pi", "gemini"],
-                                    ports: index == 0 ? [5173] : index == 2 ? [3000, 4000] : nil)
-            }
     }
 
     private static func dayKey(_ day: Date) -> String {
@@ -402,6 +400,33 @@ enum PanelPreview {
             "opencode": ["ranges": ranges([:], empty: [:])],
         ]
         return try Usage.decode(from: JSONSerialization.data(withJSONObject: snapshot))
+    }
+}
+#endif
+
+#if DEBUG
+extension InsightData {
+    static var preview: InsightData {
+        let models = [("gemini", "Gemini 4 Neon", 132.6, 5.8), ("codex", "GPT-6.1 Sol", 108.2, 1.3),
+                      ("claude", "Opus", 86.4, 1.7)]
+        var rows: [Row] = []
+        var sessions: [Session] = []
+        for offset in 0..<14 {
+            let date = InsightDates.key(InsightDates.calendar.date(byAdding: .day, value: -offset, to: Date()) ?? Date())
+            for (index, item) in models.enumerated() {
+                let speed = item.2 + sin(Double(offset * 4 + index)) * 14
+                let bucket = Int(log(item.3 / 0.05) / log(1.05)) + 1
+                let stats = PerfModelStat(tps: speed, ttft: item.3, n: 100, o: 10000, g: 10000 / speed, tn: 100,
+                                          th: [String(bucket): 85, String(bucket+6): 8, String(bucket+10): 7])
+                let device = DeviceScope.localLedgerKey
+                rows.append(Row(date: date, device: device, tool: item.0, model: item.1, tokens: 110000,
+                                cost: 5.52 + Double(index), input: 7500, read: 92500, output: 6800,
+                                thinking: 3200, uncachedCost: 0.05, perf: stats))
+                sessions.append(Session(date: date, device: device, tool: item.0, name: "sample-\(index)-\(offset)",
+                                        project: "Meterly", model: item.1, tokens: 110000, cost: 5.52, seconds: 328))
+            }
+        }
+        return .init(rows: rows, sessions: sessions, spikes: [], warnings: [])
     }
 }
 #endif

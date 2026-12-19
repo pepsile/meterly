@@ -2,6 +2,8 @@
 param(
     [string]$SyncUrl = 'https://sync.tinydocklab.top',
     [string]$DeviceId = 'Windows',
+    [switch]$AutoUpdate,
+    [switch]$KeepConfig,
     [switch]$Uninstall
 )
 
@@ -74,42 +76,56 @@ if ($legacy -or (Get-Process -Name 'tokei' -ErrorAction SilentlyContinue)) {
     Write-Warning '检测到原版 Tokei Windows。请退出并卸载原版，否则它可能继续向 GitHub 推送。'
 }
 
-$uri = $null
-if (![uri]::TryCreate($SyncUrl, [UriKind]::Absolute, [ref]$uri) -or
-    $uri.Scheme -ne 'https' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or
-    $SyncUrl -notmatch '^https://[^/?#\s]+/*$') {
-    throw '请输入 HTTPS 同步服务器地址，例如 https://sync.tinydocklab.top。'
+if ($AutoUpdate) {
+    & $python -E -c 'import cryptography.x509'
+    if ($LASTEXITCODE -ne 0) { throw "请先运行 & '$python' -m pip install cryptography" }
 }
-$DeviceId = $DeviceId.Trim()
-if (!$DeviceId -or $DeviceId -in '.', '..' -or $DeviceId.Length -gt 128 -or
-    [System.Text.Encoding]::UTF8.GetByteCount($DeviceId) -gt 250 -or
-    $DeviceId.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or $DeviceId.Contains([char]127) -or
-    ($DeviceId -split '\.', 2)[0].TrimEnd() -match '^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$') {
-    throw '设备名不能包含路径分隔符、控制字符或 Windows 保留名称。'
+if ($KeepConfig -and !(Test-Path -LiteralPath $configPath -PathType Leaf)) {
+    throw '未找到已有配置。'
+}
+if (!$KeepConfig) {
+    $uri = $null
+    if (![uri]::TryCreate($SyncUrl, [UriKind]::Absolute, [ref]$uri) -or
+        $uri.Scheme -ne 'https' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or
+        $SyncUrl -notmatch '^https://[^/?#\s]+/*$') {
+        throw '请输入 HTTPS 同步服务器地址，例如 https://sync.tinydocklab.top。'
+    }
+    $DeviceId = $DeviceId.Trim()
+    if (!$DeviceId -or $DeviceId -in '.', '..' -or $DeviceId.Length -gt 128 -or
+        [System.Text.Encoding]::UTF8.GetByteCount($DeviceId) -gt 250 -or
+        $DeviceId.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or $DeviceId.Contains([char]127) -or
+        ($DeviceId -split '\.', 2)[0].TrimEnd() -match '^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$') {
+        throw '设备名不能包含路径分隔符、控制字符或 Windows 保留名称。'
+    }
 }
 
 $files = @('usage.30s.py', 'pricing.json', 'pricing_overrides.json')
+if ($AutoUpdate) { $files += 'collector_update.py' }
 foreach ($name in $files) {
     if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $name) -PathType Leaf)) {
         throw "安装包缺少 $name，请重新解压完整 ZIP。"
     }
 }
 
-$config = @{}
-if (Test-Path -LiteralPath $configPath) {
-    $previous = Get-Content -LiteralPath $configPath -Encoding UTF8 -Raw | ConvertFrom-Json
-    if ($previous -isnot [pscustomobject]) { throw 'config.json 必须是 JSON 对象。' }
-    foreach ($property in $previous.PSObject.Properties) { $config[$property.Name] = $property.Value }
-}
-$config['sync_url'] = $SyncUrl.TrimEnd('/')
-$config['device_id'] = $DeviceId
-$config['auto_sync'] = $true
-$config['sync_interval'] = 5
+if (!$KeepConfig) {
+    $config = @{}
+    if (Test-Path -LiteralPath $configPath) {
+        $previous = Get-Content -LiteralPath $configPath -Encoding UTF8 -Raw | ConvertFrom-Json
+        if ($previous -isnot [pscustomobject]) { throw 'config.json 必须是 JSON 对象。' }
+        foreach ($property in $previous.PSObject.Properties) { $config[$property.Name] = $property.Value }
+    }
+    $config['sync_url'] = $SyncUrl.TrimEnd('/')
+    $config['device_id'] = $DeviceId
+    $config['auto_sync'] = $true
+    $config['sync_interval'] = 5
 
-$secureToken = Read-Host '请输入 Meterly 同步访问密钥' -AsSecureString
-if (!$secureToken.Length) { throw '同步访问密钥不能为空。' }
+    $secureToken = Read-Host '请输入 Meterly 同步访问密钥' -AsSecureString
+    if (!$secureToken.Length) { throw '同步访问密钥不能为空。' }
+}
 New-Item -ItemType Directory -Force -Path $install, $state | Out-Null
 foreach ($name in $files) {
+    $destination = Join-Path $install $name
+    if ($KeepConfig -and $name -like '*.json' -and (Test-Path -LiteralPath $destination)) { continue }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $install -Force
 }
 
@@ -133,31 +149,33 @@ function Install-File([string]$Source, [string]$Destination) {
     }
 }
 
-$tokenTemp = Join-Path $state ('.sync-token-' + [guid]::NewGuid())
-$configTemp = Join-Path $state ('.config-' + [guid]::NewGuid())
-$pointer = [IntPtr]::Zero
-try {
-    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
-    $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim()
-    if ($token -notmatch '^[!-~]+$') { throw '同步访问密钥包含无效字符。' }
-    # Protect the temporary file before writing any plaintext.
-    [IO.File]::WriteAllBytes($tokenTemp, [byte[]]@())
-    Set-PrivateAcl $tokenTemp
-    [IO.File]::WriteAllText($tokenTemp, $token, $utf8)
-    if ([IO.File]::Exists($tokenPath)) { Set-PrivateAcl $tokenPath }
-    Install-File $tokenTemp $tokenPath
-    [IO.File]::WriteAllText($configTemp, ($config | ConvertTo-Json -Depth 100), $utf8)
-    Install-File $configTemp $configPath
-} finally {
-    $token = $null
-    if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
-    $secureToken.Dispose()
-    foreach ($path in @($tokenTemp, $configTemp)) {
-        if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+if (!$KeepConfig) {
+    $tokenTemp = Join-Path $state ('.sync-token-' + [guid]::NewGuid())
+    $configTemp = Join-Path $state ('.config-' + [guid]::NewGuid())
+    $pointer = [IntPtr]::Zero
+    try {
+        $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
+        $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim()
+        if ($token -notmatch '^[!-~]+$') { throw '同步访问密钥包含无效字符。' }
+        # Protect the temporary file before writing any plaintext.
+        [IO.File]::WriteAllBytes($tokenTemp, [byte[]]@())
+        Set-PrivateAcl $tokenTemp
+        [IO.File]::WriteAllText($tokenTemp, $token, $utf8)
+        if ([IO.File]::Exists($tokenPath)) { Set-PrivateAcl $tokenPath }
+        Install-File $tokenTemp $tokenPath
+        [IO.File]::WriteAllText($configTemp, ($config | ConvertTo-Json -Depth 100), $utf8)
+        Install-File $configTemp $configPath
+    } finally {
+        $token = $null
+        if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+        $secureToken.Dispose()
+        foreach ($path in @($tokenTemp, $configTemp)) {
+            if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+        }
     }
 }
-
 $collector = Join-Path $install 'usage.30s.py'
+if ($AutoUpdate) { $collector = Join-Path $install 'collector_update.py' }
 $action = New-ScheduledTaskAction -Execute $windowless -Argument ('"{0}" --sync' -f $collector) -WorkingDirectory $install
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType Interactive

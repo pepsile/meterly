@@ -107,7 +107,97 @@ struct QuotaHistoryStoreCheck {
         try checkRecovery()
         try checkDailyConsumption()
         try checkAntigravity(base: base, directory: directory)
+        try checkT3Sources(base: base, directory: directory)
         print("quota history store checks passed")
+    }
+
+    private static func checkT3Sources(base: Date, directory: URL) throws {
+        let fm = FileManager.default
+        let userdata = directory.appendingPathComponent("userdata")
+        let caches = directory.appendingPathComponent("caches")
+        try fm.createDirectory(at: userdata, withIntermediateDirectories: true)
+        try fm.createDirectory(at: caches, withIntermediateDirectories: true)
+        let settings = """
+        {"providerInstances":{
+           "claudeAgent":{"driver":"claudeAgent","displayName":"A"},
+           "claude-b":{"driver":"claudeAgent","displayName":"B"},
+           "ignored":{"driver":"claudeAgent","config":{"enabled":false}},
+           "codex":{"driver":"codex"}
+        }}
+        """
+        try Data(settings.utf8).write(to: userdata.appendingPathComponent("settings.json"))
+        let iso = ISO8601DateFormatter()
+        let checkedAt = iso.string(from: base)
+        let reset = iso.string(from: base.addingTimeInterval(600))
+        let snapshot = """
+        {"instanceId":"claudeAgent","driver":"claudeAgent","enabled":true,
+         "usageLimits":{"checkedAt":"\(checkedAt)","windows":[
+             {"id":"five_hour","usedPercent":52,"resetsAt":"\(reset)"},
+             {"id":"seven_day","usedPercent":29},
+             {"id":"seven_day_fable","usedPercent":14,"modelIds":["claude-fable"]},
+             {"id":"seven_day_sonnet","usedPercent":95}]}}
+        """
+        try Data(snapshot.utf8).write(to: caches.appendingPathComponent("claudeAgent.json"))
+        // A cached file from A must not supply readings for B.
+        try Data(snapshot.utf8).write(to: caches.appendingPathComponent("claude-b.json"))
+
+        let instances = T3ClaudeQuota.read(directory: directory, now: base)
+        try expect(instances.map(\.name) == ["A", "B"], "only enabled Claude instances should be listed")
+        try expect(instances.first?.session?.usedPercent == 52 && instances.first?.weekly?.usedPercent == 29,
+                   "the T3 snapshot supplies both account windows")
+        try expect(instances.first?.fable?.usedPercent == 14, "Fable is read from its own window")
+        try expect(instances.last?.hasReading == false, "a mismatched instance must wait for its own snapshot")
+        try expect(instances.first?.session?.isStale(checkedAt: base, now: base.addingTimeInterval(600)) == true,
+                   "a reset makes the last reading stale")
+
+        let file = directory.appendingPathComponent("t3-history.json")
+        let store = QuotaHistoryStore(fileURL: file)
+        store.record(QuotaCapture(claudeWeekRemaining: 85, codexWeekRemaining: 44), at: base)
+        store.record(QuotaCapture(claudeFiveHourRemaining: 48, claudeWeekRemaining: 71,
+                                  t3ClaudeInstanceID: "claudeAgent"), at: base)
+        store.record(QuotaCapture(t3ClaudeInstanceID: "claude-b"), at: base)
+        try expect(store.t3ClaudePoints(for: "claude-b").isEmpty, "waiting must leave the other instance empty")
+        store.record(QuotaCapture(claudeWeekRemaining: 98, t3ClaudeInstanceID: "claude-b"), at: base)
+        store.record(QuotaCapture(claudeWeekRemaining: 69, t3ClaudeInstanceID: "claudeAgent"),
+                     at: base.addingTimeInterval(60))
+        store.record(QuotaCapture(t3ClaudeInstanceID: "claudeAgent"), at: base.addingTimeInterval(120))
+        store.record(QuotaCapture(claudeWeekRemaining: 99, t3ClaudeInstanceID: "claude-b"),
+                     at: base.addingTimeInterval(180))
+        store.record(QuotaCapture(claudeWeekRemaining: 52, t3ClaudeInstanceID: "claudeAgent"),
+                     at: base.addingTimeInterval(240))
+        store.record(QuotaCapture(claudeWeekRemaining: 49), at: base.addingTimeInterval(300))
+        store.flushPendingWrites()
+        let reloaded = QuotaHistoryStore(fileURL: file)
+        try expect(reloaded.points.first?.claudeWeekRemaining == 85 &&
+                   reloaded.points.first?.codexWeekRemaining == 44, "T3 must not replace existing quota history")
+        try expect(reloaded.t3ClaudePoints(for: "claudeAgent").first?.claudeWeekRemaining == 71,
+                   "history must preserve A's value after recording B")
+        try expect(reloaded.t3ClaudePoints(for: "claude-b").first?.claudeFiveHourRemaining == nil &&
+                   reloaded.t3ClaudePoints(for: "claude-b").first?.claudeWeekRemaining == 98,
+                   "B must not inherit A's 5-hour value")
+        let shared = reloaded.t3ClaudePoints(for: "claudeAgent", includingClaudeLogin: true)
+        try expect(shared.map(\.claudeWeekRemaining) == [71, 69, nil, 52, 49],
+                   "shared history joins both sources, keeps an explicit gap and excludes B")
+        let projection = QuotaHistoryProjection(points: shared, tool: .claude, breakOnMissingClaudeReadings: true)
+        let weekly = projection.lineData.filter { $0.window == QuotaHistoryTool.claude.windowNames[1] }
+        try expect(weekly.count == 4 && weekly[1].seriesID != weekly[2].seriesID,
+                   "the line must break at a recorded wait")
+        try expect(projection.dropEvents.map(\.drop).sorted() == [2, 3],
+                   "the unknown change during the gap is not counted as usage")
+        let date = { (point: QuotaHistoryPoint) in Date(timeIntervalSince1970: TimeInterval(point.timestamp)) }
+        try expect(projection.waitingGaps == [QuotaWaitingGap(start: date(shared[1]), end: date(shared[3]))],
+                   "the waiting gap runs from the last reading to the next one")
+        let stillWaiting = QuotaHistoryProjection(points: Array(shared.prefix(3)), tool: .claude,
+                                                  breakOnMissingClaudeReadings: true)
+        try expect(stillWaiting.waitingGaps == [QuotaWaitingGap(start: date(shared[1]), end: nil)],
+                   "a trailing wait stays open until the chart's end")
+        try expect(QuotaHistoryProjection(points: shared, tool: .claude).waitingGaps.isEmpty,
+                   "unlinked history never marks waiting gaps")
+        let independent = reloaded.t3ClaudePoints(for: "claudeAgent")
+        try expect(independent.map(\.claudeWeekRemaining) == [71, 69, 52],
+                   "turning off sharing recovers the independent T3 history")
+        try expect(reloaded.points.compactMap(\.claudeWeekRemaining) == [85, 49],
+                   "turning off sharing recovers the independent official history")
     }
 
     private static func checkWindowReset(base: Date, directory: URL) throws {
@@ -177,6 +267,14 @@ struct QuotaHistoryStoreCheck {
         store.flushPendingWrites()
         let reloaded = QuotaHistoryStore(fileURL: file)
         try expect(reloaded.points == store.points, "Antigravity and legacy history survive reload together")
+        store.record(QuotaCapture(antigravityRemaining: [gemini: 40, argon: 60], antigravityAccountKey: "first"),
+                     at: base.addingTimeInterval(240))
+        store.record(QuotaCapture(antigravityRemaining: [gemini: 82], antigravityAccountKey: "second"),
+                     at: base.addingTimeInterval(245))
+        try expect(store.antigravityPoints(for: "second").last?.antigravityRemaining == [gemini: 82],
+                   "changing accounts cannot inherit a different window in the same minute")
+        try expect(store.antigravityPoints(for: "first").isEmpty, "do not borrow other accounts")
+        try expect(store.antigravityPoints(for: nil).isEmpty, "do not guess after sign-out")
         let encoded = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
         try expect(encoded["version"] as? Int == 1, "compatible extension keeps history schema version")
     }

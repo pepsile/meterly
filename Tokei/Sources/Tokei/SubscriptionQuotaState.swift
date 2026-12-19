@@ -33,3 +33,40 @@ enum SubscriptionQuotaPresentation {
         return clamped < 0.5 ? L("已用尽") : String(format: "%.0f%%", clamped)
     }
 }
+
+/// Keep the last rounded digit until the reading clears the rounding boundary.
+struct QuotaDigits {
+    private var previous: [String: (reset: Int, decimal: Bool, value: Double)] = [:]
+
+    mutating func number(_ remaining: Double, key: String, reset: Int?, decimal: Bool) -> String {
+        guard remaining.isFinite else { return "—" }
+        let scale = decimal ? 10.0 : 1.0
+        let raw = min(100, max(0, remaining)) * scale
+        var value = raw.rounded()
+        if let reset {
+            if let last = previous[key], last.reset == reset, last.decimal == decimal,
+               raw > 0, raw < 100 * scale, abs(raw - last.value) < 0.7 {
+                value = last.value
+            }
+            previous[key] = (reset, decimal, value)
+        }
+        if raw > 0 && value == 0 { return decimal ? "<0.1" : "<1" }
+        return String(format: decimal ? "%.1f" : "%.0f", value / scale)
+    }
+}
+
+extension SubscriptionQuotaPresentation {
+    static let decimalKey = "quotaDecimal"
+    private static var digits = QuotaDigits()
+    private static var scope = ""
+    static func setScope(_ newScope: String) {
+        if scope != newScope {
+            digits = QuotaDigits()
+            scope = newScope
+        }
+    }
+
+    static func number(_ remaining: Double, key: String, reset: Int?, decimal: Bool = UserDefaults.standard.bool(forKey: decimalKey)) -> String {
+        digits.number(remaining, key: key, reset: reset, decimal: decimal)
+    }
+}

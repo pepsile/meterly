@@ -43,12 +43,6 @@ struct PopoverPalette {
     var selection: Color { accent.opacity(dark ? 0.18 : 0.11) }
     var ok: Color { dark ? rgb(0x30d158) : rgb(0x15803d) }
 
-    func heat(_ level: Int) -> Color {
-        let ramp = dark ? [0x2c2d31, 0x2e4262, 0x41628f, 0x5083c9, 0x60a5fa]
-            : [0xe8eaee, 0xc4dcfe, 0x93bffe, 0x528fff, 0x1d5bdf]
-        return rgb(ramp[min(max(level, 0), ramp.count - 1)])
-    }
-
     private func rgb(_ value: Int) -> Color {
         Color(red: Double((value >> 16) & 255) / 255,
               green: Double((value >> 8) & 255) / 255,

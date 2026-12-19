@@ -53,7 +53,7 @@ struct DiagnosticsView: View {
                         ProgressView(L("检查中…")).controlSize(.small)
                     } else if !report.isEmpty {
                         VStack(spacing: 0) {
-                            ForEach(checks + syncChecks) { check in
+                            ForEach(visibleChecks + syncChecks) { check in
                                 if check.id != checks.first?.id {
                                     Rectangle().fill(palette.rule).frame(height: 0.5)
                                 }
@@ -135,6 +135,24 @@ struct DiagnosticsView: View {
         guard store.syncEnabled else { return [] }
         let state: Check.State = store.syncSucceeded.map { $0 ? .ok : .warn } ?? .unknown
         return [Check(title: L("多设备同步"), detail: store.syncStatus, state: state)]
+    }
+
+    private var visibleChecks: [Check] {
+        guard store.claudeQuotaSource == .t3Code else { return checks }
+        let claudeTitle = L("%@ 额度读数", "Claude Code")
+        let readings = [store.t3ClaudeInstance?.session, store.t3ClaudeInstance?.weekly,
+                        store.t3ClaudeInstance?.fable].compactMap { $0 }
+        let now = Date()
+        let stale = store.t3ClaudeInstance?.checkedAt.map { checkedAt in
+            !readings.isEmpty && readings.allSatisfy { $0.isStale(checkedAt: checkedAt, now: now) }
+        } ?? false
+        let source = ["T3 Code", store.t3ClaudeInstance?.name].compactMap { $0 }.joined(separator: " · ")
+        let status = readings.isEmpty ? store.t3ClaudeStatus : stale ? L("上次读到的额度，尚未刷新") : nil
+        return checks.map { check in
+            guard check.title == claudeTitle else { return check }
+            return Check(title: claudeTitle, detail: [source, status].compactMap { $0 }.joined(separator: " · "),
+                         state: readings.isEmpty ? .unknown : stale ? .warn : .ok)
+        }
     }
 
     private func run() {

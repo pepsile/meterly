@@ -115,7 +115,7 @@ struct PanelUsageHeadline: View {
     var body: some View {
         HStack(spacing: 6) {
             cell("square.stack.3d.up", overview ? L("总 Token") : "Token", Fmt.human(tokens))
-            cell("timer", overview ? L("平均 TTFT") : L("首字 TTFT"),
+            cell("timer", overview ? L("TTFT 中位数") : L("首字 TTFT"),
                  ttft.map(Fmt.seconds) ?? "—", help: ttftHelp)
             cell("gauge.medium", overview ? L("平均速度") : L("输出速度"),
                  speed.map(Fmt.tps) ?? "—", help: speedHelp, showsWait: includesWait)

@@ -2,10 +2,16 @@ import AppKit
 import SwiftUI
 
 enum MenuBarContent: String, CaseIterable, Identifiable {
-    case quota, tokens
+    case quota, tokens, combined
     static let defaultsKey = "menuBarContent"
     var id: String { rawValue }
-    var label: String { self == .quota ? L("额度百分比") : L("Token 用量") }
+    var label: String {
+        switch self {
+        case .quota: return L("额度百分比")
+        case .tokens: return L("Token 用量")
+        case .combined: return L("组合")
+        }
+    }
     static var current: Self {
         Self(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .quota
     }

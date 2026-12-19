@@ -63,6 +63,32 @@ enum UsageSummaryBuilder {
         var reason: Int
     }
 
+    static func performance(for tool: String, usage: Usage, range: RangeKey) -> PerfStat? {
+        switch tool {
+        case "claude": return usage.claude.ranges.get(range).perf
+        case "codex": return usage.codex.ranges.get(range).perf
+        case "codex_reserve": return usage.codex.reserveRanges?.get(range).perf
+        case "gemini": return usage.gemini.ranges.get(range).perf
+        case "zcode": return usage.zcode.ranges.get(range).perf
+        case "pi": return usage.pi.ranges.get(range).perf
+        case "deepseek_harness": return usage.deepseekHarness.ranges.get(range).perf
+        case "opencode": return usage.opencode.ranges.get(range).perf
+        default: return nil
+        }
+    }
+
+    static func combinedPerformance(_ stats: [PerfStat]) -> PerfModelStat? {
+        stats.filter { $0.n > 0 }.map(\.overall).reduce(nil as PerfModelStat?) { total, value in
+            total?.merged(with: value) ?? value
+        }
+    }
+
+    static func cacheHit(_ lines: [Line]) -> Double? {
+        let counts = totals(for: lines)
+        let denominator = counts.input + counts.cacheRead + counts.cacheWrite
+        return denominator > 0 ? Double(counts.cacheRead) * 100 / Double(denominator) : nil
+    }
+
     static func totals(for lines: [Line]) -> Totals {
         return Totals(
             cost_cny: lines.compactMap(\.cost_cny).reduce(0, +),

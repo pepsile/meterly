@@ -128,6 +128,11 @@ struct PerfModelStat: Codable, Equatable {
 
     /// 和采集器同一套分桶：第 0 桶 [0, 0.05)，第 k 桶 [0.05×1.05^(k-1), 0.05×1.05^k)，桶内线性插值。
     static func median(_ hist: [String: Int]) -> Double? {
+        percentile(hist, 0.5)
+    }
+
+    static func percentile(_ hist: [String: Int], _ fraction: Double) -> Double? {
+        guard (0...1).contains(fraction) else { return nil }
         let buckets = hist.compactMap { key, count in Int(key).map { ($0, count) } }
             .filter { $0.1 > 0 }.sorted { $0.0 < $1.0 }
         let total = buckets.reduce(0) { $0 + $1.1 }
@@ -143,6 +148,10 @@ struct PerfModelStat: Codable, Equatable {
                 seen += count
             }
             return 0
+        }
+        if fraction != 0.5 {
+            let rank = max(1, Int(ceil(Double(total) * fraction)))
+            return (atRank(rank) * 100).rounded() / 100
         }
         return ((atRank((total + 1) / 2) + atRank((total + 2) / 2)) / 2 * 100).rounded() / 100
     }
@@ -543,6 +552,7 @@ struct ProviderQuotaStat: Codable {
     var available = false
     var plan: String?
     var account: String?
+    var account_key: String?
     var windows: [ProviderQuotaWindow] = []
     var details: [ProviderQuotaDetail] = []
     var source: String?
@@ -570,6 +580,7 @@ struct ProviderQuotaStat: Codable {
         available = (try? c.decodeIfPresent(Bool.self, forKey: .available)) ?? false
         plan = try? c.decodeIfPresent(String.self, forKey: .plan)
         account = try? c.decodeIfPresent(String.self, forKey: .account)
+        account_key = try? c.decodeIfPresent(String.self, forKey: .account_key)
         windows = (try? c.decodeIfPresent([ProviderQuotaWindow].self, forKey: .windows)) ?? []
         details = (try? c.decodeIfPresent([ProviderQuotaDetail].self, forKey: .details)) ?? []
         source = try? c.decodeIfPresent(String.self, forKey: .source)
@@ -632,6 +643,19 @@ extension Usage {
 }
 
 struct Usage: Codable {
+    var collectorVersion: String?
+    var collectionFailed = false
+
+    // Keep health metadata in the local cache without retaining raw error messages.
+    static func cleanSnapshot(_ raw: inout [String: Any]) {
+        if let errors = raw["_errors"] as? [String: Any] {
+            raw["_collection_failed"] = !errors.isEmpty
+        }
+        for key in raw.keys where key.hasPrefix("_") && key != "_collector_version" && key != "_collection_failed" {
+            raw.removeValue(forKey: key)
+        }
+    }
+
     @Boxed var claude: ClaudeStat
     @Boxed var codex: CodexStat
     @Boxed var gemini: GeminiStat
@@ -657,11 +681,18 @@ struct Usage: Codable {
 
     enum CodingKeys: String, CodingKey {
         case claude, codex, gemini, zcode, pi, opencode, antigravity
+        case collectorVersion = "_collector_version"
+        case collectionFailed = "_collection_failed"
         case deepseekHarness = "deepseek_harness"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let version = try? c.decode(String.self, forKey: .collectorVersion),
+           version.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) != nil {
+            collectorVersion = version
+        }
+        collectionFailed = (try? c.decode(Bool.self, forKey: .collectionFailed)) ?? false
         claude = try c.decode(ClaudeStat.self, forKey: .claude)
         codex = try c.decode(CodexStat.self, forKey: .codex)
         gemini = try c.decode(GeminiStat.self, forKey: .gemini)
@@ -807,4 +838,43 @@ func nativeMoney(_ usd: Double, _ cny: Double? = nil) -> String {
     if usd > 0 || (cny ?? 0) <= 0 { parts.append(amount("$", usd)) }
     if let cny, cny > 0 { parts.append(amount("¥", cny)) }
     return parts.joined(separator: " + ")
+}
+
+/// Today's device totals, including Codex reserve and both native currencies.
+struct TodayUsage {
+    private(set) var tokens = 0
+    private var usd = 0.0
+    private var cny = 0.0
+    private var performance: PerfModelStat?
+    private(set) var invalid = false
+
+    var cost: String { nativeMoney(usd, cny) }
+    var speed: Double? { performance?.tps }
+
+    init(_ usage: Usage) {
+        let c = usage.claude.ranges.today
+        add([c.in, c.cr, c.cw], output: c.out, cost: c.cost, perf: c.perf)
+        for x in [usage.codex.ranges.today, usage.codex.reserveRanges?.today].compactMap({ $0 }) {
+            add([x.in, x.cached], output: x.out, cost: x.cost, perf: x.perf)
+        }
+        let g = usage.gemini.ranges.today
+        add([g.in, g.cached, g.thoughts], output: g.out, cost: g.cost, perf: g.perf)
+        for r in [usage.zcode, usage.pi, usage.deepseekHarness, usage.opencode].map({ $0.ranges.today }) {
+            add([r.in, r.cr, r.cw, r.reason], output: r.out, cost: r.cost, yuan: r.cost_cny ?? 0, perf: r.perf)
+        }
+    }
+
+    private mutating func add(_ inputs: [Int], output: Int, cost: Double, yuan: Double = 0, perf: PerfStat?) {
+        guard cost >= 0, yuan >= 0 else { invalid = true; return }
+        let previous = tokens
+        for value in inputs + [output] {
+            guard value >= 0, value <= Int.max - tokens else { invalid = true; return }
+            tokens += value
+        }
+        usd += cost
+        cny += yuan
+        if tokens > previous, let perf, perf.n > 0, perf.tps > 0 {
+            performance = performance?.merged(with: perf.overall) ?? perf.overall
+        }
+    }
 }

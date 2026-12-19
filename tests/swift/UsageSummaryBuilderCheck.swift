@@ -17,6 +17,15 @@ struct UsageSummaryBuilderCheck {
         // ImageRenderer needs an AppKit app instance (same as --shot).
         _ = NSApplication.shared
 
+        let a = PerfStat(tps: 100, ttft: 1, n: 9, o: 1000, g: 10, th: ["62": 9])
+        let b = PerfStat(tps: 20, ttft: 5, n: 1, o: 1000, g: 50, th: ["95": 1])
+        let summary = UsageSummaryBuilder.combinedPerformance([a, b])
+        try expect(summary?.tps == 33.3 && summary?.ttft == 1.01, "merge totals and histogram")
+        try expect(UsageSummaryBuilder.combinedPerformance([]) == nil, "missing timing")
+        let misses = UsageSummaryBuilder.Line(id: "a", name: "a", input: 100, cacheRead: 0)
+        let hits = UsageSummaryBuilder.Line(id: "b", name: "b", input: 5, cacheRead: 90, cacheWrite: 5)
+        try expect(UsageSummaryBuilder.cacheHit([misses, hits]) == 45, "include zero-hit tools")
+        try expect(UsageSummaryBuilder.cacheHit([]) == nil, "no input")
         let usage = try decodeFixture(Self.fixtureJSON)
         let allVisible = UsageToolVisibility.allVisible
         let staleReserveQuota = try JSONDecoder().decode(

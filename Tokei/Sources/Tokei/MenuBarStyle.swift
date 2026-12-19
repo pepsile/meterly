@@ -40,6 +40,13 @@ enum MenuBarDensity: String, CaseIterable, Identifiable {
     }
 
     func label(for content: MenuBarContent) -> String {
+        if content == .combined {
+            switch self {
+            case .full: return L("全部")
+            case .lowest: return L("单项")
+            case .icon: return label
+            }
+        }
         guard content == .tokens else { return label }
         switch self {
         case .full: return L("双用量")
@@ -187,10 +194,16 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
 
     /// 勾选中的窗口，按 `allCases` 顺序排好。模型里存的是已用百分比，这里换成剩余。
     /// 过期的读数照常显示（变淡）；窗口已经重置的不拿上一个窗口的数冒充，写「—」。
-    static func metrics(in usage: Usage) -> [MenuBarMetric] {
+    static func metrics(in usage: Usage, waitingForT3Claude: Bool = false) -> [MenuBarMetric] {
         allCases.compactMap { source in
+            guard source.isEnabled else { return nil }
             let reading = source.reading(in: usage)
-            guard source.isEnabled, let used = reading.value else { return nil }
+            guard let used = reading.value else {
+                if waitingForT3Claude && (source == .claude5h || source == .claudeWeek) {
+                    return MenuBarMetric(kind: .quota(source), value: "—")
+                }
+                return nil
+            }
             let stale = reading.stale == true
             if SubscriptionQuotaPresentation.hasResetSinceReading(
                 stale: stale, reset: source.reset(in: usage)) {
@@ -198,13 +211,46 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
             }
             let remaining = 100 - used
             return MenuBarMetric(kind: .quota(source),
-                                 value: String(format: "%.0f", remaining),
+                                 value: SubscriptionQuotaPresentation.number(remaining, key: source.antigravityWindowID ?? source.id, reset: source.reset(in: usage)),
                                  remaining: remaining, stale: stale)
         }
     }
 }
 
+enum MenuBarCombination: Int, CaseIterable {
+    case quota = 1, tokens = 2, cost = 4, speed = 8
+    static let defaultsKey = "menuBarCombination"
+    static let initial = quota.rawValue | tokens.rawValue
+
+    var label: String {
+        switch self {
+        case .quota: return L("额度百分比")
+        case .tokens: return L("今日 Token")
+        case .cost: return L("今日费用")
+        case .speed: return L("输出速度")
+        }
+    }
+
+    static func metrics(quotas: [MenuBarMetric], today: TodayUsage, selection: Int) -> [MenuBarMetric] {
+        allCases.compactMap { item in
+            guard selection & item.rawValue != 0 else { return nil }
+            if item == .quota {
+                return MenuBarTitleRenderer.metricsForDisplay(quotas, density: .lowest).first
+            }
+            let kind = MenuBarMetricKind.combined(item)
+            guard !today.invalid else { return MenuBarMetric(kind: kind, value: "—") }
+            switch item {
+            case .tokens: return MenuBarMetric(kind: kind, value: Fmt.human(today.tokens), tokens: today.tokens)
+            case .cost: return MenuBarMetric(kind: kind, value: today.cost)
+            case .speed: return MenuBarMetric(kind: kind, value: today.speed.map(Fmt.tps) ?? "—")
+            case .quota: return nil
+            }
+        }
+    }
+}
+
 enum MenuBarMetricKind: Equatable {
+    case combined(MenuBarCombination)
     case quota(MenuBarQuotaSource)
     case total
     case tokens(MenuBarTokenSource, MenuBarTokenPeriod)
@@ -212,13 +258,14 @@ enum MenuBarMetricKind: Equatable {
     var displayName: String {
         switch self {
         case .quota(let source): return source.label
+        case .combined(let item): return item.label
         case .total: return L("今日")
         case .tokens(let source, let period): return "\(source.label) \(period.label)"
         }
     }
     var nsColor: NSColor {
         switch self {
-        case .quota, .total: return .labelColor
+        case .quota, .total, .combined: return .labelColor
         case .tokens(let source, _): return source.nsColor
         }
     }
@@ -240,6 +287,7 @@ struct MenuBarMetric {
 
     var accessibilitySummary: String {
         let name = kind.displayName
+        if case .combined(.tokens) = kind, let tokens { return "\(name) \(Fmt.grouped(tokens))" }
         if isTokenUsage {
             guard let tokens else { return L("%@ 暂无用量统计", name) }
             return approximate ? L("%@ 约 %@ Token", name, Fmt.grouped(tokens))
@@ -368,6 +416,9 @@ enum MenuBarTitleRenderer {
     ) -> [MenuBarMetric] {
         switch density {
         case .full:
+            if metrics.contains(where: { if case .combined = $0.kind { return true }; return false }) {
+                return metrics
+            }
             return Array(metrics.prefix(2))
         case .lowest, .icon:
             return focusedMetric(in: metrics).map { [$0] } ?? Array(metrics.prefix(1))

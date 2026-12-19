@@ -21,6 +21,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     let tab: Tab
     var preview = false
+    let onViewClaude: () -> Void
     let onRunDiagnostics: () -> Void
 
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
@@ -33,6 +34,12 @@ struct SettingsView: View {
     @AppStorage("showPi") private var showPi = true
     @AppStorage("showDeepSeekHarness") private var showDeepSeekHarness = true
     @AppStorage("showOpenCode") private var showOpenCode = true
+    @AppStorage(SubscriptionQuotaPresentation.decimalKey) private var quotaDecimal = false
+    @AppStorage(QuotaNotifications.lowKey) private var quotaLow = false
+    @AppStorage(QuotaNotifications.fullKey) private var quotaFull = false
+    @AppStorage(QuotaNotifications.thresholdsKey) private var quotaThresholds = QuotaAlerts.initial
+    @State private var quotaDenied = false
+    @State private var quotaDraft = ""
     @AppStorage("claudeCLIQuotaEnabled") private var claudeCLIQuotaEnabled = false
     // Preserve the existing default sources so upgrading does not change the status item.
     @AppStorage(MenuBarQuotaSource.claude5h.defaultsKey) private var menuBarQuotaClaude5h = true
@@ -61,6 +68,7 @@ struct SettingsView: View {
     @AppStorage(MenuBarStyle.defaultsKey) private var menuBarStyle = MenuBarStyle.system.rawValue
     @AppStorage(MenuBarDensity.defaultsKey) private var menuBarDensity = MenuBarDensity.full.rawValue
     @AppStorage(MenuBarContent.defaultsKey) private var menuBarContent = MenuBarContent.quota.rawValue
+    @AppStorage(MenuBarCombination.defaultsKey) private var menuBarCombination = MenuBarCombination.initial
     @AppStorage(MenuBarTokenPeriod.defaultsKey) private var menuBarTokenPeriod = MenuBarTokenPeriod.today.rawValue
     @AppStorage("menuBarTokenClaude") private var menuBarTokenClaude = true
     @AppStorage("menuBarTokenCodex") private var menuBarTokenCodex = true
@@ -154,12 +162,10 @@ struct SettingsView: View {
                 }
             }
 
-            formGroup(L("额度与提醒")) {
-                formRow(L("Claude Code CLI 额度查询"), caption: L("Desktop 缓存不可用时使用本地 CLI 登录态查询")) {
-                    toggle(L("Claude Code CLI 额度查询"), $claudeCLIQuotaEnabled)
-                        .onChange(of: claudeCLIQuotaEnabled) { _ in store.refresh() }
-                }
-                .help(L("默认关闭。开启后仅在 Claude Desktop 缓存不可用时，使用 Claude Code CLI 已有登录态向 Anthropic 查询 5h、周及模型额度，并缓存 5 分钟。登录 Token 只在内存中使用，不写入 Meterly 文件。"))
+            formGroup(L("额度与提醒"), actionTitle: L("查看 Claude 卡片"), action: onViewClaude) {
+                claudeQuotaSettings
+                rule
+                quotaAlertSettings
                 rule
                 formRow(L("久坐提醒")) {
                     if sitReminderOn {
@@ -262,7 +268,9 @@ struct SettingsView: View {
     }
 
     private var menuBarSettings: some View {
-        let tokens = menuBarContent == MenuBarContent.tokens.rawValue
+        let content = MenuBarContent(rawValue: menuBarContent) ?? .quota
+        let tokens = content == .tokens
+        let combined = content == .combined
         return VStack(alignment: .leading, spacing: 18) {
             menuBarArtwork(MenuBarStyle(rawValue: menuBarStyle) ?? .system)
                 .frame(maxWidth: .infinity, minHeight: 46)
@@ -273,13 +281,13 @@ struct SettingsView: View {
                     segment(L("显示内容"), selection: $menuBarContent) {
                         ForEach(MenuBarContent.allCases) { Text($0.label).tag($0.rawValue) }
                     }
-                    .frame(width: 205)
+                    .frame(width: 245)
                 }
                 rule
                 formRow(L("信息密度")) {
                     segment(L("信息密度"), selection: $menuBarDensity) {
                         ForEach(MenuBarDensity.allCases) {
-                            Text($0.label(for: tokens ? .tokens : .quota)).tag($0.rawValue)
+                            Text($0.label(for: content)).tag($0.rawValue)
                         }
                     }
                     .frame(width: 230)
@@ -301,6 +309,22 @@ struct SettingsView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(L("菜单栏样式"))
             }
+            if combined {
+                formGroup(L("组合")) {
+                    ForEach(MenuBarCombination.allCases, id: \.rawValue) { item in
+                        if item != .quota { rule }
+                        formRow(item.label) {
+                            toggle(item.label, Binding(
+                                get: { menuBarCombination & item.rawValue != 0 },
+                                set: { enabled in
+                                    if enabled { menuBarCombination |= item.rawValue }
+                                    else { menuBarCombination &= ~item.rawValue }
+                                }
+                            ))
+                        }
+                    }
+                }
+            }
             if tokens {
                 formGroup(L("用量来源")) {
                     ForEach(MenuBarTokenSource.allCases) { source in
@@ -315,9 +339,9 @@ struct SettingsView: View {
                 if menuBarTokenAntigravity {
                     Text(L("Gemini / Antigravity 的今日用量包含 Gemini CLI；本周期为 Antigravity 各周额度池的本机用量合计。"))
                 }
-            } else {
+            } else if !combined || menuBarCombination & MenuBarCombination.quota.rawValue != 0 {
                 VStack(alignment: .leading, spacing: 8) {
-                    groupTitle(L("额度来源"), note: menuBarQuotaHint)
+                    groupTitle(L("额度来源"), note: combined ? L("单额度显示剩余最少的一项。") : menuBarQuotaHint)
                     quotaGroup("Claude", tint: Theme.claude, sources: [.claude5h, .claudeWeek, .claudeFable])
                     quotaGroup("Codex", tint: Theme.codex, sources: [.codex5h, .codexWeek])
                     quotaGroup("Antigravity", tint: Theme.gemini, sources: [
@@ -325,7 +349,9 @@ struct SettingsView: View {
                         .antigravityClaudeGPTWeek, .antigravityArgonWeek
                     ])
                 }
-                Text(L("双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。"))
+                if !combined {
+                    Text(L("双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。"))
+                }
             }
         }
         .font(.system(size: Theme.fontSize(11)))
@@ -333,6 +359,7 @@ struct SettingsView: View {
         .onChange(of: menuBarStyle) { _ in refreshMenuBar() }
         .onChange(of: menuBarDensity) { _ in refreshMenuBar() }
         .onChange(of: menuBarQuotaDigest) { _ in refreshMenuBar() }
+        .onChange(of: menuBarCombination) { _ in refreshMenuBar() }
         .onChange(of: menuBarContent) { _ in refreshMenuBar() }
         .onChange(of: menuBarTokenPeriod) { _ in refreshMenuBar() }
         .onChange(of: menuBarTokenDigest) { _ in refreshMenuBar() }
@@ -356,7 +383,12 @@ struct SettingsView: View {
                         if let used = reading.value {
                             let reset = SubscriptionQuotaPresentation.hasResetSinceReading(
                                 stale: reading.stale == true, reset: source.reset(in: usage))
-                            Text(reset ? "—" : L("剩 %@%%", Int((100 - used).rounded())))
+                            Text(reset ? "—" : L("剩 %@%%", SubscriptionQuotaPresentation.number(100 - used, key: source.antigravityWindowID ?? source.id, reset: source.reset(in: usage))))
+                                .font(.system(size: Theme.fontSize(11)))
+                                .foregroundStyle(palette.tertiary)
+                        } else if store.claudeQuotaSource == .t3Code &&
+                                  (source == .claude5h || source == .claudeWeek) {
+                            Text("—")
                                 .font(.system(size: Theme.fontSize(11)))
                                 .foregroundStyle(palette.tertiary)
                         }
@@ -376,6 +408,7 @@ struct SettingsView: View {
             keepAwake: store.keepAwake.active,
             metrics: AppDelegate.menuBarMetrics(store: store, detail: cycleDetail.payload)
         ))
+        .resizable().scaledToFit().frame(maxHeight: 18)
         .foregroundStyle(palette.primary)
         .accessibilityHidden(true)
     }
@@ -497,31 +530,51 @@ struct SettingsView: View {
                             .help(store.peerLoadIssues.map(\.summary).joined(separator: "\n"))
                     }
                 }
-                formGroup(L("已同步设备")) {
-                    formRow(store.localDeviceName, caption: L("本机"), deviceStatus: .online) {
-                        if let lastSync = store.localLastSync {
-                            RelativeSyncTime(date: lastSync)
-                                .font(.system(size: Theme.fontSize(11)))
-                                .foregroundStyle(palette.tertiary)
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    let rows = DeviceOverview.ranked(localName: store.localDeviceName, local: store.localUsage,
+                                                     lastSync: store.localLastSync, peers: store.peers, now: context.date)
+                    formGroup(L("已同步设备 · 今日 Token")) {
+                        ForEach(Array(rows.enumerated()), id: \.element.name) { rank, row in
+                            if rank > 0 { rule }
+                            deviceRow(row, now: context.date)
                         }
-                    }
-                    if store.peers.isEmpty {
-                        rule
-                        formRow(L("等待其他设备…")) {}
-                    }
-                    ForEach(store.peers) { peer in
-                        rule
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            formRow(peer.deviceId, deviceStatus: DeviceStatus(lastSync: peer.lastSync, now: context.date)) {
-                                Text(RelativeSyncTime.formatted(date: peer.lastSync, relativeTo: context.date))
-                                    .monospacedDigit()
-                                    .font(.system(size: Theme.fontSize(11)))
-                                    .foregroundStyle(palette.tertiary)
-                            }
+                        if store.peers.isEmpty {
+                            rule
+                            formRow(L("等待其他设备…")) {}
                         }
                     }
                 }
             }
+        }
+    }
+
+    private func deviceRow(_ row: DeviceOverview, now: Date) -> some View {
+        let status = row.lastSync.map { DeviceStatus(lastSync: $0, now: now) }
+        let relative = row.lastSync.map { RelativeSyncTime.formatted(date: $0, relativeTo: now) }
+        let details = [row.isLocal ? L("本机") : nil, row.platform.isEmpty ? L("未知") : row.platform,
+                       row.version.map { "v" + $0 } ?? L("版本未知"), status?.label, relative ?? L("尚未同步")]
+        var warnings: [String] = []
+        if row.outdated { warnings.append(L("采集器版本落后")) }
+        if row.failed || (row.isLocal && store.loadError != nil) { warnings.append(L("采集失败")) }
+        if row.today?.invalid == true || (row.lastSync?.timeIntervalSince(now) ?? 0) > 300 ||
+            store.peerLoadIssues.contains(where: { $0.file == row.name + ".json" }) {
+            warnings.append(L("数据异常"))
+        }
+        return formRow(row.name, caption: details.compactMap { $0 }.joined(separator: " · "), deviceStatus: status) {
+            VStack(alignment: .trailing, spacing: 2) {
+                if let today = row.today, !today.invalid {
+                    Text(Fmt.human(today.tokens) + String(format: " · %.1f%%", row.share * 100))
+                        .foregroundStyle(palette.primary)
+                    Text(today.cost).foregroundStyle(palette.secondary)
+                } else {
+                    Text("—")
+                }
+                if !warnings.isEmpty {
+                    Text(warnings.joined(separator: " · ")).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.system(size: Theme.fontSize(11))).monospacedDigit()
         }
     }
 
@@ -549,11 +602,13 @@ struct SettingsView: View {
 
     private var rule: some View { Rectangle().fill(palette.rule).frame(height: 0.5) }
 
-    private func groupTitle(_ title: String, note: String?) -> some View {
+    private func groupTitle(_ title: String, note: String?,
+                            actionTitle: String? = nil, action: (() -> Void)? = nil) -> some View {
         HStack {
             Text(title).fontWeight(.semibold)
             Spacer()
             if let note { Text(note).foregroundStyle(palette.tertiary) }
+            if let actionTitle, let action { settingsActionButton(title: actionTitle, action: action) }
         }
         .font(.system(size: Theme.fontSize(11.5)))
         .foregroundStyle(palette.secondary)
@@ -561,12 +616,106 @@ struct SettingsView: View {
     }
 
     private func formGroup<Content: View>(
-        _ title: String?, note: String? = nil, @ViewBuilder content: () -> Content
+        _ title: String?, note: String? = nil, actionTitle: String? = nil, action: (() -> Void)? = nil,
+        @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let title { groupTitle(title, note: note) }
+            if let title { groupTitle(title, note: note, actionTitle: actionTitle, action: action) }
             VStack(alignment: .leading, spacing: 0, content: content)
                 .modifier(InsetSurface(radius: 11))
+        }
+    }
+
+    @ViewBuilder
+    private var claudeQuotaSettings: some View {
+        formRow(L("Claude 额度来源")) {
+            segment(L("Claude 额度来源"), selection: Binding(
+                get: { store.claudeQuotaSource }, set: store.setClaudeQuotaSource
+            )) {
+                Text(L("Claude 登录")).tag(ClaudeQuotaSource.claudeLogin)
+                Text("T3 Code").tag(ClaudeQuotaSource.t3Code)
+            }
+            .frame(width: 200)
+        }
+        rule
+        if store.claudeQuotaSource == .claudeLogin {
+            formRow(L("Claude Code CLI 额度查询"), caption: L("Desktop 缓存不可用时使用本地 CLI 登录态查询")) {
+                toggle(L("Claude Code CLI 额度查询"), $claudeCLIQuotaEnabled)
+                    .onChange(of: claudeCLIQuotaEnabled) { _ in store.refresh() }
+            }
+            .help(L("默认关闭。开启后仅在 Claude Desktop 缓存不可用时，使用 Claude Code CLI 已有登录态向 Anthropic 查询 5h、周及模型额度，并缓存 5 分钟。登录 Token 只在内存中使用，不写入 Meterly 文件。"))
+        } else {
+            if store.t3ClaudeInstances.count > 1 {
+                formRow(L("T3 Claude 实例")) {
+                    Picker(L("T3 Claude 实例"), selection: Binding(
+                        get: { store.t3ClaudeInstanceID }, set: store.selectT3ClaudeInstance
+                    )) {
+                        ForEach(store.t3ClaudeInstances) { instance in
+                            Text(instance.name).tag(instance.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 220)
+                }
+            } else if let instance = store.t3ClaudeInstance {
+                formRow(L("T3 Claude 实例")) {
+                    Text(instance.name).foregroundStyle(palette.secondary)
+                }
+            }
+            if let instance = store.t3ClaudeInstance {
+                rule
+                formRow(L("与 Claude 登录共用额度历史"), caption: L("仅在此实例使用同一份 Claude 订阅时开启。")) {
+                    toggle(L("与 Claude 登录共用额度历史"), Binding(
+                        get: { store.sharedClaudeHistoryInstanceID == instance.id },
+                        set: { store.setClaudeHistorySharing($0, for: instance.id) }
+                    ))
+                }
+            }
+            if store.t3ClaudeInstance?.hasReading != true {
+                if store.t3ClaudeInstance != nil { rule }
+                formRow(store.t3ClaudeStatus, caption: store.t3ClaudeHint) {}
+            }
+        }
+    }
+
+    private func permissionBinding(_ enabled: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { enabled.wrappedValue }, set: { value in
+            guard value else { enabled.wrappedValue = false; return }
+            QuotaNotifications.request { granted in
+                quotaDenied = !granted
+                enabled.wrappedValue = granted
+            }
+        })
+    }
+
+    @ViewBuilder
+    private var quotaAlertSettings: some View {
+        formRow(L("剩余额度显示一位小数")) {
+            toggle(L("剩余额度显示一位小数"), $quotaDecimal)
+                .onChange(of: quotaDecimal) { _ in refreshMenuBar() }
+        }
+        rule
+        formRow(L("低额度提醒")) {
+            toggle(L("低额度提醒"), permissionBinding($quotaLow))
+        }
+        if quotaLow {
+            rule
+            let levels = QuotaAlerts.parse(quotaDraft)
+            formRow(L("提醒阈值（%）"), caption: levels == nil ? L("输入 1–99 的整数，用逗号分隔") : nil) {
+                TextField(QuotaAlerts.initial, text: $quotaDraft)
+                    .frame(width: 105)
+                    .onAppear { quotaDraft = quotaThresholds }
+                settingsActionButton(title: L("保存")) {
+                    guard let levels else { return }
+                    quotaThresholds = levels.map(String.init).joined(separator: ",")
+                    quotaDraft = quotaThresholds
+                }
+                .disabled(levels == nil || quotaDraft == quotaThresholds)
+            }
+        }
+        rule
+        formRow(L("额度回满提醒"), caption: quotaDenied ? L("请在系统设置中允许通知") : nil) {
+            toggle(L("额度回满提醒"), permissionBinding($quotaFull))
         }
     }
 

@@ -100,12 +100,6 @@
   --tool-deepseek: #4338ca;
   --tool-fable: #d97706;
 
-  /* Heatmap ramp (Light) */
-  --heat-0: rgba(0, 0, 0, 0.05);
-  --heat-1: #dbeafe;
-  --heat-2: #93c5fd;
-  --heat-3: #3b82f6;
-  --heat-4: #1d4ed8;
 
   /* Wrapped badge series tokens (Light) — aligned with main panel palette */
   --badge-gold: #d98218;
@@ -195,12 +189,6 @@
   --tool-deepseek: #738bf7;
   --tool-fable: #f59e0b;
 
-  /* Heatmap ramp (Dark) */
-  --heat-0: rgba(255, 255, 255, 0.05);
-  --heat-1: rgba(91, 156, 246, 0.24);
-  --heat-2: rgba(91, 156, 246, 0.48);
-  --heat-3: rgba(91, 156, 246, 0.74);
-  --heat-4: #60a5fa;
 
   /* Wrapped badge series tokens (Dark) — aligned with main panel palette */
   --badge-gold: #f7be58;
@@ -2258,189 +2246,6 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   padding-inline: 10px;
 }
 
-/* Projects */
-.proj-group-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  margin-bottom: 6px;
-}
-
-.proj-list {
-  border-radius: var(--radius-group);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.proj-row {
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  transition-property: background-color;
-  transition-duration: 120ms;
-}
-
-.proj-row + .proj-row {
-  border-top: 0.5px solid var(--color-separator);
-}
-
-.proj-row:hover {
-  background: var(--color-bg-surface-hover);
-}
-
-.proj-left {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.proj-title-line {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.proj-name {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.proj-path {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.port-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--color-status-ok-bg);
-  color: var(--color-status-ok);
-  font-size: 10.5px;
-  font-weight: 500;
-}
-
-.proj-right {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
-}
-
-.proj-stat {
-  text-align: end;
-}
-
-.pin-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-tertiary);
-}
-.pin-btn:hover {
-  background: var(--color-bg-sunken);
-  color: var(--color-text-primary);
-}
-.pin-btn.pinned {
-  color: var(--amber-400);
-}
-
-/* Heatmap */
-.heatmap-scroll {
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.heatmap-grid-wrap {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-}
-
-.hm-weekdays {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  padding-top: 1px;
-}
-
-.hm-weekdays span {
-  height: 12px;
-  line-height: 12px;
-  width: 14px;
-  text-align: center;
-}
-
-.hm-cols {
-  display: flex;
-  gap: 3px;
-}
-
-.hm-col {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.hm-cell {
-  width: 12px;
-  height: 12px;
-  border-radius: 2.5px;
-  cursor: pointer;
-  transition-property: transform;
-  transition-duration: 100ms;
-}
-
-.hm-cell.month-size {
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
-}
-
-.hm-cell:hover {
-  transform: scale(1.18);
-}
-
-.hm-cell.selected {
-  outline: 1.5px solid var(--color-text-primary);
-  outline-offset: 1px;
-}
-
-.hm-l0 { background: var(--heat-0); }
-.hm-l1 { background: var(--heat-1); }
-.hm-l2 { background: var(--heat-2); }
-.hm-l3 { background: var(--heat-3); }
-.hm-l4 { background: var(--heat-4); }
-
-.hm-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-
-.hm-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
 /* Quota History */
 .cycle-hero {
   display: flex;
@@ -3432,7 +3237,7 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   .mac-window { flex-direction: column; height: auto; }
   .win-sidebar { width: 100%; border-inline-end: none; border-bottom: 0.5px solid var(--color-separator); }
   .nav-list { flex-direction: row; overflow-x: auto; }
-  .kpi-grid, .two-col, .mb-matrix, .hm-detail-grid { grid-template-columns: 1fr 1fr; }
+  .kpi-grid, .two-col, .mb-matrix { grid-template-columns: 1fr 1fr; }
   .qstrip-row { flex-direction: column; align-items: stretch; }
   .qstrip-vdiv { display: none; }
   .qstrip-items.cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3600,13 +3405,9 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             <span>按模型</span>
           </button>
-          <button class="nav-item" data-pane="projects">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            <span>按项目</span>
-          </button>
-          <button class="nav-item" data-pane="heatmap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="4" height="4" rx="1"/><rect x="10" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg>
-            <span>热力图</span>
+          <button class="nav-item" data-pane="insights">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9m6 10V4m6 15v-6m5 6H2"/></svg>
+            <span>分析</span>
           </button>
           <button class="nav-item" data-pane="quota">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
@@ -3646,13 +3447,50 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
           <div id="pane-summary" class="dash-pane active"></div>
           <!-- Pane 2: Models -->
           <div id="pane-models" class="dash-pane"></div>
-          <!-- Pane 3: Projects -->
-          <div id="pane-projects" class="dash-pane"></div>
-          <!-- Pane 4: Heatmap -->
-          <div id="pane-heatmap" class="dash-pane"></div>
-          <!-- Pane 5: Quota History -->
+          <!-- Pane 3: Insights -->
+          <div id="pane-insights" class="dash-pane">
+<div class="mi" id="mi-demo">
+<style>
+.mi{display:grid;gap:12px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--color-text-primary,var(--foreground))}
+.mi .mi-nav,.mi .mi-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mi .mi-top{justify-content:space-between}
+.mi button{cursor:pointer;color:inherit;font:inherit;border:0;border-radius:7px;padding:6px 12px;background:transparent}
+.mi .mi-nav{padding:3px;background:var(--color-separator,var(--muted));border-radius:10px}
+.mi .mi-nav button{flex:auto}
+.mi button[aria-pressed=true],.mi .mi-card{background:var(--color-bg-surface,var(--card));box-shadow:var(--shadow-card,0 1px 3px var(--border))}
+.mi .mi-card{border-radius:14px;padding:15px;display:grid;gap:13px;border:1px solid var(--color-separator,var(--border))}
+.mi [hidden]{display:none}.mi small{font-size:12px;color:var(--color-text-secondary,var(--muted-foreground))}
+.mi .mi-row{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr 1fr;gap:7px;align-items:center;text-align:right}
+.mi .mi-row>:first-child{text-align:left}
+.mi b{font-weight:600}
+.mi i{display:inline-block;border-radius:50%;width:8px;height:8px;background:var(--dot);margin-right:7px}
+.mi .mi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.mi strong{font-size:20px;display:block;margin-top:4px}
+.mi svg{width:100%;height:84px}
+@media(max-width:480px){.mi .mi-row{grid-template-columns:1.6fr 1fr 1fr 1fr}.mi .mi-row>*:last-child{display:none}.mi button{padding:6px}}
+</style>
+<div class="mi-top"><b>明细　/　分析</b><small>全部设备　⌄　　 近 7 天　⌄　　 导出 CSV</small></div>
+<div class="mi-nav"><button aria-pressed="true">模型</button><button>周报</button><button>会话</button><button>订阅</button></div>
+<div class="mi-card">
+<div class="mi-top"><b>模型表现</b><small>按速度 ↓　　对比 2 项</small></div>
+<small class="mi-row"><span>模型</span><span>TTFT</span><span>tok/s</span><span>缓存</span><span>花费</span></small>
+<div class="mi-row"><b><i style="--dot:var(--tool-gemini,var(--chart-1))"></i>Gemini 4 Neon</b><span>5.8 s</span><b>132.6</b><span>92.5%</span><span>$38.64</span></div>
+<div class="mi-row"><b><i style="--dot:var(--tool-codex,var(--chart-2))"></i>GPT-6.1 Sol</b><span>1.3 s</span><b>108.2</b><span>97.5%</span><span>$64.10</span></div>
+<div class="mi-row"><b><i style="--dot:var(--tool-claude,var(--chart-3))"></i>Opus</b><span>1.7 s</span><b>86.4</b><span>98.3%</span><span>$83.21</span></div>
+</div>
+<div class="mi-card">
+<div class="mi-top"><b>输出速度 · tok/s</b><small>12 月 13 日 – 19 日</small></div>
+<svg viewBox="0 0 600 84" preserveAspectRatio="none"><path d="M0 12H600M0 42H600M0 72H600" stroke="var(--color-separator,var(--border))" stroke-dasharray="3 4"/><g fill="none" stroke-width="2.5" stroke-linejoin="round"><path d="M1 33L100 40L200 9L300 23L400 18L500 36L599 14" stroke="var(--tool-gemini,var(--chart-1))"/><path d="M1 69L100 53L200 65L300 47L400 56L500 43L599 54" stroke="var(--tool-codex,var(--chart-2))"/></g></svg>
+<div class="mi-grid"><span><small>Gemini · P50</small><strong>5.8 s</strong></span><span><small>P90</small><strong>8.1 s</strong></span><span><small>P95</small><strong>9.2 s</strong></span><span><small>思考占比</small><strong>32%</strong></span></div>
+</div>
+<div class="mi-card" hidden><b>本周用量</b><div class="mi-grid"><span>Token<strong>38.2M</strong></span><span>环比<strong>+12%</strong></span><span>API 估价<strong>$185.95</strong></span></div><small>最常用模型 · GPT-6.1 Sol</small></div>
+<div class="mi-card" hidden><div class="mi-top"><b>会话排行</b><small>按 Token ↓</small></div><div class="mi-top"><span>Meterly · GPT-6.1 Sol</span><b>2.4M</b></div><div class="mi-top"><span>Meterly · Opus</span><b>1.7M</b></div></div>
+<div class="mi-card" hidden><b>本月订阅 · Claude</b><div class="mi-grid"><span>月费<strong>$100</strong></span><span>API 估价<strong>$237</strong></span><span>估价 / 月费<strong>2.37×</strong></span></div></div>
+</div>
+          </div>
+          <!-- Pane 4: Quota History -->
           <div id="pane-quota" class="dash-pane"></div>
-          <!-- Pane 6: Wrapped -->
+          <!-- Pane 5: Wrapped -->
           <div id="pane-wrapped" class="dash-pane"></div>
         </div>
 
@@ -4000,16 +3838,7 @@ const QUOTA_SOURCES = [
   { id: 'antigravityArgonWeek', group: 'Antigravity', label: 'Gemini 4 Argon 周', short: 'Argon 周', logo: 'gemini', color: 'var(--tool-gemini)', pct: 100, stale: true }
 ];
 
-const PROJECTS = [
-  { id: 'meterly', name: 'meterly', path: '~/Desktop/code/meterly', group: 'today', lastActive: '今天', sessions: 42, tokens: 348000000, cost: 524.80, topModel: 'GPT-6.1 Sol', tools: ['codex', 'claude'], ports: [5173], pinned: true },
-  { id: 'nexus-api', name: 'nexus-api', path: '~/work/nexus-api', group: 'today', lastActive: '今天', sessions: 31, tokens: 264000000, cost: 418.20, topModel: 'GPT-6.1 Sol', tools: ['codex', 'deepseek'], ports: [3000, 8080], pinned: true },
-  { id: 'pulse-web', name: 'pulse-web', path: '~/work/pulse-web', group: 'today', lastActive: '今天', sessions: 24, tokens: 186000000, cost: 268.40, topModel: 'Opus 5.5', tools: ['claude', 'gemini'], ports: [4000], pinned: false },
-  { id: 'agent-eval', name: 'agent-eval', path: '~/lab/agent-eval', group: 'week', lastActive: '2 天前', sessions: 19, tokens: 142000000, cost: 214.60, topModel: 'Sonnet 5.5', tools: ['claude', 'pi', 'opencode'], ports: [], pinned: false },
-  { id: 'sync-daemon', name: 'sync-daemon', path: '~/work/sync-daemon', group: 'week', lastActive: '4 天前', sessions: 15, tokens: 118000000, cost: 162.10, topModel: 'DeepSeek V4.1 Flash', tools: ['deepseek', 'codex'], ports: [], pinned: false },
-  { id: 'dotfiles', name: 'dotfiles', path: '~/dotfiles', group: 'earlier', lastActive: '9 天前', sessions: 8, tokens: 34200000, cost: 41.30, topModel: 'GLM 5.3 Flash', tools: ['zcode', 'claude'], ports: [], pinned: false }
-];
-
-// Deterministic daily data for last 91 days (13 weeks) for heatmap & 14-day trend
+// Deterministic daily data for last 91 days (13 weeks) for 14-day trend
 const DAILY_SERIES = (() => {
   const days = [];
   const base = new Date(2026, 10, 28); // 2026-11-28
@@ -4328,16 +4157,13 @@ const state = {
   keepAwake: false,
 
   // Detail window state
-  dashPane: 'summary',   // summary | models | projects | heatmap | quota | wrapped
+  dashPane: 'summary',   // summary | models | insights | quota | wrapped
   dashRange: 'month',    // today | yesterday | week | month
   dashDevice: 'all',     // mirrors popDevice
   modelToolFilter: 'all',
   modelSort: 'cost',     // cost | tokens | tps | ttft
   expandedModelKey: null,
   expandedBadgeId: null,
-  projectQuery: '',
-  heatmapRange: 'year',  // week | month | year
-  selectedHeatDate: DAILY_SERIES[DAILY_SERIES.length - 1].date,
   quotaTool: 'claude',
   quotaSpan: '24h',
   antigravityQuotaWin: 'Gemini 5h',
@@ -4348,7 +4174,9 @@ const state = {
   toolVisible: {
     codex: true, claude: true, gemini: true, deepseek: true, pi: true, opencode: true, zcode: true
   },
-  mbContent: 'quota',    // quota | tokens
+  mbContent: 'quota',
+  combination: [true, true, false, false],
+  claudeSource: 'Claude 登录',
   mbTokenPeriod: 'today',// today | cycle
   mbStyle: 'system',     // system | color
   mbDensity: 'full',     // full | lowest | icon
@@ -4500,7 +4328,7 @@ function renderMenuBarStripHTML({ style, density, content, items, keepAwake }) {
     const iconColor = isColor ? 'var(--tool-claude)' : 'currentColor';
     return `<span class="mb-metric" style="color:${iconColor}">${LOGOS.meterly}</span>${keepAwake ? '<span class="mb-awake-dot"></span>' : ''}`;
   }
-  const visible = density === 'lowest'
+  const visible = content === 'combined' ? items : density === 'lowest'
     ? [items.slice().sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999))[0]]
     : items.slice(0, 2);
 
@@ -4518,6 +4346,12 @@ function renderMenuBarStripHTML({ style, density, content, items, keepAwake }) {
 
 function getLiveMenuBarConfig() {
   const isStale = state.appState === 'stale';
+  if (state.mbContent === 'combined') {
+    const items = ['28%', '39.6M', '$82.60', '108 tok/s']
+      .map((text, i) => ({ text, color: i ? 'currentColor' : 'var(--tool-gemini)' }))
+      .filter((_, i) => state.combination[i]);
+    return { style:state.mbStyle, density:'full', content:'combined', items, keepAwake:state.keepAwake };
+  }
   if (state.mbContent === 'tokens') {
     const items = [
       { text: state.mbTokenPeriod === 'today' ? '28.4M' : '1.84亿', color: 'var(--tool-codex)', pct: 1 },
@@ -4951,7 +4785,7 @@ function renderPopover() {
 // VIEW 3: Detail Window
 // =========================================================
 function renderDashboard() {
-  const titles = { summary: '汇总', models: '按模型', projects: '按项目', heatmap: '热力图', quota: '额度历史', wrapped: '回顾' };
+  const titles = { insights: '分析', summary: '汇总', models: '按模型', quota: '额度历史', wrapped: '回顾' };
   document.getElementById('dashToolbarTitle').textContent = titles[state.dashPane];
 
   // The toolbar only carries the range picker; other panes have their own controls, so drop the row.
@@ -4971,8 +4805,6 @@ function renderDashboard() {
 
   if (state.dashPane === 'summary') renderDashSummary();
   if (state.dashPane === 'models') renderDashModels();
-  if (state.dashPane === 'projects') renderDashProjects();
-  if (state.dashPane === 'heatmap') renderDashHeatmap();
   if (state.dashPane === 'quota') renderDashQuota();
   if (state.dashPane === 'wrapped') renderDashWrapped();
 }
@@ -5376,196 +5208,6 @@ function renderDashModels() {
   }));
 }
 
-function renderDashProjects() {
-  const pane = document.getElementById('pane-projects');
-  const q = state.projectQuery.trim().toLowerCase();
-  const f = scaleFactor(state.dashDevice);
-  const filtered = PROJECTS.filter(p => !q || p.name.toLowerCase().includes(q) || p.path.toLowerCase().includes(q));
-
-  const groups = [
-    { key: 'pinned', label: '置顶', items: filtered.filter(p => p.pinned) },
-    { key: 'today', label: '今天', items: filtered.filter(p => !p.pinned && p.group === 'today') },
-    { key: 'week', label: '本周', items: filtered.filter(p => !p.pinned && p.group === 'week') },
-    { key: 'earlier', label: '更早', items: filtered.filter(p => !p.pinned && p.group === 'earlier') }
-  ].filter(g => g.items.length > 0);
-
-  const toolColorMap = Object.fromEntries(TOOLS.map(t => [t.id, t.color]));
-
-  pane.innerHTML = `
-    <div class="filter-row">
-      <div class="search-input-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input class="mac-input" id="projSearchInput" type="text" placeholder="搜索项目名或路径…" value="${state.projectQuery}">
-      </div>
-      <span class="section-meta tabular">共 ${filtered.length} 个项目</span>
-    </div>
-
-    ${groups.map(g => `
-      <div>
-        <div class="proj-group-label">${g.label}</div>
-        <div class="proj-list">
-          ${g.items.map(p => `
-            <div class="proj-row">
-              <div class="proj-left">
-                <div class="proj-title-line">
-                  <span class="proj-name">${p.name}</span>
-                  <span style="display:inline-flex;gap:4px;">${p.tools.map(tid => `<span class="tool-dot" style="background:${toolColorMap[tid]};width:6px;height:6px;"></span>`).join('')}</span>
-                  ${p.ports.map(port => `<span class="port-pill mono"><span style="width:5px;height:5px;border-radius:50%;background:currentColor;"></span>:${port}</span>`).join('')}
-                </div>
-                <div class="proj-path mono">${p.path} · ${p.topModel}</div>
-              </div>
-              <div class="proj-right tabular">
-                <div class="proj-stat">
-                  <div style="font-size:12.5px;font-weight:600;">$${(p.cost * f).toFixed(2)}</div>
-                  <div style="font-size:11px;color:var(--color-text-tertiary);">${fmtTokens(Math.round(p.tokens * f))} · ${Math.max(1, Math.round(p.sessions * f))} 会话</div>
-                </div>
-                <button class="pin-btn ${p.pinned ? 'pinned' : ''}" data-pin-proj="${p.id}" title="${p.pinned ? '取消置顶' : '置顶'}">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="${p.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                </button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `).join('')}
-  `;
-
-  const input = document.getElementById('projSearchInput');
-  input.addEventListener('input', (e) => {
-    state.projectQuery = e.target.value;
-    renderDashProjects();
-    const next = document.getElementById('projSearchInput');
-    next.focus();
-    next.setSelectionRange(next.value.length, next.value.length);
-  });
-
-  pane.querySelectorAll('[data-pin-proj]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const proj = PROJECTS.find(p => p.id === btn.dataset.pinProj);
-      if (proj) proj.pinned = !proj.pinned;
-      renderDashProjects();
-    });
-  });
-}
-
-function renderDashHeatmap() {
-  const pane = document.getElementById('pane-heatmap');
-  const count = state.heatmapRange === 'week' ? 7 : state.heatmapRange === 'month' ? 35 : 91;
-  const slice = DAILY_SERIES.slice(-count);
-  const maxTok = Math.max(...slice.map(d => d.tokens), 1);
-
-  function heatLevel(tok) {
-    if (tok <= 0) return 'hm-l0';
-    const r = tok / maxTok;
-    if (r < 0.22) return 'hm-l1';
-    if (r < 0.48) return 'hm-l2';
-    if (r < 0.74) return 'hm-l3';
-    return 'hm-l4';
-  }
-
-  let gridHTML = '';
-  if (state.heatmapRange === 'week') {
-    gridHTML = `
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        ${slice.map(d => `
-          <button class="proj-row" style="border-radius:8px;padding:7px 10px;background:${state.selectedHeatDate === d.date ? 'var(--color-accent-subtle)' : 'var(--color-bg-sunken)'};border:none;" data-heat-date="${d.date}">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span class="hm-cell ${heatLevel(d.tokens)}" style="width:16px;height:16px;border-radius:4px;"></span>
-              <span class="mono" style="font-size:12px;">${d.date}</span>
-            </div>
-            <div class="tabular" style="display:flex;gap:14px;font-size:12px;">
-              <span style="color:var(--color-text-tertiary);">${fmtTokens(d.tokens)}</span>
-              <span style="font-weight:600;min-width:56px;text-align:end;">$${d.total.toFixed(2)}</span>
-            </div>
-          </button>
-        `).join('')}
-      </div>
-    `;
-  } else {
-    const cols = [];
-    for (let i = 0; i < slice.length; i += 7) {
-      cols.push(slice.slice(i, i + 7));
-    }
-    const isMonth = state.heatmapRange === 'month';
-    gridHTML = `
-      <div class="heatmap-scroll">
-        <div class="heatmap-grid-wrap">
-          <div class="hm-weekdays" style="gap:${isMonth ? 4 : 3}px;">
-            ${['一','二','三','四','五','六','日'].map(w => `<span style="height:${isMonth ? 24 : 12}px;line-height:${isMonth ? 24 : 12}px;">${w}</span>`).join('')}
-          </div>
-          <div class="hm-cols" style="gap:${isMonth ? 4 : 3}px;">
-            ${cols.map(col => `
-              <div class="hm-col" style="gap:${isMonth ? 4 : 3}px;">
-                ${col.map(d => `
-                  <div class="hm-cell ${isMonth ? 'month-size' : ''} ${heatLevel(d.tokens)} ${state.selectedHeatDate === d.date ? 'selected' : ''}" data-heat-date="${d.date}" title="${d.date} · $${d.total.toFixed(2)}"></div>
-                `).join('')}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-      <div class="hm-legend">
-        <span>少</span>
-        <span class="hm-cell hm-l0"></span>
-        <span class="hm-cell hm-l1"></span>
-        <span class="hm-cell hm-l2"></span>
-        <span class="hm-cell hm-l3"></span>
-        <span class="hm-cell hm-l4"></span>
-        <span>多</span>
-      </div>
-    `;
-  }
-
-  const sel = DAILY_SERIES.find(d => d.date === state.selectedHeatDate) || DAILY_SERIES[DAILY_SERIES.length - 1];
-  const f = scaleFactor(state.dashDevice);
-
-  pane.innerHTML = `
-    <div class="section-card">
-      <div class="section-head">
-        <span class="section-title">活跃热力图</span>
-        <div class="seg seg-sm" id="heatRangeSeg">
-          <button class="seg-btn ${state.heatmapRange === 'week' ? 'active' : ''}" data-hr="week">周</button>
-          <button class="seg-btn ${state.heatmapRange === 'month' ? 'active' : ''}" data-hr="month">月</button>
-          <button class="seg-btn ${state.heatmapRange === 'year' ? 'active' : ''}" data-hr="year">季</button>
-        </div>
-      </div>
-      ${gridHTML}
-    </div>
-
-    <div class="section-card">
-      <div class="section-head">
-        <span class="section-title mono">${sel.date}</span>
-        <span class="tabular" style="font-size:15px;font-weight:700;">$${(sel.total * f).toFixed(2)} <span style="font-size:12px;font-weight:500;color:var(--color-text-tertiary);margin-inline-start:6px;">${fmtTokens(Math.round(sel.tokens * f))} tok</span></span>
-      </div>
-      <div class="hm-detail-grid tabular">
-        ${[
-          { name: 'Codex', color: 'var(--tool-codex)', cost: sel.codex * f },
-          { name: 'Claude Code', color: 'var(--tool-claude)', cost: sel.claude * f },
-          { name: 'Gemini', color: 'var(--tool-gemini)', cost: sel.gemini * f },
-          { name: '其他工具', color: 'var(--tool-pi)', cost: sel.other * f }
-        ].map(item => `
-          <div style="padding:10px 12px;border-radius:8px;background:var(--color-bg-sunken);display:flex;flex-direction:column;gap:3px;">
-            <span style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--color-text-secondary);">
-              <span class="tool-dot" style="background:${item.color};width:6px;height:6px;"></span>${item.name}
-            </span>
-            <span style="font-size:14px;font-weight:650;">$${item.cost.toFixed(2)}</span>
-            <span style="font-size:11px;color:var(--color-text-tertiary);">${fmtTokens(Math.round(item.cost * 680000))}</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-
-  pane.querySelectorAll('[data-hr]').forEach(b => b.addEventListener('click', () => {
-    state.heatmapRange = b.dataset.hr;
-    renderDashHeatmap();
-  }));
-  pane.querySelectorAll('[data-heat-date]').forEach(c => c.addEventListener('click', () => {
-    state.selectedHeatDate = c.dataset.heatDate;
-    renderDashHeatmap();
-  }));
-}
-
 function renderDashQuota() {
   const pane = document.getElementById('pane-quota');
   const q = QUOTA_HISTORY_DATA[state.quotaTool];
@@ -5655,6 +5297,8 @@ function renderDashQuota() {
           <div class="tabular" style="font-size:11.5px;color:var(--color-text-tertiary);">≈ $${q.projectedCost}</div>
         </div>
       </div>
+      <div class="section-meta">预计剩余 ${fmtTokens(Math.max(0,q.projectedTokens-q.cycleTokens))} Token · 每日预算 ${fmtTokens(Math.max(0,q.projectedTokens-q.cycleTokens)/4)} Token</div>
+      <div class="section-meta">时间 42.9% · 已用 ${100-q.remaining}% · ${q.remaining>57.1?'按当前用量可用到重置':'预计早于重置用尽'}</div>
     </div>
 
     <div class="section-card">
@@ -6047,13 +5691,21 @@ function renderSettingsGeneral() {
     <div>
       <div class="form-group-title">额度与提醒</div>
       <div class="form-group">
+        <div class="form-row"><span class="form-label">Claude 额度来源</span>
+          <div class="seg seg-sm">${['Claude 登录','T3 Code'].map(x=>`<button class="seg-btn ${state.claudeSource===x?'active':''}" data-source="${x}">${x}</button>`).join('')}</div>
+        </div>
+        ${state.claudeSource==='T3 Code' ? `<div class="form-row">与 Claude 登录共用额度历史 ${switchHTML('shareHistory',state.shareHistory)}</div>`:`
         <div class="form-row">
           <div class="form-row-label">
             <span class="form-label">Claude Code CLI 额度查询</span>
             <span class="form-caption">Desktop 缓存不可用时使用本地 CLI 登录态查询</span>
           </div>
           ${switchHTML('claudeCLIQuota', state.claudeCLIQuota)}
-        </div>
+        </div>`}
+        <div class="form-row">剩余额度显示一位小数 ${switchHTML('decimals',state.decimals)}</div>
+        <div class="form-row">低额度提醒 ${switchHTML('lowQuota',state.lowQuota)}</div>
+        ${state.lowQuota ? '<div class="form-row">提醒阈值（%）<input value="20,10,5" size="10"></div>' : ''}
+        <div class="form-row">额度回满提醒 ${switchHTML('fullQuota',state.fullQuota)}</div>
         <div class="form-row">
           <div class="form-row-label"><span class="form-label">久坐提醒</span></div>
           <div style="display:flex;align-items:center;gap:10px;">
@@ -6102,6 +5754,7 @@ function renderSettingsGeneral() {
     state[k] = !state[k];
     renderSettingsGeneral();
   }));
+  el.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{state.claudeSource=b.dataset.source; renderSettingsGeneral()});
   el.querySelectorAll('[data-set-theme]').forEach(b => b.addEventListener('click', () => {
     state.appearance = b.dataset.setTheme;
     if (state.appearance !== 'system') setTheme(state.appearance);
@@ -6216,6 +5869,7 @@ function renderSettingsMenuBar() {
           <div class="seg seg-sm" style="width:190px;">
             <button class="seg-btn ${state.mbContent === 'quota' ? 'active' : ''}" data-mb-c="quota">额度百分比</button>
             <button class="seg-btn ${state.mbContent === 'tokens' ? 'active' : ''}" data-mb-c="tokens">Token 用量</button>
+            <button class="seg-btn ${state.mbContent === 'combined' ? 'active' : ''}" data-mb-c="combined">组合</button>
           </div>
         </div>
         ${state.mbContent === 'tokens' ? `
@@ -6227,6 +5881,7 @@ function renderSettingsMenuBar() {
             </div>
           </div>
         ` : ''}
+        ${state.mbContent === 'combined' ? ['额度百分比','今日 Token','今日费用','输出速度'].map((label,i)=>`<div class="form-row">${label}${switchHTML('mix:'+i,state.combination[i])}</div>`).join('') : `
         <div class="form-row">
           <span class="form-label">信息密度</span>
           <div class="seg seg-sm" style="width:210px;">
@@ -6235,7 +5890,7 @@ function renderSettingsMenuBar() {
             <button class="seg-btn ${state.mbDensity === 'icon' ? 'active' : ''}" data-mb-d="icon">仅图标</button>
           </div>
         </div>
-        <div class="style-cards" style="border-top:0.5px solid var(--color-separator);">
+        `}<div class="style-cards" style="border-top:0.5px solid var(--color-separator);">
           <button class="style-card ${state.mbStyle === 'system' ? 'active' : ''}" data-mb-s="system">
             <span class="mb-preview-chip">${renderMenuBarStripHTML(whiteCfg)}</span>
             <span class="style-card-name">白色</span>
@@ -6297,6 +5952,11 @@ function renderSettingsMenuBar() {
     renderSettingsMenuBar(); renderTopMenuBar();
   }));
   el.querySelectorAll('[data-sw]').forEach(sw => sw.addEventListener('click', () => {
+    if (sw.dataset.sw.startsWith('mix:')) {
+      const index = +sw.dataset.sw.slice(4);
+      state.combination[index] = !state.combination[index];
+      renderSettingsMenuBar(); renderTopMenuBar(); return;
+    }
     const id = sw.dataset.sw.replace('mbq:', '');
     state.mbQuotaEnabled[id] = !state.mbQuotaEnabled[id];
     renderSettingsMenuBar(); renderTopMenuBar();
@@ -6362,7 +6022,7 @@ function renderSettingsSync() {
       </div>
 
       <div>
-        <div class="form-group-title">已同步设备</div>
+        <div class="form-group-title">已同步设备 · 今日 Token</div>
         <div class="form-group">
           ${DEVICES.map(d => `
             <div class="form-row">
@@ -6370,10 +6030,10 @@ function renderSettingsSync() {
                 <span class="dev-dot ${d.status}" style="margin:0;flex-shrink:0;"></span>
                 <div class="form-row-label" style="min-width:0;">
                   <span class="form-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHTML(deviceName(d))}</span>
-                  <span class="form-caption">${d.isLocal ? `本机 · ${d.os}` : d.os}</span>
+                  <span class="form-caption">${d.isLocal ? `本机 · ${d.os}` : d.os} · ${d.id==='windows'?'1.1.9 · 建议升级':'1.1.12'} · ${d.lastSync}</span>
                 </div>
               </div>
-              <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);flex-shrink:0;">${d.isLocal ? state.syncLastText : d.lastSync}</span>
+              <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);flex-shrink:0;">${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · $${(d.share*83).toFixed(2)}</span>
             </div>
           `).join('')}
         </div>
@@ -6506,7 +6166,7 @@ function renderDeviceControl() {
             <span class="dev-menu-name">${escHTML(deviceName(d))}</span>
             ${d.isLocal ? '<span class="dev-tag">本机</span>' : ''}
           </span>
-          <span class="dev-menu-sub tabular">${d.os} · ${d.isLocal ? state.syncLastText : d.lastSync}</span>
+          <span class="dev-menu-sub tabular">${d.os} · ${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · $${(d.share*83).toFixed(2)}</span>
         </span>`)).join('')}
     </div>
   `;
@@ -6574,8 +6234,13 @@ renderDeviceControl();
   root.appendChild(document.getElementById('winToast'));
 })();
 
+const demo = document.getElementById('mi-demo');
+demo.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  demo.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  demo.querySelectorAll('.mi-card').forEach((x,k)=>x.hidden=(k<2?0:k-1)!==i);
+});
 const POP_PAGES = {
-  detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['projects', '按项目'], ['heatmap', '热力图'], ['quota', '额度历史'], ['wrapped', '回顾']] },
+  detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['insights', '分析'], ['quota', '额度历史'], ['wrapped', '回顾']] },
   settings: { key: 'settingsTab', items: [['general', '通用'], ['tools', '工具卡片'], ['menubar', '菜单栏'], ['sync', '多设备同步']] },
 };
 

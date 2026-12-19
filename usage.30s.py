@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TOKEI_COLLECTOR_REVISION=22
+# TOKEI_COLLECTOR_REVISION=23
 # <bitbar.title>AI Usage Bar</bitbar.title>
 # <bitbar.version>v0.1</bitbar.version>
 # <bitbar.author>local</bitbar.author>
@@ -31,6 +31,7 @@ from datetime import datetime, timedelta, date, timezone
 from pathlib import Path
 
 HOME = os.path.expanduser("~")
+_COLLECTOR_VERSION = "1.1.12"
 APPDATA = os.environ.get("APPDATA") or os.path.join(HOME, "AppData", "Roaming")
 LOCALAPPDATA = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local")
 _IS_WINDOWS = os.name == "nt"
@@ -7127,7 +7128,9 @@ def fetch_t3_antigravity_quota():
     last_error = None
     for profile, token_path in _t3_antigravity_profiles():
         # Keyed by profile and CLI build, not the token, which T3 rewrites on refresh.
-        marker = _provider_credential_marker("antigravity-t3", "agy-usage-v1", profile, executable)
+        account_key = _antigravity_account_key(_antigravity_token_email(token_path))
+        marker = _provider_credential_marker("antigravity-t3", "agy-usage-v1", profile, executable,
+                                             account_key or "")
         cached = _cached_provider_quota("antigravity-t3", marker, _PROVIDER_QUOTA_TTL)
         if cached:
             return cached
@@ -7179,11 +7182,26 @@ def _local_antigravity_account_key(quota):
     key = _antigravity_account_key((quota or {}).get("account"))
     if key:
         return key
-    for _profile, token_path in _t3_antigravity_profiles():
-        key = _antigravity_account_key(_antigravity_token_email(token_path))
-        if key:
+    keys = {_antigravity_account_key(_antigravity_token_email(path))
+            for _, path in _t3_antigravity_profiles()}
+    if len(keys) > 1 or None in keys or (quota or {}).get("available"):
+        raise RuntimeError("Antigravity 本机账号不明确，已暂停同步额度")
+    return next(iter(keys), None)
+
+
+def _antigravity_reading_key(reading):
+    if isinstance(reading, dict):
+        key = reading.get("account_key")
+        if isinstance(key, str) and re.fullmatch("[0-9a-f]{16}", key):
             return key
     return None
+
+
+def _antigravity_payload_key(payload):
+    quota = (payload or {}).get("antigravity") or {}
+    if quota.get("source") == "peer":
+        return _antigravity_reading_key(quota)
+    return _antigravity_account_key(quota.get("account"))
 
 
 _ANTIGRAVITY_PEER_MAX_AGE = 20 * 60
@@ -7200,14 +7218,34 @@ def _sync_antigravity_quota(quota):
                for row in quota.get("windows") or []
                if isinstance(row, dict) and row.get("usage_known") is not False
                and row.get("used_pct") is not None]
-    if not updated or not windows:
+    key = _antigravity_account_key(quota.get("account"))
+    if not updated or not windows or not key:
         return None
-    return {"updated": updated, "account_key": _antigravity_account_key(quota.get("account")),
+    return {"updated": updated, "account_key": key,
             "windows": windows}
 
 
-def _peer_antigravity_quota(account_key=None, now=None):
-    """Freshest synced reading of the same account (any account when either side is unknown)."""
+def _antigravity_peer_windows(reading):
+    rows = []
+    if not isinstance(reading.get("windows"), list):
+        return rows
+    for row in reading["windows"]:
+        if (not isinstance(row, dict) or row.get("usage_known") is False
+                or not str(row.get("id") or "").startswith("antigravity-")):
+            continue
+        window = _provider_window(row["id"], row.get("title") or row["id"], row.get("used_pct"),
+                                  row.get("reset"), row.get("window_minutes"))
+        if window["used_pct"] is None:
+            continue
+        if row.get("scope") == "model":
+            window["scope"] = "model"
+        rows.append(window)
+    return rows
+
+
+def _peer_antigravity_quota(account_key=None, now=None, *, report_conflict=False):
+    """Use only an exact match, or a single identifiable account when signed out."""
+    keys = set()
     now = int(now if now is not None else time.time())
     best = None
     for device, snapshot in _sync_peer_snapshots():
@@ -7217,29 +7255,27 @@ def _peer_antigravity_quota(account_key=None, now=None):
         updated = reading.get("updated")
         if type(updated) is not int or not now - _ANTIGRAVITY_PEER_MAX_AGE <= updated <= now + 300:
             continue
-        peer_key = reading.get("account_key")
-        if account_key and isinstance(peer_key, str) and peer_key != account_key:
+        peer_key = _antigravity_reading_key(reading)
+        if not peer_key:
+            continue
+        rows = _antigravity_peer_windows(reading)
+        if not rows:
+            continue
+        keys.add(peer_key)
+        if account_key and peer_key != account_key:
             continue
         if best is None or updated > best[0]:
-            best = (updated, device, reading)
+            best = (updated, device, reading, rows)
+    if (not account_key and len(keys) > 1) or (keys and best is None):
+        if report_conflict:
+            raise RuntimeError("Antigravity 同步账号冲突，请在本机登录要查看的账号")
+        return None
     if best is None:
         return None
-    updated, device, reading = best
-    rows = []
-    for row in reading.get("windows") or []:
-        if not isinstance(row, dict) or not str(row.get("id") or "").startswith("antigravity-"):
-            continue
-        window = _provider_window(row["id"], row.get("title") or row["id"], row.get("used_pct"),
-                                  row.get("reset"), row.get("window_minutes"))
-        if window["used_pct"] is None:
-            continue
-        if row.get("scope") == "model":
-            window["scope"] = "model"
-        rows.append(window)
-    if not rows:
-        return None
+    updated, device, reading, rows = best
     return {"available": True, "plan": None, "account": None, "windows": rows, "details": [],
-            "source": "peer", "device": device, "updated": updated, "stale": False}
+            "source": "peer", "account_key": reading["account_key"],
+            "device": device, "updated": updated, "stale": False}
 
 
 def scan_antigravity_quota():
@@ -7253,7 +7289,7 @@ def scan_antigravity_quota():
     if not quota.get("available") or quota.get("stale"):
         # The quota is account-wide: another device that can read it is as good
         # as this one, and it keeps this device's quota history continuous.
-        peer = _peer_antigravity_quota(_local_antigravity_account_key(quota))
+        peer = _peer_antigravity_quota(_local_antigravity_account_key(quota), report_conflict=True)
         if peer:
             return peer
     if error:
@@ -8712,7 +8748,12 @@ def compute(local_only=False):
         codex_reset_cards = _safe_scan(
             "codex_reset_cards", fetch_codex_reset_cards, lambda: {}, errors) or {}
 
+    if antigravity and antigravity.get("source") != "peer":
+        key = _antigravity_account_key(antigravity.get("account"))
+        if key:
+            antigravity = dict(antigravity, account_key=key)
     result = {
+        "_collector_version": _COLLECTOR_VERSION,
         "claude": {
             "ranges": cranges,
             "session_name": cur["name"], "session_total": cur_total,
@@ -8945,6 +8986,11 @@ def _collect_sync_snapshot():
         d["_ledger"] = ledger
     # 周期边界推不出来,只有观测到的那台机器知道 —— 不发布,别的机器就永远补不齐历史。
     anchors = _load_quota_anchors()
+    # Never publish archived accounts or attribute old anchors to a new sign-in.
+    active = anchors.get("_antigravity_key")
+    publish = active and active == _antigravity_payload_key(d) and d["antigravity"].get("source") != "peer"
+    anchors = {k: v for k, v in anchors.items() if not k.startswith("_antigravity_")
+               and (publish or not k.startswith("antigravity-"))}
     if anchors:
         d["_quota_anchors"] = anchors
     # Antigravity has no per-device ledger; other machines can only count this
@@ -10299,6 +10345,20 @@ def _antigravity_cycle_windows():
             if minutes == 10080]
 
 
+def _select_antigravity_anchors(anchors, key):
+    """Keep previous accounts locally so switching back restores their cycles."""
+    previous = anchors.get("_antigravity_key")
+    if previous == key:
+        return
+    saved = anchors.setdefault("_antigravity_history", {})
+    active = {name: anchors.pop(name) for name, _, _ in _antigravity_cycle_windows()
+              if name in anchors}
+    if active:
+        saved[previous or "unknown"] = active
+    anchors.update(saved.pop(key or "unknown", {}))
+    anchors["_antigravity_key"] = key
+
+
 def _quota_antigravity_readings(payload, now, observed_only=True):
     quota = (payload or {}).get("antigravity") or {}
     if not quota.get("available") or quota.get("stale"):
@@ -10505,7 +10565,7 @@ def _quota_local_day_range(day_key):
     return int(start.timestamp()), int(end.timestamp())
 
 
-def _quota_device_ledgers():
+def _quota_device_ledgers(antigravity_key=None):
     """→ ([(设备名, 账本 tools, 快照, 日表)], [peer 锚点表]) —— 本机 + 各 peer;本机快照为 None。
 
     额度% 是账号级的,只算本机会对不上(活儿可能全在另一台机器上干的);
@@ -10517,6 +10577,11 @@ def _quota_device_ledgers():
     for device, snapshot in _sync_peer_snapshots():
         # 锚点不看 _ledger:周期历史推不出来,哪台机器观测到的都得收下。
         incoming = snapshot.get("_quota_anchors")
+        peer_key = _antigravity_reading_key(snapshot.get("_antigravity_quota"))
+        if not peer_key or peer_key != antigravity_key:
+            if isinstance(incoming, dict):
+                incoming = {k: v for k, v in incoming.items() if not k.startswith("antigravity-")}
+            snapshot = {k: v for k, v in snapshot.items() if k != "_antigravity_quota_events"}
         if isinstance(incoming, dict):
             peer_anchors.append(incoming)
         tools = (snapshot.get("_ledger") or {}).get("tools")
@@ -10843,8 +10908,11 @@ def _record_local_quota_readings(payload, now=None):
         if reading:
             dirty |= _record_quota_anchor(anchors, tool, reading[1], reading[0], now,
                                           window=reading[3], observed_at=reading[2])
+    readings = _quota_antigravity_readings(payload, now)
+    if readings:
+        _select_antigravity_anchors(anchors, _antigravity_payload_key(payload))
     for key, _title, window in _antigravity_cycle_windows():
-        reading = _quota_antigravity_readings(payload, now).get(key)
+        reading = readings.get(key)
         if reading:
             dirty |= _record_quota_anchor(anchors, key, reading[1], reading[0], now, window=window)
     if dirty:
@@ -11227,6 +11295,9 @@ def _quota_cycle_specs(payload, devices, peer_anchors, now):
                 dirty |= _record_quota_anchor(anchors, tool, reading[1], reading[0], now,
                                               window=reading[3], observed_at=reading[2])
     readings = _quota_antigravity_readings(payload, now)
+    account_key = _antigravity_payload_key(payload)
+    if readings:
+        _select_antigravity_anchors(anchors, account_key)
     for key, _title, window in _antigravity_cycle_windows():
         if key in readings:
             used, reset = readings[key]
@@ -11241,6 +11312,8 @@ def _quota_cycle_specs(payload, devices, peer_anchors, now):
     dirty |= _reconcile_quota_anchor_peaks(anchors, boundaries, now)
     if dirty:
         _save_quota_anchors(anchors)
+    # A peer reading can select local history, but never changes the on-disk account.
+    _select_antigravity_anchors(anchors, account_key)
     for incoming in peer_anchors:
         _merge_quota_anchors(anchors, incoming)
     # 当前读数断了不等于历史没了 —— 有锚点就照旧切周期,
@@ -11282,7 +11355,7 @@ def _quota_detail_inputs():
 def build_quota_detail():
     payload, cache = _quota_detail_inputs()
     now = int(datetime.now().timestamp())
-    devices, peer_anchors = _quota_device_ledgers()
+    devices, peer_anchors = _quota_device_ledgers(_antigravity_payload_key(payload))
     charted, missing, anchors = _quota_cycle_specs(payload, devices, peer_anchors, now)
 
     planned = []
@@ -11337,6 +11410,216 @@ def build_quota_detail():
 
 def quota_detail():
     print(json.dumps(build_quota_detail(), ensure_ascii=False))
+
+
+# ---------- 离线洞察 ----------
+def _insight_rows(device, tool, dk, day):
+    date.fromisoformat(dk)
+    codex = tool in ("codex", "codex_reserve")
+    models = day.get("models") or {}
+    perf = _perf_summary(day.get("perf"), name=str)
+    for name, usage in (models or {"unknown": day}).items():
+        # Codex 日汇总含缓存输入，模型明细已拆开。只有 Codex 的 out 内含 reason。
+        tokens = _ledger_token_sum(usage, tool)
+        cost = float(usage.get("cost") or 0)
+        # Discard a malformed day before it invalidates the entire Swift payload.
+        if (not 0 <= tokens <= 10**15 or cost < 0 or float(usage.get("cost_cny") or 0) < 0
+                or any(not 0 <= int(usage.get(k, 0)) <= 10**15
+                       for k in (*_LEDGER_TOKEN_FIELDS, "cached"))):
+            raise ValueError("Invalid ledger totals")
+        if not (tokens or cost or usage.get("cost_cny")):
+            continue
+        row = dict(date=dk, device=device, tool=tool, model=nice_model(name),
+                   tokens=tokens, cost=cost)
+        for field, key in (("in", "input"), ("cr", "read"), ("cw", "write"),
+                           ("out", "output"), ("reason", "thinking"), ("thoughts", "thinking")):
+            if field in usage:
+                row[key] = int(usage[field])
+        if tool == "gemini" or (codex and not models):
+            if "cached" in usage:
+                row["read"] = min(row.get("input", 0), int(usage["cached"]))
+                row["input"] = row.get("input", 0) - row["read"]
+            else:
+                row.pop("input", None)
+        if codex and "output" in row:
+            if "thinking" in row:
+                row["output"] = max(0, row["output"] - row["thinking"])
+            else:
+                row.pop("output")
+        if usage.get("cost_cny"):
+            row["cny"] = float(usage["cost_cny"])
+        elif "input" in row and _has_known_price(name):
+            row["uncachedCost"] = row["input"] * _raw_price(name)["in"] / 1e6
+        if perf and name in perf["models"]:
+            row["perf"] = perf["models"][name]
+        yield row
+
+
+def _insight_activity(cache, warnings):
+    now = int(time.time())
+    sessions, bursts = {}, {}
+
+    def add(tool, sid, project, dk, usage, at=None):
+        tokens = _ledger_token_sum(usage, tool)
+        if tokens <= 0:
+            return
+        project = (project or "").replace("\\", "/").rstrip("/").split("/")[-1]
+        key = tool, sid, dk
+        if key not in sessions:
+            label = hashlib.sha256(sid.encode()).hexdigest()[:10]
+            sessions[key] = dict(date=dk, device=_QUOTA_SELF_DEVICE, tool=tool,
+                                 name=label, tokens=0, cost=0.0)
+        item = sessions[key]
+        item["tokens"] += tokens
+        item["cost"] += float(usage.get("cost") or 0)
+        if project and project != "?":
+            item["project"] = project
+        names = list(usage.get("models") or {})
+        model = usage.get("model") or (names[0] if len(names) == 1 else None)
+        if model and model != "unknown":
+            item.setdefault("model", nice_model(model))
+            if item["model"] != nice_model(model):
+                item["model"] = None
+        else:
+            item["model"] = None
+        if at:
+            observe(key, at, tokens, model)
+
+    def observe(key, at, tokens, model):
+        if not at or key not in sessions:
+            return
+        item = sessions[key]
+        item["_first"] = min(item.get("_first", at), at)
+        item["_last"] = max(item.get("_last", at), at)
+        if now - 300 < at <= now and tokens > 0:
+            tool, _, dk = key
+            group = tool, dk, model, item.get("project")
+            burst = bursts.setdefault(group, dict(date=dk, device=_QUOTA_SELF_DEVICE,
+                                                   tool=tool, tokens=0, at=0))
+            burst["tokens"] += tokens
+            burst["at"] = max(burst["at"], at)
+            if model and model != "unknown":
+                burst["model"] = nice_model(model)
+            if item.get("project"):
+                burst["project"] = item["project"]
+
+    seen_responses = set()
+    for tool in ("claude", "pi", "codex"):
+        for path, entry in (cache.get(tool) or {}).items():
+            if tool == "codex" and not entry.get("canonical"):
+                continue
+            sid = entry.get("session_id") or path
+            for dk, day in (entry.get("days") or {}).items():
+                if tool == "codex":
+                    main, reserve = _codex_split_day(day)
+                    add("codex_reserve", sid, entry.get("proj"), dk, reserve)
+                    day = main
+                add(tool, sid, entry.get("proj"), dk, day)
+            if tool != "codex" or not entry.get("event_count"):
+                continue
+            try:
+                start = int(entry.get("drop_count") or 0)
+                limit = max(0, int(entry["event_count"]) - start)
+                for event in _iter_codex_cached_events(path, start, limit):
+                    response = event[12] if len(event) > 12 else None
+                    if response:
+                        if response in seen_responses:
+                            continue
+                        seen_responses.add(response)
+                    model = event[11] if len(event) > 11 else None
+                    kind = "codex_reserve" if _codex_is_reserve_model(model) else "codex"
+                    observe((kind, sid, event[1]), _iso_to_epoch(event[0]),
+                            int(event[6]) + int(event[8]), model)
+            except (OSError, ValueError, TypeError, IndexError):
+                warnings.add("部分 Codex 事件缓存不可用")
+
+    for path, event in _dedupe_claude_events(_claude_events_with_side(cache.get("claude") or {})):
+        dt = parse_ts(event.get("timestamp"))
+        if dt:
+            observe(("claude", path, dt.astimezone().date().isoformat()), int(dt.timestamp()),
+                    _claude_event_total(event), event.get("model"))
+
+    for path, entry, record in _iter_deepseek_harness_records(cache.get("deepseek_harness") or {}):
+        add("deepseek_harness", entry.get("sid") or path, entry.get("proj"), record["date"],
+            record, int(record.get("ts") or 0) // 1000)
+
+    # 同 scan_gemini，每个 sid 只取优先级最高的一份缓存。
+    selected = {}
+    for path, entry in (cache.get("gemini") or {}).items():
+        sid = entry.get("sid") or path
+        score = (int(entry.get("rank", 0)), entry.get("updated") or "", int(entry.get("mtime", 0)))
+        if sid not in selected or score > selected[sid][0]:
+            selected[sid] = score, entry
+    for sid, (_, entry) in selected.items():
+        for event in entry.get("events", []):
+            dt = parse_ts(event.get("timestamp"))
+            if dt:
+                raw = event.get("tokens") or {}
+                values = [int(raw.get(k) or 0) for k in ("input", "output", "cached", "thoughts")]
+                usage = {"in": values[0], "out": values[1], "thoughts": values[3],
+                         "model": event.get("model") or "unknown"}
+                usage["cost"] = _gemini_event_cost(usage["model"], *values)
+                add("gemini", sid, entry.get("proj"), dt.astimezone().date().isoformat(),
+                    usage, int(dt.timestamp()))
+
+    for item in sessions.values():
+        duration = item.pop("_last", 0) - item.pop("_first", 0)
+        if duration > 0:
+            item["seconds"] = duration
+        if not item.get("model"):
+            item.pop("model", None)
+    spikes = [b for b in bursts.values() if b["tokens"] >= 1_000_000]
+    return list(sessions.values()), spikes
+
+
+def build_insights():
+    # 只读原文件，避开刷新、缓存迁移和账本自愈写入。会话不再计入账本。
+    warnings, rows = set(), []
+    ledger = _load_json(_LEDGER_FILE, {})
+    own = (_load_tokei_config() or {}).get("device_id") or ""
+    devices = {_QUOTA_SELF_DEVICE: ledger}
+    for device, snapshot in _sync_peer_snapshots():
+        if not isinstance(device, str) or not _sync_snapshot_filename(device) or device == _QUOTA_SELF_DEVICE:
+            continue
+        if device.casefold() == own.casefold():
+            continue
+        if snapshot.get("_ledger"):
+            devices.setdefault(device, snapshot["_ledger"])
+    for device, data in devices.items():
+        tools = data.get("tools") if isinstance(data, dict) else None
+        if not isinstance(tools, dict) or not tools:
+            warnings.add("部分设备暂无可用账本")
+            continue
+        for tool, days in tools.items():
+            if not isinstance(days, dict):
+                continue
+            for dk, day in days.items():
+                try:
+                    detail = list(_insight_rows(device, tool, dk, day))
+                    if "cost" in day and abs(sum(r["cost"] for r in detail) - day["cost"]) > 1e-6:
+                        for row in detail:
+                            row["costMismatch"] = True
+                    json.dumps(detail, allow_nan=False)
+                    rows.extend(detail)
+                except (ValueError, TypeError, AttributeError, KeyError, OverflowError):
+                    warnings.add("已跳过损坏的日账本记录")
+    sessions, spikes = [], []
+    try:
+        cache, damaged = _read_scan_cache_file()
+        if damaged and os.path.isfile(os.path.join(_scan_shard_dir(), _SCAN_SHARD_MANIFEST)):
+            warnings.add("部分扫描缓存不可用")
+        for tool in ("claude", "codex", "gemini", "pi", "deepseek_harness"):
+            try:
+                items, recent = _insight_activity({tool: cache.get(tool)}, warnings)
+                json.dumps(items, allow_nan=False)
+                sessions.extend(items)
+                spikes.extend(recent)
+            except (ValueError, TypeError, AttributeError, KeyError, IndexError, OverflowError):
+                warnings.add(f"{tool} 会话缓存不可用")
+        spikes.sort(key=lambda b: -b["at"])
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, OverflowError):
+        warnings.add("本机会话缓存不可用")
+    return dict(rows=rows, sessions=sessions, spikes=spikes, warnings=sorted(warnings))
 
 
 def build_dashboard(period="all"):
@@ -11569,6 +11852,9 @@ if __name__ == "__main__":
         for _stream in (sys.stdout, sys.stderr):
             if hasattr(_stream, "reconfigure"):
                 _stream.reconfigure(encoding="utf-8", errors="replace")
+    if "--insights" in sys.argv:
+        print(json.dumps(build_insights(), ensure_ascii=False, separators=(",", ":")))
+        sys.exit(0)
     if "--auto-update-prices" in sys.argv:
         sys.exit(update_prices(auto=True))
     if "--update-prices" in sys.argv:

@@ -149,9 +149,17 @@ struct UpdaterSecurityCheck {
                 "create", "-volname", "MeterlyUpdaterTest", "-srcfolder", source.path,
                 "-format", "UDZO", workspace.dmgURL.path,
             ])
+            // The final tamper check runs after launch. macOS protects that bundle
+            // against new marker files, so verify identity and contents in place.
+            let identity = try fm.attributesOfItem(atPath: installed.path)[.systemFileNumber] as? NSNumber
+            let sentinel = fm.fileExists(atPath: marker.path)
+                ? marker : installed.appendingPathComponent("Contents/Resources/signature.txt")
+            let before = try Data(contentsOf: sentinel)
             let result = try installer("prepare", workspace: workspace, installed: installed)
             try expect((result.status == 0) == succeeds, "Unexpected verification result: \(result.output)")
-            try expect(fm.fileExists(atPath: marker.path), "Preparation must keep the old app in place")
+            let after = try fm.attributesOfItem(atPath: installed.path)[.systemFileNumber] as? NSNumber
+            try expect(identity != nil && identity == after, "Preparation must keep the old app in place")
+            try expect(try Data(contentsOf: sentinel) == before, "Preparation must preserve installed contents")
             try expect(fm.fileExists(atPath: workspace.rootURL.path) == succeeds, "Clean up failed preparations")
             return workspace
         }
@@ -175,8 +183,6 @@ struct UpdaterSecurityCheck {
         let resource = candidate.appendingPathComponent("Contents/Resources/signature.txt")
         try Data("changed after signing".utf8).write(to: resource)
         try requireSuccess("/usr/bin/codesign", ["--display", candidate.path])
-        let restoredMarker = installed.appendingPathComponent("old")
-        try Data().write(to: restoredMarker)
         _ = try exercise(fixtureScript, succeeds: false)
     }
 

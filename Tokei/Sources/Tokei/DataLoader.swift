@@ -101,7 +101,8 @@ final class DataLoader {
     }
 
     private static var claudeCLIQuotaEnabled: Bool {
-        UserDefaults.standard.object(forKey: "claudeCLIQuotaEnabled") as? Bool ?? false
+        UserDefaults.standard.string(forKey: ClaudeQuotaSource.defaultsKey) != ClaudeQuotaSource.t3Code.rawValue &&
+            UserDefaults.standard.bool(forKey: "claudeCLIQuotaEnabled")
     }
 
     private static func claudeCacheRecords() -> [ClaudeCacheRecord] {
@@ -227,7 +228,7 @@ final class DataLoader {
     /// 缓存目录里两万多个文件，扫一遍要几百毫秒；一次刷新要用两遍，面板开着时 10 秒刷新一次。
     /// 而这份额度要等 Claude 桌面版自己去刷新才会变（几分钟一次），所以 60 秒内直接复用上次的结果。
     private static let claudeQuotaScanReuse: TimeInterval = 60
-    private static var lastClaudeQuotaScan: (at: Date, result: [String: Any]?)?
+    private static var lastClaudeQuotaScan: (at: Date, allowCLI: Bool, result: [String: Any]?)?
 
     /// Manual refresh: drop the 60s reuse and let the CLI bridge bypass its own cache once.
     static func requestClaudeQuotaRefresh() {
@@ -240,16 +241,17 @@ final class DataLoader {
     static func scanClaudeQuota(now: Date = Date()) -> [String: Any]? {
         claudeQuotaScanLock.lock()
         defer { claudeQuotaScanLock.unlock() }
-        if let last = lastClaudeQuotaScan {
+        let allowCLI = claudeCLIQuotaEnabled
+        if let last = lastClaudeQuotaScan, last.allowCLI == allowCLI {
             let age = now.timeIntervalSince(last.at)
             if age >= 0 && age < claudeQuotaScanReuse { return last.result }
         }
-        let result = scanClaudeQuotaNow(now: now)
-        lastClaudeQuotaScan = (now, result)
+        let result = scanClaudeQuotaNow(now: now, allowCLI: allowCLI)
+        lastClaudeQuotaScan = (now, allowCLI, result)
         return result
     }
 
-    private static func scanClaudeQuotaNow(now: Date) -> [String: Any]? {
+    private static func scanClaudeQuotaNow(now: Date, allowCLI: Bool) -> [String: Any]? {
         let nowEpoch = Int(now.timeIntervalSince1970)
         let horizon = now.timeIntervalSince1970 + claudeQuotaFutureSkew
         let records = claudeCacheRecords().filter { $0.modified <= horizon }
@@ -305,7 +307,7 @@ final class DataLoader {
             initialScan: initialScan,
             nowEpoch: nowEpoch
         )
-        guard claudeCLIQuotaEnabled,
+        guard allowCLI,
               !hasFreshClaudeCoreQuota(desktopQuota),
               let cliQuota = ClaudeCLIQuotaBridge.fetchQuota(now: now) else {
             return desktopQuota
@@ -541,7 +543,7 @@ final class DataLoader {
             guard let data = try? Data(contentsOf: url),
                   var raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else { continue }
-            for key in raw.keys where key.hasPrefix("_") { raw.removeValue(forKey: key) }
+            Usage.cleanSnapshot(&raw)
             if var claude = raw["claude"] as? [String: Any] {
                 normalizeClaudeQuota(&claude)
                 raw["claude"] = claude
@@ -571,7 +573,7 @@ final class DataLoader {
         let data = Data(result.stdout.utf8)
         do {
             guard var raw = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-            for key in raw.keys where key.hasPrefix("_") { raw.removeValue(forKey: key) }
+            Usage.cleanSnapshot(&raw)
             if var claude = raw["claude"] as? [String: Any] {
                 let scriptHasQuota = numberValue(claude["q5"]) != nil ||
                     numberValue(claude["q7"]) != nil ||
@@ -701,7 +703,8 @@ final class DataLoader {
 
     static func runScriptRaw(args: [String] = ["--json", "--no-sync-snapshot"], timeout: TimeInterval = 8,
                              extraEnvironment: [String: String] = [:]) -> ScriptResult {
-        let deepSeekSessions = prepareDeepSeekHarnessSessions()
+        let insightsOnly = args.contains("--insights")
+        let deepSeekSessions = insightsOnly ? nil : prepareDeepSeekHarnessSessions()
         let proc = Process()
         if pythonPath == "/usr/bin/env" {
             proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -711,8 +714,8 @@ final class DataLoader {
             proc.arguments = ["-c", scriptLauncherPython, scriptPath] + args
         }
         var environment = ProcessInfo.processInfo.environment
-        environment["TOKEI_DSH_DECOMPRESSED_DIR"] = deepSeekSessions.path
-        if let json = nativeClaudeQuotaJSON() {
+        environment["TOKEI_DSH_DECOMPRESSED_DIR"] = deepSeekSessions?.path
+        if !insightsOnly, let json = nativeClaudeQuotaJSON() {
             environment["TOKEI_CLAUDE_QUOTA_JSON"] = json
         } else {
             environment.removeValue(forKey: "TOKEI_CLAUDE_QUOTA_JSON")

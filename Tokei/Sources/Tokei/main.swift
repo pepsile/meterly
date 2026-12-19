@@ -28,6 +28,12 @@ final class Store: ObservableObject {
     lazy var syncManager = SyncManager()
     let quotaHistory: QuotaHistoryStore
     private let offline: Bool
+    @Published private(set) var claudeQuotaSource: ClaudeQuotaSource
+    @Published private(set) var t3ClaudeInstances: [T3ClaudeQuota.Instance] = []
+    @Published private(set) var t3ClaudeInstanceID: String
+    @Published private(set) var sharedClaudeHistoryInstanceID: String?
+    @Published private(set) var t3ClaudeDidRead = false
+    private var t3ClaudeReading = false
     private let defaults: UserDefaults
     let keepAwake = KeepAwake()
     let sitReminder = SitReminder()
@@ -52,6 +58,10 @@ final class Store: ObservableObject {
         self.offline = offline
         let preferences = defaults ?? .standard
         self.defaults = preferences
+        claudeQuotaSource = preferences.string(forKey: ClaudeQuotaSource.defaultsKey)
+            .flatMap(ClaudeQuotaSource.init(rawValue:)) ?? .claudeLogin
+        t3ClaudeInstanceID = preferences.string(forKey: ClaudeQuotaSource.instanceDefaultsKey) ?? ""
+        sharedClaudeHistoryInstanceID = preferences.string(forKey: ClaudeQuotaSource.sharedHistoryInstanceDefaultsKey)
         deviceScope = offline ? .all : DeviceScope.load(from: preferences)
         localLastSync = preferences.object(forKey: "localLastSync") as? Date
         if let defaults {
@@ -97,6 +107,94 @@ final class Store: ObservableObject {
         applyDisplayMode(updateStatusTitle: updateStatusTitle)
     }
 
+    func usageForDisplay(_ usage: Usage?) -> Usage? {
+        guard claudeQuotaSource == .t3Code, var displayed = usage else { return usage }
+        let instance = t3ClaudeInstance
+        let now = Date()
+        let checkedAt = instance?.checkedAt
+        func stale(_ reading: T3ClaudeQuota.Reading?) -> Bool? {
+            guard let reading, let checkedAt else { return nil }
+            return reading.isStale(checkedAt: checkedAt, now: now)
+        }
+        displayed.claude.q5 = instance?.session?.usedPercent
+        displayed.claude.q7 = instance?.weekly?.usedPercent
+        displayed.claude.qf = instance?.fable?.usedPercent
+        displayed.claude.q5_reset = instance?.session?.resetsAt.map { Int($0.timeIntervalSince1970) }
+        displayed.claude.q7_reset = instance?.weekly?.resetsAt.map { Int($0.timeIntervalSince1970) }
+        displayed.claude.qf_reset = instance?.fable?.resetsAt.map { Int($0.timeIntervalSince1970) }
+        displayed.claude.q5_stale = stale(instance?.session)
+        displayed.claude.q7_stale = stale(instance?.weekly)
+        displayed.claude.qf_stale = stale(instance?.fable)
+        displayed.claude.q_updated = instance?.hasReading == true ? checkedAt.map { Int($0.timeIntervalSince1970) } : nil
+        return displayed
+    }
+
+    var t3ClaudeInstance: T3ClaudeQuota.Instance? {
+        t3ClaudeInstances.first { $0.id == t3ClaudeInstanceID }
+    }
+
+    var t3ClaudeStatus: String {
+        if !t3ClaudeDidRead { return L("正在读取 T3 Claude 实例…") }
+        if t3ClaudeInstance == nil { return L("未检测到 T3 Claude 实例") }
+        return L("等待 T3 的额度数据")
+    }
+
+    var t3ClaudeHint: String? {
+        if !t3ClaudeDidRead { return nil }
+        if t3ClaudeInstance == nil { return L("在本机 T3 Code 中启用一个 Claude 实例") }
+        return L("在 T3 中用此 Claude 实例完成一轮对话")
+    }
+
+    func setClaudeQuotaSource(_ source: ClaudeQuotaSource) {
+        guard source != claudeQuotaSource else { return }
+        defaults.set(source.rawValue, forKey: ClaudeQuotaSource.defaultsKey)
+        claudeQuotaSource = source
+        t3ClaudeInstances = []
+        t3ClaudeDidRead = false
+        applyDisplayMode()
+        if source == .t3Code {
+            refreshT3ClaudeQuota()
+        } else {
+            refresh()
+        }
+    }
+
+    func selectT3ClaudeInstance(_ id: String) {
+        guard id != t3ClaudeInstanceID, t3ClaudeInstances.contains(where: { $0.id == id }) else { return }
+        t3ClaudeInstanceID = id
+        defaults.set(id, forKey: ClaudeQuotaSource.instanceDefaultsKey)
+        applyDisplayMode()
+    }
+
+    func setClaudeHistorySharing(_ enabled: Bool, for instanceID: String) {
+        guard claudeQuotaSource == .t3Code, t3ClaudeInstance?.id == instanceID else { return }
+        if !enabled && sharedClaudeHistoryInstanceID != instanceID { return }
+        let sharedID = enabled ? instanceID : nil
+        defaults.set(sharedID, forKey: ClaudeQuotaSource.sharedHistoryInstanceDefaultsKey)
+        sharedClaudeHistoryInstanceID = sharedID
+    }
+
+    private func refreshT3ClaudeQuota() {
+        guard !offline, claudeQuotaSource == .t3Code, !t3ClaudeReading else { return }
+        t3ClaudeReading = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let instances = T3ClaudeQuota.read()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.t3ClaudeReading = false
+                guard self.claudeQuotaSource == .t3Code else { return }
+                self.t3ClaudeDidRead = true
+                self.t3ClaudeInstances = instances
+                if self.t3ClaudeInstance == nil,
+                   let next = instances.first(where: { $0.id == "claudeAgent" }) ?? instances.first {
+                    self.selectT3ClaudeInstance(next.id)
+                } else {
+                    self.applyDisplayMode()
+                }
+            }
+        }
+    }
+
     func applyDisplayMode(updateStatusTitle: Bool = true) {
         let accountUsage = (syncEnabled ? allDevicesUsage : nil) ?? localUsage
         let displayed: Usage?
@@ -109,7 +207,11 @@ final class Store: ObservableObject {
             let peerUsage = peers.first { $0.deviceId == id }.map { SyncManager.alignedUsage(for: $0) }
             displayed = accountUsage?.replacingRanges(with: peerUsage) ?? peerUsage
         }
-        usage = displayed
+        usage = usageForDisplay(displayed)
+        if !offline, let usage {
+            let source = claudeQuotaSource == .t3Code ? "t3:" + t3ClaudeInstanceID : "claudeLogin"
+            QuotaNotifications.refresh(usage, claude: source, defaults: defaults)
+        }
         if updateStatusTitle {
             (NSApp.delegate as? AppDelegate)?.updateStatusTitle()
         }
@@ -135,6 +237,7 @@ final class Store: ObservableObject {
 
     func refresh(prewarmQuotaDetail: Bool = false) {
         guard !offline else { return }
+        refreshT3ClaudeQuota()
         quotaDetailPrewarmPending = quotaDetailPrewarmPending || prewarmQuotaDetail
         if refreshInFlight {
             refreshPending = true
@@ -164,6 +267,7 @@ final class Store: ObservableObject {
         DataLoader.load { [weak self] u in
             guard let self = self else { return }
             guard let local = u else {
+                self.localUsage?.collectionFailed = true
                 let hadPendingRefresh = self.refreshPending
                 let willRetry = self.usage == nil && self.retryCount < 3
                 if willRetry {
@@ -223,8 +327,9 @@ final class Store: ObservableObject {
         peers = report.peers
         peerLoadIssues = report.issues
         allDevicesUsage = allDevices
-        recordQuotaHistory(local, claudeQuotaSource: allDevices)
         applyDisplayMode(updateStatusTitle: false)
+        let quotaUsage = claudeQuotaSource == .t3Code ? usage ?? local : allDevices
+        recordQuotaHistory(local, quotaUsage: quotaUsage)
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         lastUpdated = L("更新 %@", formatter.string(from: Date()))
@@ -256,7 +361,7 @@ final class Store: ObservableObject {
 
     /// Codex 额度和模型 token 统计只用本机；Claude 额度本机读不到时，由其他设备合并进来，
     /// 所以三个 Claude 额度取合并后的值（没开同步或没有 peer 时，两者相同）。
-    private func recordQuotaHistory(_ usage: Usage, claudeQuotaSource: Usage) {
+    private func recordQuotaHistory(_ usage: Usage, quotaUsage: Usage) {
         let claudeRange = usage.claude.ranges.get(.today)
         let codexRange = usage.codex.ranges.get(.today)
         let claudeModels = claudeRange.models.reduce(into: [String: Int]()) { totals, model in
@@ -268,21 +373,23 @@ final class Store: ObservableObject {
                 model.in + model.out + model.cr + model.cw
         }
         quotaHistory.record(QuotaCapture(
-            claudeFiveHourRemaining: claudeQuotaSource.claude.q5_stale == true
-                ? nil : claudeQuotaSource.claude.q5.map { 100 - $0 },
-            claudeWeekRemaining: claudeQuotaSource.claude.q7_stale == true
-                ? nil : claudeQuotaSource.claude.q7.map { 100 - $0 },
-            claudeFableWeekRemaining: claudeQuotaSource.claude.qf_stale == true
-                ? nil : claudeQuotaSource.claude.qf.map { 100 - $0 },
+            claudeFiveHourRemaining: quotaUsage.claude.q5_stale == true
+                ? nil : quotaUsage.claude.q5.map { 100 - $0 },
+            claudeWeekRemaining: quotaUsage.claude.q7_stale == true
+                ? nil : quotaUsage.claude.q7.map { 100 - $0 },
+            claudeFableWeekRemaining: quotaUsage.claude.qf_stale == true
+                ? nil : quotaUsage.claude.qf.map { 100 - $0 },
             codexWeekRemaining: usage.codex.pw_stale == true
                 ? nil : usage.codex.pw.map { 100 - $0 },
-            claudeWeekReset: claudeQuotaSource.claude.q7_reset,
+            claudeWeekReset: quotaUsage.claude.q7_reset,
             codexWeekReset: usage.codex.rw,
             claudeModelTotals: claudeModels,
             codexModelTotals: codexModels,
             antigravityRemaining: usage.antigravity.remainingByWindow().filter {
                 $0.key.hasPrefix("antigravity-") && $0.key.hasSuffix("-weekly")
-            }
+            },
+            antigravityAccountKey: usage.antigravity.account_key,
+            t3ClaudeInstanceID: claudeQuotaSource == .t3Code ? t3ClaudeInstance?.id : nil
         ))
     }
 
@@ -533,12 +640,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     static func menuBarMetrics(store: Store, detail: QuotaDetailPayload?) -> [MenuBarMetric] {
         guard let u = store.usage else { return [.init(kind: .total, value: "…")] }
         if MenuBarContent.current == .tokens {
+            var tokenDetail = detail
+            if store.claudeQuotaSource == .t3Code {
+                tokenDetail?.cycles.removeAll { $0.tool == "claude" }
+            }
             return MenuBarTokenSource.metrics(
-                in: u, period: .current, detail: detail,
+                in: u, period: .current, detail: tokenDetail,
                 ledgerDeviceKey: store.scopedLedgerDeviceKey
             )
         }
-        let quotas = MenuBarQuotaSource.metrics(in: u)
+        let quotas = MenuBarQuotaSource.metrics(in: u, waitingForT3Claude:
+            store.claudeQuotaSource == .t3Code && store.t3ClaudeInstance?.hasReading != true)
+        if MenuBarContent.current == .combined {
+            let defaults = UserDefaults.standard
+            let selection = defaults.object(forKey: MenuBarCombination.defaultsKey) == nil
+                ? MenuBarCombination.initial : defaults.integer(forKey: MenuBarCombination.defaultsKey)
+            return MenuBarCombination.metrics(quotas: quotas, today: TodayUsage(u), selection: selection)
+        }
         guard quotas.isEmpty else { return quotas }
         // Only fall back to tokens when at least one quota source is enabled.
         guard MenuBarQuotaSource.allCases.contains(where: { $0.isEnabled }) else { return [] }
