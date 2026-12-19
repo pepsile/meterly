@@ -128,6 +128,12 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk \
 
 ## 更新日志
 
+### v1.1.14
+
+- 「明细 → 额度历史」的当前周期卡改用圆环显示剩余额度。横条显示已用比例，菱形标出本周期已过的时间，斜纹显示两者的差距。[查看额度卡截图](docs/images/quota-pace.png)
+- 用得偏快时，橙色斜纹和预计用尽时间会提醒你。卡片下方保留已用 Token、预计剩余和每日预算，展开「明细」可查看精确用量和各设备占比。
+- Claude Code、Codex 和 Antigravity 均支持新布局。数据不足时隐藏无法估算的金额和预算。
+
 ### v1.1.13
 
 - 「明细 → 分析」改用图表展示模型、周报、会话和订阅数据。[查看模型页截图](docs/images/model-analysis.png)

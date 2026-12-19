@@ -1,18 +1,41 @@
 import Foundation
 
 struct QuotaPace {
+    enum Status: Equatable {
+        case withinBudget, onPace, early(Int), imminent, exhausted
+    }
+
+    let used: Double
     let remaining: Int?
     let daily: Int?
     let elapsed: Double
     /// Only an exhaustion earlier than reset needs a timestamp.
     let exhaustion: Int?
 
+    let status: Status
+
+    static func percentage(_ value: Double) -> String {
+        if value > 0 && value < 0.05 { return "<0.1%" }
+        if value >= 99.95 && value < 100 { return ">99.9%" }
+        return String(format: "%.1f%%", value)
+    }
+
     init?(start: Int, end: Int, now: Int, used: Double, tokens: Int, capacity: Int?) {
         guard start >= 0, start < now, now < end, (0...100).contains(used), tokens >= 0 else { return nil }
+        self.used = used
         elapsed = 100 * Double(now - start) / Double(end - start)
         remaining = capacity.flatMap { $0 >= tokens ? $0 - tokens : nil }
         daily = remaining.flatMap { Int(exactly: (Double($0) / max(1, Double(end - now) / 86400)).rounded(.down)) }
         exhaustion = used > elapsed ? start + Int(Double(now - start) * 100 / used) : nil
+        if used >= 100 {
+            status = .exhausted
+        } else if abs(used - elapsed) < 0.5 {
+            status = .onPace
+        } else if let exhaustion {
+            status = exhaustion - now < 60 ? .imminent : .early(exhaustion)
+        } else {
+            status = .withinBudget
+        }
     }
 }
 

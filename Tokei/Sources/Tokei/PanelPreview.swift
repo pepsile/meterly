@@ -246,12 +246,20 @@ enum PanelPreview {
                                           "Preview Home": 15_600_000, "Preview Office": 7_200_000]
             return ["claude", "codex"].map { (tool: String) -> QuotaCycle in
                 QuotaCycle(tool: tool, window: "week", start: start,
-                           end: end - index * duration, used_pct: usedPct,
+                           end: end - index * duration, used_pct: tool == "codex" && index == 0 ? 57 : usedPct,
                            tokens: 61_200_000 + index * 23_000_000, cost: 78.40 + Double(index) * 32,
                            devices: devices, approx: false, current: index == 0)
             }
         }
-        return QuotaDetailPayload(daily: [], cycles: cycles,
+        let window = AntigravityHistoryWindow.geminiWeek
+        let start = now - duration * 18 / 100
+        let gemini = QuotaCycle(tool: "antigravity", window: "week", start: start,
+                                end: start + duration, used_pct: 39.73 / 1_319 * 100,
+                                tokens: 109_399_667, cost: 39.73,
+                                devices: [DeviceScope.localLedgerKey: 105_699_667, "Preview Home": 3_700_000],
+                                approx: false, current: true, window_id: window.rawValue,
+                                window_title: window.title, projection_available: true)
+        return QuotaDetailPayload(daily: [], cycles: cycles + [gemini],
                                   devices: [DeviceScope.localLedgerKey, "Preview Home", "Preview Office"], missing: [], now: now)
     }
 

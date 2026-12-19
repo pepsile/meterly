@@ -62,7 +62,6 @@ private struct QuotaHistoryFrame {
 struct QuotaHistoryView: View {
     private static let collapsedCycleLimit = 8
 
-    @AppStorage(SubscriptionQuotaPresentation.decimalKey) private var quotaDecimal = false
     @ObservedObject var history: QuotaHistoryStore
     let onLoad: () -> Void
     @ObservedObject private var detail = QuotaDetailRepository.shared
@@ -124,7 +123,10 @@ struct QuotaHistoryView: View {
                     .font(.system(size: Theme.fontSize(11)))
                     .foregroundStyle(.secondary)
             } else if let current = cycles.first(where: \.current) {
-                quotaSurface { cycleCard(current) }
+                quotaSurface {
+                    QuotaCycleCard(cycle: current, tint: tool.tint, deviceKey: ledgerDeviceKey)
+                        .id(current.id)
+                }
             } else if detail.payload == nil {
                 quotaSurface { cyclePlaceholder(L("正在读取额度周期…")) }
             } else if detail.payload?.missing.contains(cycleTool) == true {
@@ -164,12 +166,6 @@ struct QuotaHistoryView: View {
     private var pastCycles: some View {
         let past = cycles.filter { !$0.current }.sorted { $0.start > $1.start }
         if !past.isEmpty { quotaSurface { completedCyclesSection(cycleTool, past) } }
-    }
-
-    private var cycleUsageTitle: String {
-        guard let ledgerDeviceKey else { return L("这个周期已经用了") }
-        return ledgerDeviceKey == DeviceScope.localLedgerKey
-            ? L("本机本周期已用") : L("%@ 本周期已用", ledgerDeviceKey)
     }
 
     private func quotaSurface<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -307,128 +303,6 @@ struct QuotaHistoryView: View {
         }
     }
 
-    private func cycleCard(_ cycle: QuotaCycle) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle().fill(cycleTint(cycle.tool)).frame(width: 6, height: 6)
-                Text(cycle.tool == "antigravity"
-                     ? "Antigravity · \(L10n.data(cycle.window_title ?? ""))"
-                     : cycle.isMonthly ? L("%@ 月额度", cycleName(cycle.tool))
-                     : L("%@ 周额度", cycleName(cycle.tool)))
-                    .font(.system(size: Theme.fontSize(12), weight: .bold))
-                    .foregroundStyle(cycleTint(cycle.tool))
-                Spacer()
-                Text(L("%@ 后回满", Fmt.countdown(cycle.end)))
-                    .font(.system(size: Theme.fontSize(9.5)))
-                    .foregroundStyle(Color.secondary)
-            }
-            if let used = cycle.used_pct {
-                cycleProgress(used, cycle: cycle, tint: cycleTint(cycle.tool))
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(cycleUsageTitle)
-                        .font(.system(size: Theme.fontSize(9.5)))
-                        .foregroundStyle(Color.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text((cycle.approx ? "≈" : "") + Fmt.human(cycle.tokens))
-                            .font(.system(size: Theme.fontSize(25), weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Text("tokens")
-                            .font(.system(size: Theme.fontSize(10)))
-                            .foregroundStyle(Color.secondary)
-                    }
-                    HStack(spacing: 6) {
-                        if let cost = cycle.costLabel {
-                            Text("≈ \(cost)")
-                                .font(.system(size: Theme.fontSize(11), weight: .semibold, design: .monospaced))
-                                .foregroundStyle(Color.primary.opacity(0.82))
-                                .help(L("按 API 价估算；缺少完整明细时，周期首尾按 token 占比分摊"))
-                        }
-                        Text(Fmt.grouped(cycle.tokens))
-                            .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
-                            .foregroundStyle(Color.secondary)
-                    }
-                }
-                Spacer()
-                if let projected = cycle.projectedTotal {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(L("照这个用法，整个周期约"))
-                            .font(.system(size: Theme.fontSize(9.5)))
-                            .foregroundStyle(Color.secondary)
-                        Text(Fmt.human(projected))
-                            .font(.system(size: Theme.fontSize(17), weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.primary.opacity(0.82))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        if let projectedCost = cycle.projectedCost {
-                            Text(String(format: "≈ $%.0f", projectedCost))
-                                .font(.system(size: Theme.fontSize(10), design: .monospaced))
-                                .foregroundStyle(Color.secondary)
-                        }
-                    }
-                }
-            }
-            if let used = cycle.used_pct, cycle.projection_available != false,
-               let pace = QuotaPace(start: cycle.start, end: cycle.end, now: Int(Date().timeIntervalSince1970),
-                                    used: used, tokens: cycle.tokens, capacity: cycle.projectedTotal) {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let left = pace.remaining, let daily = pace.daily {
-                        Text(L("预计剩余 %@ tokens · 每日预算 %@ tokens", Fmt.human(left), Fmt.human(daily)))
-                    }
-                    let delta = used - pace.elapsed
-                    let status = abs(delta) < 0.5 ? L("进度相当") : delta > 0 ? L("消耗超前") : L("消耗滞后")
-                    Text(L("时间 %@%% · 已用 %@%% · %@", String(format: "%.1f", pace.elapsed),
-                           String(format: "%.1f", used), status))
-                    if used >= 100 {
-                        Text(L("已用尽"))
-                    } else if let end = pace.exhaustion {
-                        Text(L("预计 %@ 用尽，早于重置", Fmt.reset(end)))
-                            .foregroundStyle(Color.orange)
-                    } else if used > 0 {
-                        Text(L("按当前用量可用到重置"))
-                    }
-                }
-                .font(.system(size: Theme.fontSize(10)))
-                .foregroundStyle(Color.secondary)
-            }
-            if cycle.deviceBreakdown.count > 1 {
-                Text(cycle.deviceBreakdown
-                        .map { "\(L10n.data($0.name)) \(Fmt.human($0.tokens))" }
-                        .joined(separator: "  ·  "))
-                    .font(.system(size: Theme.fontSize(9), design: .monospaced))
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-        }
-    }
-
-    private func cycleProgress(_ used: Double, cycle: QuotaCycle, tint: Color) -> some View {
-        HStack(spacing: 8) {
-            GeometryReader { geometry in
-                let ratio = 1 - min(max(used, 0), 100) / 100
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Color.primary.opacity(0.08))
-                    Capsule()
-                        .fill(tint.opacity(0.85))
-                        .frame(width: geometry.size.width * ratio)
-                }
-            }
-            .frame(height: 7)
-            Text(L("剩 %@%%", SubscriptionQuotaPresentation.number(100 - used,
-                key: cycle.window_id ?? (cycle.tool + "Week"), reset: cycle.end, decimal: quotaDecimal)))
-                .font(.system(size: Theme.fontSize(10), weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.primary.opacity(0.82))
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minWidth: 62, alignment: .trailing)
-        }
-    }
-
     private func completedCyclesSection(
         _ tool: String,
         _ cycles: [QuotaCycle]
@@ -517,14 +391,6 @@ struct QuotaHistoryView: View {
                 .buttonStyle(.plain)
                 .padding(.top, 2)
             }
-        }
-    }
-
-    private func cycleName(_ tool: String) -> String {
-        switch tool {
-        case "antigravity": return "Antigravity"
-        case "claude": return "Claude Code"
-        default: return "Codex"
         }
     }
 

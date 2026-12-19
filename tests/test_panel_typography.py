@@ -14,6 +14,7 @@ PANEL_FILES = [
     "InsightModels.swift",
     "InsightReports.swift",
     "QuotaHistoryView.swift",
+    "QuotaCycleCard.swift",
     "Design.swift",
     "SettingsView.swift",
     "DiagnosticsView.swift",

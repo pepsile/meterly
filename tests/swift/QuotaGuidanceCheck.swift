@@ -5,6 +5,18 @@ struct QuotaGuidanceCheck {
     static func main() throws {
         let pace = QuotaPace(start: 0, end: 172800, now: 43200, used: 50, tokens: 300, capacity: 600)!
         precondition(pace.remaining == 300 && pace.daily == 200 && pace.exhaustion == 86400 && pace.elapsed == 25)
+        precondition(pace.status == .early(86400))
+        let slow = QuotaPace(start: 0, end: 1000, now: 180, used: 3, tokens: 300, capacity: 10000)!
+        precondition(slow.status == .withinBudget && slow.elapsed == 18)
+        for (used, expected): (Double, QuotaPace.Status) in [
+            (18, .onPace), (18.49, .onPace), (18.5, .early(972)), (99.999, .imminent), (100, .exhausted)
+        ] {
+            let sample = QuotaPace(start: 0, end: 1000, now: 180, used: used, tokens: 300, capacity: nil)!
+            precondition(sample.status == expected)
+        }
+        precondition(QuotaPace.percentage(0.001) == "<0.1%" && QuotaPace.percentage(99.999) == ">99.9%")
+        precondition(QuotaPace.percentage(100) == "100.0%" && QuotaPace.percentage(18) == "18.0%")
+        precondition(QuotaPace(start: 0, end: 100, now: 50, used: .nan, tokens: 0, capacity: nil) == nil)
         precondition(QuotaPace(start: 0, end: 100, now: 100, used: 1, tokens: 1, capacity: nil) == nil)
         let sparse = QuotaPace(start: 0, end: 100, now: 50, used: 0, tokens: 0, capacity: nil)!
         precondition(sparse.remaining == nil && sparse.exhaustion == nil)

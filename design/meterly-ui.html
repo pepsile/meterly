@@ -2247,19 +2247,101 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 }
 
 /* Quota History */
-.cycle-hero {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+/* Quota pace */
+#pane-quota #agWinSelect { field-sizing: content; max-width: 132px; height: 32px; padding-inline: 6px; }
+#pane-quota .tool-tab { padding-inline: 5px; gap:5px; }
+#pane-quota .seg-lg .seg-btn { padding-inline: 6px; }
+.qp-card {
+  --tint: color-mix(in srgb, var(--tool) 78%, var(--color-bg-surface));
+  --hint: var(--color-text-secondary);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
   gap: 16px;
 }
+.qp-card .qp-line, .qp-card .qp-header, .qp-card .qp-face, .qp-card .qp-state,
+.qp-card .qp-key, .qp-card summary, .qp-card .qp-reset {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qp-card .qp-header, .qp-card .qp-line { justify-content: space-between; flex-wrap: wrap; }
+.qp-card .qp-key { font-size: 14px; font-weight: 650; }
+.qp-card .qp-key::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--tint); margin-right: 3px;
+}
+.qp-card .qp-reset { font-size: 12px; color: var(--hint); }
+.qp-card .qp-face { gap: 25px; padding: 0 3px; }
+.qp-card .qp-ring {
+  position: relative; flex: none; width: 100px; aspect-ratio: 1; display: grid;
+  place-content: center; justify-items: center; gap: 1px;
+}
+.qp-card .qp-ring::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--tint),var(--tool) var(--remaining),var(--color-bg-track) var(--remaining));
+  mask: radial-gradient(closest-side,transparent calc(100% - 9px),black calc(100% - 8px));
+}
+.qp-card .qp-ring b { font: 700 21px/1.18 var(--font-display); letter-spacing: -.035em; }
+.qp-card .qp-ring small { color: var(--hint); font-size: 11px; }
+.qp-card .qp-body { flex: 1; min-width: 0; display: grid; gap: 13px; }
+.qp-card .qp-state { padding: 3px 8px; font-size: 11.5px; font-weight: 550; border-radius: 20px;
+  background: var(--color-status-ok-bg); color: var(--color-status-ok); gap: 4px; }
+.qp-card .qp-state.fast { background: var(--color-status-warn-bg); color: var(--color-status-warn); }
+.qp-card .qp-state.empty { background: var(--color-status-danger-bg); color: var(--color-status-danger); }
+.qp-card .qp-used { display:flex; align-items: baseline; gap: 6px; font-size:13px; font-weight:550; }
+.qp-card .qp-used b { font: 680 21px/1.12 var(--font-display); letter-spacing: -.025em; }
+.qp-card .qp-used span { color: var(--hint); font-weight: 500; font-size:14px; }
+.qp-card .qp-scale { position: relative; height: 12px; }
+.qp-card .qp-track { position:absolute; inset:0; overflow:hidden; border-radius: 8px; background: var(--color-bg-track); }
+.qp-card .qp-fill { position:absolute; inset:0 auto 0 0; width: var(--used); border-radius: 8px;
+  background:linear-gradient(to right,var(--tint),var(--tool)); }
+.qp-card .qp-gap {
+  position:absolute; inset-block:0; left:min(var(--used),var(--target)); width:var(--gap);
+  background:repeating-linear-gradient(120deg,transparent 0 3px,color-mix(in srgb,var(--tool) 30%,transparent) 3px 5px),
+    color-mix(in srgb,var(--tool) 9%,transparent);
+}
+.qp-card .qp-gap.fast { background:repeating-linear-gradient(120deg,transparent 0 3px,#fff5 3px 5px),var(--color-status-warn); }
+.qp-card .qp-needle {
+  position:absolute; top:-4px; bottom:-4px; width:2px; left:var(--target); transform:translateX(-50%);
+  background: var(--color-text-primary); box-shadow:0 0 0 1.5px var(--color-bg-surface); border-radius: 2px;
+}
+.qp-card .qp-needle::before { content:""; position:absolute; left:-3px; top:-1px; width:8px; height:8px;
+  transform:rotate(45deg); border-radius: 2px; background:var(--color-text-primary); }
+.qp-card .qp-caption { font-size: 12px; color:var(--hint); }
+.qp-card .qp-full-cost { text-align:right; }
+.qp-card .qp-metrics { display:grid; grid-template-columns:repeat(3,1fr); flex:1; }
+.qp-card .qp-stat { display:grid; gap:4px; color:var(--hint); font-size:11.5px; }
+.qp-card .qp-stat:not(:first-child) { padding-left:20px; border-left:1px solid var(--color-separator); }
+.qp-card .qp-stat b { font: 650 18px/1.15 var(--font-display); color:var(--color-text-primary); letter-spacing:-.02em; }
+.qp-card summary { list-style:none; gap:4px; color:var(--color-accent-text); font-size:12px; cursor:pointer; }
+.qp-card summary::-webkit-details-marker { display:none; }
+.qp-card details[open] summary svg { transform:rotate(180deg); }
 
-.cycle-big {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+.qp-card .qp-info { margin-top:13px; font-size:12px; color:var(--hint); padding-top: 13px; display:grid; gap:10px; border-top:1px solid var(--color-separator); }
+.qp-card .qp-dev { display:grid; grid-template-columns:90px 1fr 85px; align-items:center; gap:12px; }
+.qp-card .qp-dev b { color:var(--color-text-primary); font-weight:550; text-align:right; }
+.qp-card .qp-dev i { height:6px; border-radius:5px; background:var(--color-bg-track); }
+.qp-card .qp-dev i::before { content:""; display:block; height:100%; width:var(--part); background:var(--tint); border-radius:5px; }
+.qp-card .qp-expand { display:flex; align-items:center; gap:4px; }
+
+.qp-card .qp-bottom { border-top:1px solid var(--color-separator); padding-top:13px; }
+@container (max-width: 525px) {
+  .qp-card .qp-face { gap:14px; padding:0; }
+  .qp-card .qp-ring { width:82px; }
+  .qp-card .qp-ring b { font-size:18px; }
+  .qp-card .qp-stat:not(:first-child) { padding-left:10px; }
+  .qp-card .qp-stat b { font-size:16px; }
+  .qp-card .qp-caption { font-size:11px; }
+}
+@container (max-width: 425px) {
+  .qp-card .qp-face { display:grid; grid-template-columns: 82px 1fr; gap:15px; }
+  .qp-card .qp-body { display:contents; }
+  .qp-card .qp-scale, .qp-card .qp-caption { grid-column:1/-1; }
+  .qp-card .qp-used { flex-wrap:wrap; }
+  .qp-card summary { display:grid; gap:12px; grid-template-columns:1fr; }
+  .qp-card .qp-stat { font-size:11px; }
+  .qp-card .qp-dev { grid-template-columns:65px 1fr 68px; }
 }
 
 .cycle-row {
@@ -3953,7 +4035,7 @@ const RHYTHM_24H = [18, 9, 4, 2, 1, 1, 3, 8, 22, 46, 68, 74, 51, 44, 79, 86, 92,
 const QUOTA_HISTORY_DATA = {
   claude: {
     name: 'Claude Code', color: 'var(--tool-claude)', windowLabel: '周 · 全部',
-    remaining: 85, used: 15, resetIn: '4d 9h 后回满', cycleTokens: 61200000, cycleCost: 78.40,
+    remaining: 85, used: 15, hours: 168, elapsed: 37.5, resetIn: '4d 9h 后回满', cycleTokens: 61200000, cycleCost: 78.40,
     projectedTokens: 408000000, projectedCost: 522,
     devices: [{ name: 'Mac', tok: 38400000 }, { name: 'home', tok: 15600000 }, { name: 'Windows', tok: 7200000 }],
     curve: [100, 99, 98, 96, 95, 95, 93, 91, 90, 90, 88, 87, 86, 85],
@@ -3967,7 +4049,7 @@ const QUOTA_HISTORY_DATA = {
   },
   codex: {
     name: 'Codex', color: 'var(--tool-codex)', windowLabel: '周额度',
-    remaining: 44, used: 56, resetIn: '3d 11h 后回满', cycleTokens: 184000000, cycleCost: 312.40,
+    remaining: 44, used: 56, hours: 168, elapsed: 100 * 85 / 168, resetIn: '3d 11h 后回满', cycleTokens: 184000000, cycleCost: 312.40,
     projectedTokens: 328000000, projectedCost: 558,
     devices: [{ name: 'Mac', tok: 108000000 }, { name: 'home', tok: 52000000 }, { name: 'Windows', tok: 24000000 }],
     curve: [100, 96, 91, 86, 82, 77, 73, 68, 63, 59, 55, 51, 47, 44],
@@ -3981,8 +4063,8 @@ const QUOTA_HISTORY_DATA = {
   },
   antigravity: {
     name: 'Antigravity', color: 'var(--tool-gemini)', windowLabel: 'Gemini 5h',
-    remaining: 28, used: 72, resetIn: '3h 15m 后回满', cycleTokens: 21600000, cycleCost: 14.20,
-    projectedTokens: 98000000, projectedCost: 65,
+    remaining: 28, used: 72, hours: 5, elapsed: 35, resetIn: '3h 15m 后回满', cycleTokens: 21600000, cycleCost: 14.20,
+    projectedTokens: 30000000, projectedCost: 19.72,
     devices: [{ name: 'Mac', tok: 21600000 }],
     curve: [100, 98, 96, 95, 92, 90, 89, 87, 85, 83, 82, 80, 79, 78],
     curve5h: [100, 94, 88, 82, 74, 68, 61, 55, 49, 44, 39, 35, 31, 28],
@@ -4254,7 +4336,7 @@ const state = {
   expandedBadgeId: null,
   quotaTool: 'claude',
   quotaSpan: '24h',
-  antigravityQuotaWin: 'Gemini 5h',
+  antigravityQuotaWin: 'Gemini 周',
   diagOpen: false,
 
   // Settings state (live-linked to menu bar & popover!)
@@ -5296,9 +5378,77 @@ function renderDashModels() {
   }));
 }
 
+// Quota pace. The full-cycle estimate uses the same API-price basis as recorded usage.
+function quotaPaceCard(q) {
+  const used = q.used;
+  const target = q.elapsed;
+  const ahead = used > target;
+  const exhausted = used >= 100;
+  const gap = Math.abs(used - target);
+  const full = q.projectedCost;
+  const left = q.projectedTokens == null ? null : Math.max(0, q.projectedTokens - q.cycleTokens);
+  const days = Math.max(1, q.hours * (1 - target / 100) / 24);
+  const budget = left == null ? null : Math.floor(left / days);
+  const duration = hours => {
+    const minutes = Math.round(hours * 60);
+    return (minutes >= 60 ? Math.floor(minutes / 60) + 'h ' : '') + minutes % 60 + 'm';
+  };
+  const status = exhausted ? '已用尽' : Math.abs(used - target) < .5 ? '与时间进度一致'
+    : ahead ? '预计 ' + duration(q.hours * target / used * (1 - used / 100)) + ' 后用尽' : '预计可用到重置';
+  const icon = path => '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+  const clock = icon('<circle cx="10" cy="10" r="7.6"/><path d="M10 5.5v4.8l3.1 1.7"/>');
+  const signal = icon(exhausted || (ahead && gap >= .5) ? '<path d="M9 3q1-1.5 2 0l7 13q.4 1-1 1H3q-1.4 0-1-1Z M10 7v4m0 3v.1"/>'
+    : '<circle cx="10" cy="10" r="7.6"/><path d="m6.6 10 2.3 2.4 4.7-5"/>');
+  const tokens = n => n == null ? '—' : n >= 1e8 ? (n / 1e8).toFixed(1)+' 亿' : fmtTokens(n);
+  const money = n => n == null ? '' : '≈ $' + n.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+  const devices = q.devices.map(d => `<div class="qp-dev"><span>${d.name}</span><i style="--part:${100*d.tok/(q.cycleTokens || 1)}%"></i><b>${tokens(d.tok)}</b></div>`).join('');
+  return `<section class="section-card qp-card" aria-label="周期额度" style="--tool:${q.color};--used:${used}%;--remaining:${100-used}%;--target:${target}%;--gap:${gap}%">
+    <div class="qp-header"><div class="qp-key">${q.name} · ${q.windowLabel}</div><div class="qp-reset">${clock} ${q.resetIn}</div></div>
+    <div class="qp-face">
+      <div class="qp-ring"><b>${(100-used).toFixed(1)}%</b><small>剩余额度</small></div>
+      <div class="qp-body">
+        <div class="qp-line">
+          <div class="qp-used">已用 <b>${used.toFixed(1)}%</b><span>${money(q.cycleCost)}</span></div>
+          <div class="qp-state ${exhausted?'empty':ahead && gap>=.5?'fast':''}">${signal}${status}</div>
+        </div>
+        <div class="qp-scale" role="img" aria-label="已用 ${used.toFixed(1)}%，匀速参考 ${target.toFixed(1)}%">
+          <div class="qp-track"><div class="qp-fill"></div><div class="qp-gap ${ahead?'fast':''}"></div></div>
+          <div class="qp-needle"></div>
+        </div>
+        ${full == null ? '' : `<div class="qp-caption qp-full-cost">满额 API 估价 ≈ $${Math.round(full).toLocaleString('en-US')}</div>`}
+      </div>
+    </div>
+    <details class="qp-bottom">
+      <summary>
+        <span class="qp-metrics">
+          <span class="qp-stat">已用 Token<b>${tokens(q.cycleTokens)}</b></span>
+          <span class="qp-stat">预计剩余<b>${tokens(left)}</b></span>
+          <span class="qp-stat">每日预算<b>${tokens(budget)}</b></span>
+        </span>
+        <span class="qp-expand">明细 ${icon('<path d="m5 8 5 5 5-5"/>')}</span>
+      </summary>
+      <div class="qp-info">
+        <div class="qp-line"><span>本期已用 ${q.cycleTokens.toLocaleString('en-US')} Token</span><span>预计满额 ${tokens(q.projectedTokens)} Token</span></div>
+        ${devices}
+        <div class="qp-caption">匀速参考按本周期已过时间计算。金额为 API 估价，不代表订阅实付。</div>
+      </div>
+    </details>
+  </section>`;
+}
+
+function quotaWindowData(tool, windowLabel) {
+  const q = QUOTA_HISTORY_DATA[tool];
+  if (tool !== 'antigravity') return q;
+  if (windowLabel.endsWith('5h')) return { ...q, windowLabel };
+  return { ...q, windowLabel, hours:168, elapsed:18, remaining:97, used:3, resetIn:'137h 48m 后回满',
+    cycleTokens:109399667, cycleCost:39.73, projectedTokens:3630000000, projectedCost:1319,
+    devices:[{name:'Mac mini',tok:105699667},{name:'Mac',tok:3700000}],
+    curve:[100,100,100,99.8,99.6,99.5,99.3,99,99,98.5,98.2,98,97.5,97] };
+}
+
 function renderDashQuota() {
   const pane = document.getElementById('pane-quota');
-  const q = QUOTA_HISTORY_DATA[state.quotaTool];
+  const q = quotaWindowData(state.quotaTool, state.antigravityQuotaWin);
   const pts = q.curve;
   const pts5h = q.curve5h;
   const w = 640, h = 152, padL = 32, padR = 12, padT = 12, padB = 22;
@@ -5359,35 +5509,7 @@ function renderDashQuota() {
       </div>
     </div>
 
-    <div class="section-card">
-      <div class="section-head">
-        <span class="section-title" style="display:flex;align-items:center;gap:7px;">
-          <span class="tool-dot" style="background:${q.color};"></span>
-          <span>${q.name} · ${state.quotaTool === 'antigravity' ? state.antigravityQuotaWin : q.windowLabel}</span>
-        </span>
-        <span class="section-meta tabular">${q.resetIn}</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <div class="meter" style="flex:1;height:6px;border-radius:3px;">
-          <div class="meter-fill" style="width:${q.remaining}%;background:${q.color};"></div>
-        </div>
-        <span class="tabular" style="font-size:12.5px;font-weight:600;min-width:68px;text-align:end;">剩余 ${q.remaining}%</span>
-      </div>
-      <div class="cycle-hero">
-        <div>
-          <div style="font-size:11px;color:var(--color-text-tertiary);margin-bottom:2px;">当前周期已消耗</div>
-          <div class="cycle-big tabular">${fmtTokens(q.cycleTokens)} <span style="font-size:13px;font-weight:500;color:var(--color-text-tertiary);">tokens</span></div>
-          <div class="tabular" style="font-size:12px;color:var(--color-text-secondary);margin-top:2px;">≈ $${q.cycleCost.toFixed(2)} · ${q.devices.map(d => `${d.name} ${fmtTokens(d.tok)}`).join(' · ')}</div>
-        </div>
-        <div style="text-align:end;">
-          <div style="font-size:11px;color:var(--color-text-tertiary);margin-bottom:2px;">按当前速率推算满周期</div>
-          <div class="tabular" style="font-size:17px;font-weight:700;color:var(--color-text-secondary);">${fmtTokens(q.projectedTokens)}</div>
-          <div class="tabular" style="font-size:11.5px;color:var(--color-text-tertiary);">≈ $${q.projectedCost}</div>
-        </div>
-      </div>
-      <div class="section-meta">预计剩余 ${fmtTokens(Math.max(0,q.projectedTokens-q.cycleTokens))} Token · 每日预算 ${fmtTokens(Math.max(0,q.projectedTokens-q.cycleTokens)/4)} Token</div>
-      <div class="section-meta">时间 42.9% · 已用 ${100-q.remaining}% · ${q.remaining>57.1?'按当前用量可用到重置':'预计早于重置用尽'}</div>
-    </div>
+    ${quotaPaceCard(q)}
 
     <div class="section-card">
       <div class="section-head">
