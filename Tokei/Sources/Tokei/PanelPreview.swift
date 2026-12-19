@@ -39,6 +39,8 @@ enum PanelPreview {
         let defaults = UserDefaults(suiteName: "com.tokei.panel-preview.\(UUID())")!
         defaults.register(defaults: ["syncEnabled": true, "deviceName": "Preview Mac",
                                      "localLastSync": Date(timeIntervalSince1970: Double(now - 30)), "sitReminderOn": true])
+        defaults.register(defaults: ["insights.monthlyFee.claude.USD": "100", "insights.monthlyFee.codex.USD": "20",
+                                     "insights.monthlyFee.gemini.USD": "20"])
         let store = Store(offline: true, defaults: defaults, quotaHistoryURL: fixtures.appendingPathComponent("quota-history.json"))
         var usage = try fixture(now: now)
         usage.collectorVersion = String(AppVersion.releaseTag.dropFirst())
@@ -92,7 +94,8 @@ enum PanelPreview {
             let wideSize = CGSize(width: PanelPage.detail.width(cardWidth: layout.contentSize.width),
                                   height: layout.contentSize.height)
             for pane in DashboardView.Pane.allCases {
-                let size = pane == .wrapped ? CGSize(width: wideSize.width, height: 1540) : wideSize
+                let height: CGFloat = pane == .wrapped ? 1540 : pane == .insights ? 990 : wideSize.height
+                let size = CGSize(width: wideSize.width, height: height)
                 // A previous card host can still observe its layout during the next render.
                 // Isolate detail navigation so that host never starts a live dashboard load.
                 let detailLayout = PanelLayoutContext(contentSize: size)
@@ -407,7 +410,9 @@ enum PanelPreview {
 #if DEBUG
 extension InsightData {
     static var preview: InsightData {
-        let models = [("gemini", "Gemini 4 Neon", 132.6, 5.8), ("codex", "GPT-6.1 Sol", 108.2, 1.3),
+        let models = [("opencode", "Muse Ember 1.1", 360.2, 1.91), ("opencode", "DeepSeek V4.1 Flash Fast", 346.4, 9.48),
+                      ("gemini", "Gemini 3.5 Flash Lite", 326.6, 0.98), ("opencode", "DeepSeek V4.1 Flash 1214", 252.9, 5.48),
+                      ("gemini", "Gemini 4 Neon", 162.3, 5.56), ("codex", "GPT-6.1 Sol", 108.2, 1.3),
                       ("claude", "Opus", 86.4, 1.7)]
         var rows: [Row] = []
         var sessions: [Session] = []
@@ -419,11 +424,15 @@ extension InsightData {
                 let stats = PerfModelStat(tps: speed, ttft: item.3, n: 100, o: 10000, g: 10000 / speed, tn: 100,
                                           th: [String(bucket): 85, String(bucket+6): 8, String(bucket+10): 7])
                 let device = DeviceScope.localLedgerKey
-                rows.append(Row(date: date, device: device, tool: item.0, model: item.1, tokens: 110000,
-                                cost: 5.52 + Double(index), input: 7500, read: 92500, output: 6800,
-                                thinking: 3200, uncachedCost: 0.05, perf: stats))
+                let tokens = 35000 + (offset * 79391 + index * 5267) % 175000
+                let cost = Double(tokens) * (0.000015 + Double(index) * 0.000002)
+                let thinking = 7390 - index * 840
+                rows.append(Row(date: date, device: device, tool: item.0, model: item.1, tokens: tokens,
+                                cost: cost, input: 7500, read: tokens - 17500, output: 10000 - thinking,
+                                thinking: thinking, uncachedCost: 0.05, perf: stats))
                 sessions.append(Session(date: date, device: device, tool: item.0, name: "sample-\(index)-\(offset)",
-                                        project: "Meterly", model: item.1, tokens: 110000, cost: 5.52, seconds: 328))
+                                        project: "Meterly", model: item.1, tokens: tokens, cost: cost,
+                                        seconds: index == 2 ? nil : Double(tokens / 240)))
             }
         }
         return .init(rows: rows, sessions: sessions, spikes: [], warnings: [])

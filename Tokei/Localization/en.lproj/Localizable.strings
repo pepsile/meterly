@@ -611,7 +611,7 @@
 "单项" = "Single";
 "单额度显示剩余最少的一项。" = "Single quota shows the lowest remaining quota.";
 "同比" = "Year over year";
-"周报" = "Weekly report";
+"周报" = "Weekly";
 "在 T3 中用此 Claude 实例完成一轮对话" = "Send a message and get a reply from this Claude instance in T3";
 "在本机 T3 Code 中启用一个 Claude 实例" = "Enable a Claude instance in T3 Code on this Mac";
 "导出 CSV" = "Export CSV";
@@ -636,7 +636,6 @@
 "有效输出 Token 总数 ÷ 总耗时，旧数据按样本数估算" = "Total valid output tokens ÷ total elapsed time. Older data is estimated using sample counts.";
 "未检测到 T3 Claude 实例" = "No Claude instances found in T3";
 "本月暂无同币种估价" = "No estimate in this currency this month";
-"本月订阅" = "This month’s subscriptions";
 "本机会话缓存不可用" = "Local session cache unavailable";
 "查看 Claude 卡片" = "View Claude card";
 "正在读取 T3 Claude 实例…" = "Loading T3 Claude instances…";
@@ -679,8 +678,16 @@
 "收起" = "Collapse";
 "未命中输入" = "Uncached input";
 "未命中输入估价" = "Estimated uncached input cost";
-"模型表现" = "Model performance";
 "清除选择" = "Clear selection";
-"缓存" = "Cache";
 "缺少有效样本，请检查采集器版本和日志计时字段" = "No valid samples. Check the collector version and timing fields in the logs.";
-"选择最多 4 个模型对比" = "Select up to 4 models to compare";
+"↖ 等待更短，输出更快" = "↖ Less waiting, faster output";
+"上期" = "Previous period";
+"响应表现" = "Response performance";
+"展开明细" = "Show details";
+"已选 %@ / 4 个模型" = "%@ / 4 selected";
+"收起明细" = "Hide details";
+"本月 API 估价" = "API estimate this month";
+"模型排行" = "Model ranking";
+"每日趋势" = "Daily trend";
+"筛选" = "Filters";
+"首字延迟" = "TTFT";

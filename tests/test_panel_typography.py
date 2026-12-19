@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PANEL_FILES = [
     "PanelView.swift",
     "DashboardView.swift",
+    "InsightsView.swift",
+    "InsightModels.swift",
+    "InsightReports.swift",
     "QuotaHistoryView.swift",
     "Design.swift",
     "SettingsView.swift",

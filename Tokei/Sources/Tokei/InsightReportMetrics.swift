@@ -67,8 +67,8 @@ struct ReportSummary {
                 counts[row.model, default: 0] += row.tokens
             }
         }
-        usd = current.contains { $0.cny == nil || $0.cost != 0 } ? summary.usd : nil
-        cny = current.contains { $0.cny != nil } ? summary.cny : nil
+        usd = summary.dollars
+        cny = summary.yuan
         speed = summary.perf?.tps
         favorite = counts.max { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }?.key
     }

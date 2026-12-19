@@ -1,11 +1,18 @@
 import SwiftUI
-import Charts
 import UniformTypeIdentifiers
 
 struct InsightsView: View {
     enum Section: String, CaseIterable, Identifiable {
         case models, week, sessions, subscriptions
         var id: Self { self }
+        var symbol: String {
+            switch self {
+            case .models: "square.3.layers.3d"
+            case .week: "chart.bar"
+            case .sessions: "text.bubble"
+            case .subscriptions: "creditcard"
+            }
+        }
         var title: String {
             switch self {
             case .models: L("模型")
@@ -28,6 +35,9 @@ struct InsightsView: View {
     @State private var tool = ""
     @State private var model = ""
     @State private var exportMessage: String?
+    @State private var showFilters = false
+    @Environment(\.colorScheme) private var scheme
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
     private var devices: Set<String> {
         var ids = Set(store.scopedPeers.map(\.deviceId))
@@ -43,21 +53,32 @@ struct InsightsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                SegmentedTabs(selection: $section, items: Section.allCases, title: \.title)
-                if section == .models || section == .sessions {
-                    if days != 0 { dateControls }
-                }
+            let data = fixture ?? payload
+            let scope = devices
+            let rows = data?.rows.filter { scope.contains($0.device) } ?? []
+            let interval = range
+            let filtered = rows.filter { interval.contains($0.date) }
+            let tools = Set(filtered.map(\.tool)).sorted()
+            let byTool = filtered.filter { tool.isEmpty || tool == $0.tool }
+            let models = Set(byTool.map(\.model)).sorted()
+            let visible = byTool.filter { model.isEmpty || model == $0.model }
+            toolbar(visible)
+                .onChange(of: tools) { if !$0.contains(tool) { tool = "" } }
+                .onChange(of: models) { if !$0.contains(model) { model = "" } }
+                .onChange(of: tool) { _ in model = "" }
+            if days == 0 && (section == .models || section == .sessions) { customDates }
+            if section == .models {
+                if showFilters { filters(tools, models) }
+                if let exportMessage { Text(exportMessage).foregroundStyle(.secondary) }
             }
-            if (section == .models || section == .sessions) && days == 0 { dateControls }
             if failed {
                 HStack {
                     Text(payload == nil ? L("加载失败") : L("刷新失败，显示上次分析结果"))
                     Button(L("重试"), action: load).buttonStyle(PopoverButtonStyle())
                 }
             }
-            if let data = fixture ?? payload {
-                content(data)
+            if let data {
+                content(data, rows: rows, visible: visible, interval: interval)
             } else if !failed {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding()
             }
@@ -83,11 +104,9 @@ struct InsightsView: View {
         }
     }
 
-    @ViewBuilder private func content(_ data: InsightData) -> some View {
+    @ViewBuilder private func content(_ data: InsightData, rows: [InsightData.Row],
+                                      visible: [InsightData.Row], interval: ClosedRange<String>) -> some View {
         let scope = devices
-        let rows = data.rows.filter { scope.contains($0.device) }
-        let interval = range
-        let filtered = rows.filter { interval.contains($0.date) }
         let spikes = data.spikes.filter { scope.contains($0.device) }
         if !spikes.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
@@ -102,7 +121,12 @@ struct InsightsView: View {
         }
         switch section {
         case .models:
-            modelPanel(filtered, interval: interval)
+            if visible.isEmpty {
+                Text(L("所选范围没有模型记录")).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding()
+            } else {
+                let groups = InsightMetric.speed.rank(InsightModel.groups(visible), yuan: false)
+                InsightModels(all: groups, interval: interval)
+            }
         case .week:
             InsightWeeklyReport(rows: rows)
         case .sessions:
@@ -110,7 +134,7 @@ struct InsightsView: View {
         case .subscriptions:
             InsightSubscriptions(rows: rows)
         }
-        if section != .sessions && (section == .models ? filtered : rows).contains(where: { $0.costMismatch == true }) {
+        if section != .sessions && (section == .models ? visible : rows).contains(where: { $0.costMismatch == true }) {
             Text(L("部分日账本费用与模型明细不一致，采用模型明细"))
                 .font(.system(size: Theme.fontSize(11))).foregroundStyle(.secondary)
         }
@@ -120,50 +144,85 @@ struct InsightsView: View {
         }
     }
 
-    private var dateControls: some View {
-        HStack {
-            Picker(L("时间范围"), selection: $days) {
-                ForEach([7, 30, 90], id: \.self) { Text(L("近 %@ 天", $0)).tag($0) }
-                Text(L("自定义")).tag(0)
-            }.labelsHidden().fixedSize()
-            if days == 0 {
-                DatePicker(L("起始日期"), selection: $start, in: ...end, displayedComponents: .date)
-                    .labelsHidden().fixedSize()
-                Text("–")
-                DatePicker(L("结束日期"), selection: $end, in: start...max(Date(), start), displayedComponents: .date)
-                    .labelsHidden().fixedSize()
+    private func sectionTabs(icons: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Section.allCases) { item in
+                let active = section == item
+                Button { section = item } label: {
+                    HStack(spacing: 5) {
+                        if icons { Image(systemName: item.symbol) }
+                        Text(item.title).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .font(.system(size: Theme.fontSize(12), weight: active ? .semibold : .medium))
+                    .foregroundStyle(active ? palette.accent : palette.secondary)
+                    .padding(.horizontal, icons ? 9 : 6).frame(height: 30)
+                    .background(active ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel(item.title)
+                .accessibilityAddTraits(active ? .isSelected : [])
             }
-        }.controlSize(.small)
+        }
     }
 
-    @ViewBuilder private func modelPanel(_ rows: [InsightData.Row], interval: ClosedRange<String>) -> some View {
-        let tools = Set(rows.map(\.tool)).sorted()
-        let byTool = rows.filter { tool.isEmpty || tool == $0.tool }
-        let models = Set(byTool.map(\.model)).sorted()
-        let visible = byTool.filter { model.isEmpty || model == $0.model }
+    private func toolbar(_ rows: [InsightData.Row]) -> some View {
+        HStack(spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                sectionTabs(icons: true)
+                sectionTabs(icons: false)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if section == .models {
+                Text(Fmt.human(rows.reduce(0) { $0 + $1.tokens }) + " Token")
+                    .fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
+                Divider().frame(height: 16).padding(.horizontal, 5)
+            }
+            if section == .models || section == .sessions {
+                Menu {
+                    Picker(L("时间范围"), selection: $days) {
+                        ForEach([7, 30, 90], id: \.self) { Text(L("近 %@ 天", $0)).tag($0) }
+                        Text(L("自定义")).tag(0)
+                    }
+                } label: {
+                    Text(days == 0 ? L("自定义") : String(range.lowerBound.suffix(5)) + " – " + range.upperBound.suffix(5))
+                        .lineLimit(1)
+                }
+                .menuStyle(.borderlessButton).fixedSize().help(L("时间范围"))
+            }
+            if section == .models {
+                let active = showFilters || !tool.isEmpty || !model.isEmpty
+                Button { showFilters.toggle() } label: {
+                    Image(systemName: "slider.horizontal.3").frame(width: 28, height: 28)
+                        .foregroundStyle(active ? palette.accent : palette.secondary)
+                        .background(active ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 7))
+                }.buttonStyle(.plain).help(L("筛选")).accessibilityLabel(L("筛选"))
+                Button { export(rows) } label: {
+                    Image(systemName: "square.and.arrow.down").frame(width: 28, height: 28)
+                }.buttonStyle(.plain).disabled(rows.isEmpty).help(L("导出 CSV")).accessibilityLabel(L("导出 CSV"))
+            }
+        }
+        .font(.system(size: Theme.fontSize(12)))
+    }
+
+    private var customDates: some View {
+        HStack {
+            Spacer()
+            DatePicker(L("起始日期"), selection: $start, in: ...end, displayedComponents: .date)
+            Text("–")
+            DatePicker(L("结束日期"), selection: $end, in: start...max(Date(), start), displayedComponents: .date)
+        }.controlSize(.small).labelsHidden()
+    }
+
+    private func filters(_ tools: [String], _ models: [String]) -> some View {
         HStack {
             Picker(L("工具"), selection: $tool) {
                 Text(L("全部工具")).tag("")
-                ForEach(tools, id: \.self) { Text($0.capitalized).tag($0) }
-            }.labelsHidden().frame(maxWidth: 150).onChange(of: tool) { _ in model = "" }
+                ForEach(tools, id: \.self) { Text(reportTool($0)).tag($0) }
+            }.frame(maxWidth: 180)
             Picker(L("模型"), selection: $model) {
                 Text(L("全部模型")).tag("")
                 ForEach(models, id: \.self) { Text($0).tag($0) }
-            }.labelsHidden().frame(maxWidth: 185)
-            Spacer()
-            Text(Fmt.human(visible.reduce(0) { $0 + $1.tokens }) + " Token").fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.75)
-            Button(L("导出 CSV")) { export(visible) }
-                .buttonStyle(PopoverButtonStyle()).disabled(visible.isEmpty)
-        }
-        .controlSize(.small)
-        .onChange(of: tools) { current in if !current.contains(tool) { tool = "" } }
-        .onChange(of: models) { current in if !current.contains(model) { model = "" } }
-        if let exportMessage { Text(exportMessage).foregroundStyle(.secondary) }
-        if visible.isEmpty {
-            Text(L("所选范围没有模型记录")).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding()
-        } else {
-            InsightModels(rows: visible, interval: interval)
-        }
+            }.frame(maxWidth: 280)
+        }.controlSize(.small).labelsHidden()
     }
 
     private func export(_ rows: [InsightData.Row]) {
@@ -178,227 +237,5 @@ struct InsightsView: View {
         } catch {
             exportMessage = L("导出失败：%@", error.localizedDescription)
         }
-    }
-}
-
-private struct InsightModels: View {
-    enum Metric: String, CaseIterable, Identifiable {
-        case speed, latency, cache
-        var id: Self { self }
-        var title: String {
-            switch self {
-            case .speed: L("输出速度")
-            case .latency: "TTFT"
-            case .cache: L("缓存命中率")
-            }
-        }
-        func value(_ stats: InsightSummary) -> Double? {
-            switch self {
-            case .speed: stats.perf?.tps
-            case .latency: stats.perf?.ttft
-            case .cache: stats.hit
-            }
-        }
-    }
-
-    struct Group: Identifiable {
-        let id: String
-        let name: String
-        let tool: String
-        let rows: [InsightData.Row]
-        let stats: InsightSummary
-    }
-
-    let rows: [InsightData.Row]
-    let interval: ClosedRange<String>
-    @State private var sorting = Metric.speed
-    @State private var selected: [String] = []
-    @State private var expanded = false
-    @Environment(\.colorScheme) private var scheme
-    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
-
-    private var ranking: [Group] {
-        Dictionary(grouping: rows, by: { $0.tool + "/" + $0.model }).compactMap { key, entries -> Group? in
-            guard let first = entries.first else { return nil }
-            return Group(id: key, name: first.model, tool: first.tool, rows: entries, stats: InsightSummary(entries))
-        }.sorted {
-            let a = sorting.value($0.stats), b = sorting.value($1.stats)
-            if a == b { return $0.id < $1.id }
-            guard let a else { return false }
-            guard let b else { return true }
-            return sorting == .latency ? a < b : a > b
-        }
-    }
-
-    private func color(_ tool: String) -> Color {
-        switch tool {
-        case "gemini": Theme.gemini
-        case "claude": Theme.claude
-        case "codex", "codex_reserve": Theme.codex
-        case "opencode": Theme.opencode
-        case "zcode": Theme.zcode
-        case "pi": Theme.pi
-        case "deepseek_harness": Theme.deepseekHarness
-        default: palette.accent
-        }
-    }
-
-    private func percent(_ value: Double?) -> String { value.map { String(format: "%.1f%%", $0) } ?? "—" }
-    private func time(_ value: Double?) -> String { value.map { String(format: "%.2f s", $0) } ?? "—" }
-
-    var body: some View {
-        let groups = ranking
-        let chosen = selected.compactMap { key in groups.first { $0.id == key } }
-        let shown = chosen.isEmpty ? Array(groups.prefix(2)) : chosen
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(spacing: 9) {
-                HStack {
-                    Text(L("模型表现")).fontWeight(.semibold)
-                    Spacer()
-                    Picker(L("排序"), selection: $sorting) {
-                        ForEach(Metric.allCases) { Text($0.title).tag($0) }
-                    }.fixedSize().controlSize(.small)
-                    Button(L("清除选择")) { selected = [] }
-                        .disabled(chosen.isEmpty).buttonStyle(PopoverButtonStyle())
-                }
-                HStack {
-                    Text(L("选择最多 4 个模型对比"))
-                    Spacer()
-                    columns("TTFT", "tok/s", L("缓存"), L("花费"))
-                }.font(.system(size: Theme.fontSize(11))).foregroundStyle(palette.tertiary)
-                ForEach(groups.prefix(expanded ? groups.count : 5)) { item in
-                    let checked = selected.contains(item.id)
-                    Button {
-                        if checked { selected.removeAll { $0 == item.id } }
-                        else if selected.count < 4 { selected.append(item.id) }
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(checked ? palette.accent : palette.tertiary)
-                            Circle().fill(color(item.tool)).frame(width: 8, height: 8)
-                            Text(item.name).fontWeight(.medium).lineLimit(1).help(item.id)
-                            Text(item.tool.capitalized).font(.system(size: Theme.fontSize(10))).foregroundStyle(palette.tertiary).lineLimit(1)
-                            Spacer(minLength: 0)
-                            columns(time(item.stats.perf?.ttft), item.stats.perf.map { String(format: "%.1f", $0.tps) } ?? "—",
-                                    percent(item.stats.hit), nativeMoney(item.stats.usd, item.stats.cny))
-                        }.frame(minHeight: 22).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(checked ? .isSelected : [])
-                    .disabled(!checked && chosen.count >= 4)
-                }
-                if groups.count > 5 {
-                    Button(expanded ? L("收起") : L("全部 %@ 个模型", groups.count)) { expanded.toggle() }
-                        .buttonStyle(.plain).foregroundStyle(palette.accent)
-                }
-            }.padding(14).modifier(InsetSurface())
-            trend(shown)
-            ForEach(shown) { detail($0) }
-        }
-        .onChange(of: groups.map(\.id)) { ids in selected.removeAll { !ids.contains($0) } }
-    }
-
-    @ViewBuilder private func columns(_ latency: String, _ speed: String, _ cache: String, _ cost: String) -> some View {
-        Text(latency).frame(width: 76, alignment: .trailing)
-        Text(speed).frame(width: 64, alignment: .trailing)
-        Text(cache).frame(width: 68, alignment: .trailing)
-        Text(cost).lineLimit(1).minimumScaleFactor(0.65).frame(width: 105, alignment: .trailing).help(cost)
-    }
-
-    struct Sample: Identifiable {
-        var id: String { series + day }
-        let series, day: String
-        let date: Date
-        let value: Double
-        let color: Color
-    }
-
-    private func samples(_ groups: [Group]) -> [Sample] {
-        var points: [Sample] = []
-        for (index, item) in groups.enumerated() {
-            let daily = Dictionary(grouping: item.rows, by: \.date)
-            var last: Date?
-            var segment = 0
-            for day in daily.keys.sorted() {
-                guard let date = InsightDates.parse(day), let entries = daily[day],
-                      let value = sorting.value(InsightSummary(entries)) else { continue }
-                if let last, InsightDates.calendar.dateComponents([.day], from: last, to: date).day != 1 { segment += 1 }
-                points.append(Sample(series: "\(item.id)-\(segment)", day: day, date: date, value: value,
-                                     color: lineColor(index)))
-                last = date
-            }
-        }
-        return points
-    }
-
-    private func lineColor(_ index: Int) -> Color {
-        [Theme.gemini, Theme.codex, Theme.claude, Theme.zcode][index % 4]
-    }
-
-    private func trend(_ items: [Group]) -> some View {
-        let points = samples(items)
-        let first = InsightDates.parse(interval.lowerBound) ?? Date()
-        let last = InsightDates.parse(interval.upperBound) ?? first
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(sorting.title).fontWeight(.semibold)
-                Text(sorting == .speed ? "tok/s" : sorting == .latency ? "s" : "%").foregroundStyle(palette.tertiary)
-                Spacer()
-                Text(interval.lowerBound + " – " + interval.upperBound)
-                    .font(.system(size: Theme.fontSize(11))).foregroundStyle(palette.secondary)
-            }
-            if points.isEmpty {
-                Text(L("缺少有效样本，请检查采集器版本和日志计时字段")).foregroundStyle(palette.secondary)
-            } else {
-                Chart(points) { point in
-                    LineMark(x: .value(L("日期"), point.date), y: .value(sorting.title, point.value),
-                             series: .value(L("模型"), point.series))
-                        .foregroundStyle(point.color)
-                    PointMark(x: .value(L("日期"), point.date), y: .value(sorting.title, point.value))
-                        .foregroundStyle(point.color).symbolSize(points.count > 90 ? 5 : 15)
-                }
-                .chartXScale(domain: first...max(last, first.addingTimeInterval(1)))
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { AxisValueLabel(format: .dateTime.month().day()) } }
-                .frame(height: 110)
-                HStack {
-                    ForEach(items.indices, id: \.self) { i in
-                        Circle().fill(lineColor(i)).frame(width: 7, height: 7)
-                        Text(items[i].name).lineLimit(1).help(items[i].id)
-                    }
-                }.font(.system(size: Theme.fontSize(11)))
-            }
-        }.padding(14).modifier(InsetSurface())
-    }
-
-    private func detail(_ group: Group) -> some View {
-        let stats = group.stats
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(group.name).fontWeight(.semibold)
-                Text(group.tool.capitalized).foregroundStyle(palette.secondary)
-                Spacer()
-                Text(Fmt.human(stats.tokens) + " Token")
-            }
-            HStack {
-                tile("TTFT · P50", time(stats.perf?.ttft))
-                tile("P90", time(stats.p90))
-                tile("P95", time(stats.p95))
-                tile(L("思考占比"), percent(stats.thinkingShare))
-            }
-            HStack {
-                Text(L("未命中输入"))
-                Text(stats.uncached.map(Fmt.human) ?? "—")
-                Spacer()
-                Text(L("未命中输入估价"))
-                Text(stats.uncachedCost.map { nativeMoney($0) } ?? "—")
-            }.font(.system(size: Theme.fontSize(12))).foregroundStyle(palette.secondary)
-        }.padding(14).modifier(InsetSurface())
-    }
-
-    private func tile(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).foregroundStyle(palette.secondary).font(.system(size: Theme.fontSize(11)))
-            Text(value).font(.system(size: Theme.fontSize(19), weight: .semibold))
-        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -3449,43 +3449,131 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
           <div id="pane-models" class="dash-pane"></div>
           <!-- Pane 3: Insights -->
           <div id="pane-insights" class="dash-pane">
-<div class="mi" id="mi-demo">
+<div id="mi-demo" aria-label="模型分析">
 <style>
-.mi{display:grid;gap:12px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--color-text-primary,var(--foreground))}
-.mi .mi-nav,.mi .mi-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.mi .mi-top{justify-content:space-between}
-.mi button{cursor:pointer;color:inherit;font:inherit;border:0;border-radius:7px;padding:6px 12px;background:transparent}
-.mi .mi-nav{padding:3px;background:var(--color-separator,var(--muted));border-radius:10px}
-.mi .mi-nav button{flex:auto}
-.mi button[aria-pressed=true],.mi .mi-card{background:var(--color-bg-surface,var(--card));box-shadow:var(--shadow-card,0 1px 3px var(--border))}
-.mi .mi-card{border-radius:14px;padding:15px;display:grid;gap:13px;border:1px solid var(--color-separator,var(--border))}
-.mi [hidden]{display:none}.mi small{font-size:12px;color:var(--color-text-secondary,var(--muted-foreground))}
-.mi .mi-row{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr 1fr;gap:7px;align-items:center;text-align:right}
-.mi .mi-row>:first-child{text-align:left}
-.mi b{font-weight:600}
-.mi i{display:inline-block;border-radius:50%;width:8px;height:8px;background:var(--dot);margin-right:7px}
-.mi .mi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-.mi strong{font-size:20px;display:block;margin-top:4px}
-.mi svg{width:100%;height:84px}
-@media(max-width:480px){.mi .mi-row{grid-template-columns:1.6fr 1fr 1fr 1fr}.mi .mi-row>*:last-child{display:none}.mi button{padding:6px}}
+#mi-demo{--paper:light-dark(#fff,#292b32);--ink:light-dark(#1d2029,#f5f5f7);--soft:light-dark(#636a79,#b3bbcd);--wash:light-dark(#eff1f6,#1e2026);--line:light-dark(#e9ebf1,#393d47);--action:light-dark(#0866d5,#67afff);--selected:light-dark(#fff,#4b4e59);--tab:light-dark(#e4e7ef,#383a42);--grid:light-dark(#d9dfea,#474d5a);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);display:grid;gap:11px;container-type:inline-size;isolation:isolate;min-width:0}
+[data-theme="dark"] #mi-demo{color-scheme:dark}
+[data-theme="light"] #mi-demo{color-scheme:light}
+#mi-demo *{box-sizing:border-box}
+#mi-demo [hidden]{display:none!important}
+#mi-demo button,#mi-demo select{cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0}
+#mi-demo button:disabled{opacity:.5;cursor:default}
+#mi-demo .mi-top,#mi-demo .mi-rail,#mi-demo .mi-tabs,#mi-demo .mi-mode,#mi-demo .mi-actions,#mi-demo .mi-label{display:flex;align-items:center;gap:8px}
+#mi-demo .mi-top,#mi-demo .mi-rail{justify-content:space-between;flex-wrap:wrap}
+#mi-demo .mi-rail{padding:0 1px}
+#mi-demo .mi-tabs{gap:4px}
+#mi-demo .mi-tabs button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:8px;padding:6px 11px;color:var(--soft);font-weight:500}
+#mi-demo .mi-tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--action) 11%,transparent);color:var(--action);font-weight:650}
+#mi-demo svg{display:block;flex:none}
+#mi-demo .mi-actions{color:var(--soft);font-size:12px;gap:5px}
+#mi-demo .mi-actions button{border-radius:7px;display:flex;justify-content:center;align-items:center;width:29px;height:29px}
+#mi-demo .mi-actions button:hover,#mi-demo .mi-tabs button:hover,#mi-demo .mi-actions button[aria-expanded=true]{background-color:var(--tab)}
+#mi-demo .mi-actions time{margin-right:5px}
+#mi-demo .mi-total{margin-right:6px;padding-right:10px;border-right:1px solid var(--grid);color:var(--ink);font-weight:600}
+#mi-demo .mi-card{background:var(--paper);border-radius:14px;box-shadow:0 1px 3px #13296208;min-width:0;padding:15px 16px}
+#mi-demo .mi-top b{font-size:14px;letter-spacing:-.2px;font-weight:650}
+#mi-demo small{color:var(--soft);font-size:12px}
+#mi-demo .mi-axis{position:relative;height:164px;margin:21px 13px 28px 33px;background:radial-gradient(ellipse 76% 113% at top left,color-mix(in srgb,#32b6aa 12%,transparent),transparent 84%)}
+#mi-demo .mi-axis .mi-y,#mi-demo .mi-axis .mi-x{position:absolute;pointer-events:none}
+#mi-demo .mi-y{left:0;right:0;border-top:1px dashed var(--grid)}
+#mi-demo .mi-x{top:0;bottom:0;border-left:1px dashed var(--grid)}
+#mi-demo .mi-y span,#mi-demo .mi-x span{position:absolute;font-size:11px;color:var(--soft);white-space:nowrap}
+#mi-demo .mi-y span{right:calc(100% + 9px);transform:translateY(-53%)}
+#mi-demo .mi-x span{top:calc(100% + 6px);transform:translateX(-50%)}
+#mi-demo .mi-axis .mi-point{position:absolute;display:flex;width:26px;height:26px;align-items:center;justify-content:center;transform:translate(-50%,-50%);z-index:1}
+#mi-demo .mi-point i{border-radius:50%;height:11px;width:11px;background:var(--shade);box-shadow:0 0 0 2px var(--paper),0 0 0 7px color-mix(in srgb,var(--shade) 15%,transparent);transition:transform .16s ease-out}
+#mi-demo .mi-point:is(:hover,:focus-visible,.mi-over) i{transform:scale(1.32)}
+#mi-demo .mi-point span{position:absolute;white-space:nowrap;font-size:12px;font-weight:550;left:calc(100% + 1px);text-shadow:0 1px 3px var(--paper),1px 0 3px var(--paper),-1px 0 3px var(--paper)}
+#mi-demo .mi-point.mi-end span{left:auto;right:calc(100% + 1px)}
+#mi-demo .mi-axis .mi-point.mi-lower span{top:26px;left:-6px}
+#mi-demo .mi-plot-foot{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--soft);gap:6px}
+#mi-demo .mi-plot-foot span{display:flex;gap:4px;align-items:center}
+#mi-demo .mi-mode{gap:2px;border-radius:8px;padding:3px;background:var(--wash);font-size:12px}
+#mi-demo .mi-mode button{padding:4px 10px;border-radius:6px;color:var(--soft)}
+#mi-demo .mi-mode button[aria-pressed=true]{background:var(--selected);color:var(--ink);box-shadow:0 1px 3px #02081622;font-weight:600}
+#mi-demo .mi-list{margin:10px -5px 0;display:grid;gap:1px}
+#mi-demo .mi-row{display:grid;grid-template-columns:18px minmax(183px,36%) 1fr 81px;align-items:center;width:100%;text-align:left;gap:11px;border-radius:8px;padding:8px 5px;min-height:37px}
+#mi-demo .mi-row:hover,#mi-demo .mi-row.mi-over{background:color-mix(in srgb,var(--shade) 8%,transparent)}
+#mi-demo .mi-check{height:16px;width:16px;border:1.4px solid var(--grid);border-radius:50%;color:transparent;display:grid;place-items:center}
+#mi-demo .mi-row[aria-pressed=true] .mi-check{color:white;background:var(--shade);border-color:transparent}
+#mi-demo .mi-name{font-size:13px;font-weight:550;line-height:1.3}
+#mi-demo .mi-track{height:10px;background:var(--wash);border-radius:6px;overflow:hidden;display:block}
+#mi-demo .mi-track i{display:block;width:var(--size);height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--shade) 62%,var(--paper)),var(--shade))}
+#mi-demo .mi-value{font-weight:650;font-size:14px;text-align:right;white-space:nowrap}
+#mi-demo .mi-value small{font-size:11px;font-weight:400}
+#mi-demo .mi-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:7px;padding-top:11px;border-top:1px solid var(--line);gap:6px}
+#mi-demo .mi-bottom button{color:var(--action);display:flex;align-items:center;gap:5px;font-size:12px;font-weight:550}
+#mi-demo .mi-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#mi-demo .mi-profile{background:linear-gradient(135deg,color-mix(in srgb,var(--shade) 10%,var(--paper)),var(--paper) 85%);padding:14px 16px;border-radius:14px;min-width:0}
+#mi-demo .mi-label{gap:6px;font-weight:600}
+#mi-demo .mi-label i{width:9px;height:9px;border-radius:50%;background:var(--shade);flex:none}
+#mi-demo .mi-profile-body{display:flex;align-items:center;gap:14px;margin:14px 0 9px}
+#mi-demo .mi-ring{border-radius:50%;display:grid;place-items:center;width:78px;height:78px;background:conic-gradient(var(--shade) var(--portion),color-mix(in srgb,var(--shade) 15%,var(--paper)) 0);flex:none}
+#mi-demo .mi-ring div{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--paper);width:62px;height:62px;border-radius:50%;font-size:14px;font-weight:650}
+#mi-demo .mi-ring small{font-size:10px;font-weight:400}
+#mi-demo .mi-times{display:grid;gap:6px;flex:auto}
+#mi-demo .mi-times div{display:grid;grid-template-columns:auto 1fr 46px;align-items:center;gap:6px;text-align:right;font-size:12px}
+#mi-demo .mi-times .mi-track{height:5px;background:var(--line)}
+#mi-demo .mi-profile footer{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;color:var(--soft);font-size:11px}
+#mi-demo .mi-filter{display:flex;gap:8px;flex-wrap:wrap}
+#mi-demo select{background:var(--paper);border-radius:7px;padding:5px;max-width:100%;font-size:12px}
+#mi-demo .mi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin:10px 0}
+#mi-demo strong{font-size:20px;display:block}
+#mi-demo .mi-tooltip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--soft)}
+#mi-demo .mi-tooltip i{width:8px;height:8px;border-radius:50%;background:var(--shade)}
+@container(max-width:550px){
+#mi-demo .mi-pair{grid-template-columns:1fr}
+#mi-demo .mi-rail{gap:5px}
+#mi-demo .mi-tabs button{padding:6px 7px}
+#mi-demo .mi-axis .mi-point span{font-size:11px}
+#mi-demo .mi-axis .mi-point.mi-mid span{left:50%;top:26px;transform:translateX(-50%)}
+#mi-demo .mi-rail .mi-actions{margin-left:auto}
+#mi-demo .mi-row{grid-template-columns:17px 1fr auto;gap:5px 9px}
+#mi-demo .mi-row .mi-track{grid-column:2/-1;grid-row:2;height:6px}
+#mi-demo .mi-axis{margin-left:28px;height:197px}
+#mi-demo .mi-card{padding:13px}
+#mi-demo .mi-mode button{padding:5px 8px}
+#mi-demo .mi-axis .mi-point.mi-end span{top:-10px}
+#mi-demo .mi-plot-foot{font-size:11px}
+#mi-demo .mi-tabs{flex:1;justify-content:space-between}
+#mi-demo .mi-tabs button{padding-inline:5px}
+#mi-demo .mi-tooltip{font-size:11px}
+}
+#mi-demo .mi-reports,#mi-demo .mi-report{display:grid;gap:12px}
+#mi-demo .mi-reports strong{font-size:21px}
+#mi-demo .mi-columns{display:flex;align-items:end;justify-content:space-around;gap:4px;height:120px}
+#mi-demo .mi-columns div{flex:1;display:flex;height:100%;align-items:end;gap:3px;justify-content:center;position:relative}
+#mi-demo .mi-columns small{position:absolute;top:104%}
+#mi-demo .mi-columns i{width:29%;max-width:26px;background:linear-gradient(var(--shade),color-mix(in srgb,var(--shade) 65%,transparent));border-radius:4px 4px 1px 1px}
+#mi-demo .mi-columns i:first-child:not(:only-child){background:var(--grid)}
+#mi-demo .mi-columns.mi-month{height:52px}
+#mi-demo .mi-month i{width:100%}
+#mi-demo .mi-reports input{max-width:84px;color:var(--ink);padding:4px 6px;background:var(--wash);border:1px solid var(--line);border-radius:6px}
+#mi-demo .mi-reports .mi-track{display:block}
+#mi-demo .mi-reports .mi-split{height:12px;border-radius:7px;display:flex;overflow:hidden;gap:2px}
+#mi-demo .mi-period{display:grid;align-items:center;grid-template-columns:1fr 1fr 1fr 1fr;text-align:right;padding:5px}
+#mi-demo .mi-period :first-child{text-align:left}
+@media(prefers-reduced-motion:reduce){#mi-demo *{transition:none!important}}
 </style>
-<div class="mi-top"><b>明细　/　分析</b><small>全部设备　⌄　　 近 7 天　⌄　　 导出 CSV</small></div>
-<div class="mi-nav"><button aria-pressed="true">模型</button><button>周报</button><button>会话</button><button>订阅</button></div>
-<div class="mi-card">
-<div class="mi-top"><b>模型表现</b><small>按速度 ↓　　对比 2 项</small></div>
-<small class="mi-row"><span>模型</span><span>TTFT</span><span>tok/s</span><span>缓存</span><span>花费</span></small>
-<div class="mi-row"><b><i style="--dot:var(--tool-gemini,var(--chart-1))"></i>Gemini 4 Neon</b><span>5.8 s</span><b>132.6</b><span>92.5%</span><span>$38.64</span></div>
-<div class="mi-row"><b><i style="--dot:var(--tool-codex,var(--chart-2))"></i>GPT-6.1 Sol</b><span>1.3 s</span><b>108.2</b><span>97.5%</span><span>$64.10</span></div>
-<div class="mi-row"><b><i style="--dot:var(--tool-claude,var(--chart-3))"></i>Opus</b><span>1.7 s</span><b>86.4</b><span>98.3%</span><span>$83.21</span></div>
+<div class="mi-rail">
+  <div class="mi-tabs" aria-label="分析分区"></div>
+  <div class="mi-actions"><span class="mi-total">53.9 亿 Token</span><time>12.14 – 12.20</time><button aria-label="筛选工具和模型" aria-expanded="false" data-filter></button><button aria-label="导出 CSV" data-export></button></div>
 </div>
-<div class="mi-card">
-<div class="mi-top"><b>输出速度 · tok/s</b><small>12 月 13 日 – 19 日</small></div>
-<svg viewBox="0 0 600 84" preserveAspectRatio="none"><path d="M0 12H600M0 42H600M0 72H600" stroke="var(--color-separator,var(--border))" stroke-dasharray="3 4"/><g fill="none" stroke-width="2.5" stroke-linejoin="round"><path d="M1 33L100 40L200 9L300 23L400 18L500 36L599 14" stroke="var(--tool-gemini,var(--chart-1))"/><path d="M1 69L100 53L200 65L300 47L400 56L500 43L599 54" stroke="var(--tool-codex,var(--chart-2))"/></g></svg>
-<div class="mi-grid"><span><small>Gemini · P50</small><strong>5.8 s</strong></span><span><small>P90</small><strong>8.1 s</strong></span><span><small>P95</small><strong>9.2 s</strong></span><span><small>思考占比</small><strong>32%</strong></span></div>
-</div>
-<div class="mi-card" hidden><b>本周用量</b><div class="mi-grid"><span>Token<strong>38.2M</strong></span><span>环比<strong>+12%</strong></span><span>API 估价<strong>$185.95</strong></span></div><small>最常用模型 · GPT-6.1 Sol</small></div>
-<div class="mi-card" hidden><div class="mi-top"><b>会话排行</b><small>按 Token ↓</small></div><div class="mi-top"><span>Meterly · GPT-6.1 Sol</span><b>2.4M</b></div><div class="mi-top"><span>Meterly · Opus</span><b>1.7M</b></div></div>
-<div class="mi-card" hidden><b>本月订阅 · Claude</b><div class="mi-grid"><span>月费<strong>$100</strong></span><span>API 估价<strong>$237</strong></span><span>估价 / 月费<strong>2.37×</strong></span></div></div>
+<div class="mi-filter" hidden><select aria-label="工具"><option>全部工具</option><option>OpenCode</option><option>Gemini</option></select><select aria-label="模型"></select></div>
+<section class="mi-card" data-models>
+  <div class="mi-top"><b>响应表现</b><span class="mi-tooltip" aria-live="polite"></span></div>
+  <div class="mi-axis" aria-label="各模型输出速度和首字延迟"></div>
+  <div class="mi-plot-foot"><span>↑ 输出速度 (tok/s)</span><span>首字延迟 (s) →</span></div>
+</section>
+<section class="mi-card" data-models>
+  <div class="mi-top"><b>模型排行 <small data-count></small></b><div class="mi-mode" aria-label="排序指标"></div></div>
+  <div class="mi-list"></div>
+  <div class="mi-bottom"><small aria-live="polite"></small><button data-toggle></button></div>
+</section>
+<div class="mi-pair" data-models></div>
+<section class="mi-reports" data-extra hidden></section>
+<section class="mi-reports" data-extra hidden></section>
+<section class="mi-reports mi-pair" data-extra hidden></section>
 </div>
           </div>
           <!-- Pane 4: Quota History -->
@@ -6030,7 +6118,7 @@ function renderSettingsSync() {
                 <span class="dev-dot ${d.status}" style="margin:0;flex-shrink:0;"></span>
                 <div class="form-row-label" style="min-width:0;">
                   <span class="form-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHTML(deviceName(d))}</span>
-                  <span class="form-caption">${d.isLocal ? `本机 · ${d.os}` : d.os} · ${d.id==='windows'?'1.1.9 · 建议升级':'1.1.12'} · ${d.lastSync}</span>
+                  <span class="form-caption">${d.isLocal ? `本机 · ${d.os}` : d.os} · ${d.id==='windows'?'1.1.9 · 建议升级':'1.1.13'} · ${d.lastSync}</span>
                 </div>
               </div>
               <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);flex-shrink:0;">${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · $${(d.share*83).toFixed(2)}</span>
@@ -6234,11 +6322,132 @@ renderDeviceControl();
   root.appendChild(document.getElementById('winToast'));
 })();
 
-const demo = document.getElementById('mi-demo');
-demo.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
-  demo.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-  demo.querySelectorAll('.mi-card').forEach((x,k)=>x.hidden=(k<2?0:k-1)!==i);
-});
+(() => {
+  const root = document.getElementById('mi-demo');
+  const get = s => root.querySelector(s);
+  const icons = {
+    模型:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',
+    周报:'M4 20V4M4 20h16M9 15v-5m5 5V5m5 10v-3',
+    会话:'M6 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4zM7 9h10M7 13h6',
+    订阅:'M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8zM3 9h18M7 15h4',
+    filter:'M3 6h5m4 0h9M3 17h10m4 0h4M8 3v6m9 5v6',
+    export:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+    tick:'M5 12l4.5 4.5L19 7',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6'
+  };
+  const icon = (name,size=15) => '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(name==='tick'?3:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
+  const models = [
+    {name:'Muse Ember 1.1',short:'Muse Ember',tool:'OpenCode',color:'#4284f4',speed:360.2,delay:1.91,hit:95.9,cost:0.06,p90:2.80,p95:3.75,think:73.9,volume:'7.0M',miss:'285K',price:'0.02'},
+    {name:'DeepSeek V4.1 Flash Fast',short:'Flash Fast',tool:'OpenCode',color:'#9064e7',speed:346.4,delay:9.48,hit:82.4,cost:0.50,p90:15.45,p95:15.45,think:65.5,volume:'3.1M',miss:'537K',price:'0.14',pos:'mi-end'},
+    {name:'Gemini 3.5 Flash Lite',short:'Flash Lite',tool:'Gemini',color:'#13ad93',speed:326.6,delay:0.98,hit:35.6,cost:0.02,pos:'mi-lower'},
+    {name:'DeepSeek V4.1 Flash 1214',short:'Flash 1214',tool:'OpenCode',color:'#f29b39',speed:252.9,delay:5.48,hit:97.8,cost:23.59,pos:'mi-mid'},
+    {name:'Gemini 4 Neon',short:'Gemini 4 Neon',tool:'Gemini',color:'#eb6688',speed:162.3,delay:5.56,hit:92.6,cost:162.88,pos:'mi-mid'}
+  ];
+  const metrics = {speed:'输出速度',delay:'首字延迟',hit:'缓存命中',cost:'花费'};
+  let metric='speed',chosen=[0,1],expanded=true,section=0;
+  const tabs = Object.keys(icons).slice(0,4);
+  const [tool,model]=root.querySelectorAll('select');
+  const other = root.querySelectorAll('[data-extra]');
+  const resetOptions = () => {
+    model.innerHTML='<option value="">全部模型</option>'+models.map((m,i)=>!tool.selectedIndex || m.tool===tool.value ? '<option value="'+i+'">'+m.name+'</option>':'').join('');
+  };
+  function scope() {
+    return models.map((_,i)=>i).filter(i=>(!tool.selectedIndex || models[i].tool===tool.value) && (!model.value || i===+model.value));
+  }
+  function track(length) {
+    return '<span class="mi-track" aria-hidden="true"><i style="--size:'+length+'%"></i></span>';
+  }
+  function value(m) {
+    return {speed:m.speed.toFixed(1)+' <small>tok/s</small>',delay:m.delay.toFixed(2)+' <small>s</small>',hit:m.hit.toFixed(1)+'%',cost:'$'+m.cost.toFixed(2)}[metric];
+  }
+  function profile(i,scale) {
+    const m=models[i];
+    const title='<div class="mi-label"><i></i>'+m.name+'</div>';
+    const body = !m.p95 ? '<div class="mi-grid"><span>首字延迟<strong>'+m.delay+' s</strong></span><span>缓存命中<strong>'+m.hit+'%</strong></span></div><small>'+m.tool+' · 暂无分位数和思考量明细</small>' :
+      '<div class="mi-profile-body"><div class="mi-ring" style="--portion:'+m.think+'%"><div>'+m.think+'%<small>思考占比</small></div></div><div class="mi-times" aria-label="首字延迟"><small>首字延迟</small>'+
+      [m.delay,m.p90,m.p95].map((v,k)=>'<div><small>'+['P50','P90','P95'][k]+'</small>'+track(100*v/scale)+'<span>'+v.toFixed(2)+' s</span></div>').join('')+
+      '</div></div><footer><span>'+m.tool+' · '+m.volume+' Token</span><span>未命中输入 '+m.miss+' · $'+m.price+'</span></footer>';
+    return '<div class="mi-profile" style="--shade:'+m.color+'">'+title+body+'</div>';
+  }
+  function inspect(i) {
+    const m=models[i];
+    if(get('.mi-axis').hidden) return;
+    get('.mi-tooltip').innerHTML=m?'<i style="--shade:'+m.color+'"></i>'+m.tool+' · '+m.delay+' s · '+m.speed+' tok/s':'↖ 等待更短，输出更快';
+    root.querySelectorAll('[data-point]').forEach(x=>x.classList.toggle('mi-over',Number(x.dataset.point)===i));
+  }
+  function compare() {
+    const selected=chosen.filter(i=>scope().includes(i));
+    root.querySelectorAll('.mi-row').forEach(row=>row.setAttribute('aria-pressed',chosen.includes(+row.dataset.point)));
+    get('.mi-bottom small').textContent=selected.length===4?'已选 4 个，取消一项后可更换':'已选 '+selected.length+' / 4 个模型';
+    get('[data-toggle]').disabled=!selected.length;
+    get('[data-toggle]').innerHTML=(expanded && selected.length?'收起明细'+icon('up'):'展开明细'+icon('down'));
+    get('[data-toggle]').setAttribute('aria-expanded',!!selected.length && expanded);
+    const scale=Math.max(1,...selected.map(i=>models[i].p95||0));
+    get('.mi-pair').hidden=!!section || !expanded || !selected.length;
+    get('.mi-pair').innerHTML=selected.map(i=>profile(i,scale)).join('');
+  }
+  function render() {
+    root.querySelectorAll('.mi-tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',section===i));
+    root.querySelectorAll('.mi-mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===metric));
+    root.querySelectorAll('[data-models],.mi-actions').forEach(n=>n.hidden=!!section);
+    get('.mi-filter').hidden=!!section||get('[data-filter]').getAttribute('aria-expanded')!=='true';
+    other.forEach((n,i)=>n.hidden=i+1!==section);
+    const ids=scope().sort((a,b)=>(models[b][metric]-models[a][metric])*(metric==='delay'?-1:1));
+    get('.mi-total').hidden = tool.selectedIndex!==0 || !!model.value;
+    get('[data-count]').textContent='· '+ids.length+' 个模型';
+    const single=ids.length===1;
+    get('.mi-axis').hidden=get('.mi-plot-foot').hidden=single;
+    if(single) get('.mi-tooltip').textContent=models[ids[0]].name+' · '+models[ids[0]].speed+' tok/s · '+models[ids[0]].delay+' s';
+    const max=metric==='hit'?100:Math.max(...ids.map(i=>models[i][metric]));
+    get('.mi-list').innerHTML=ids.map(i=>{
+      const m=models[i];
+      return '<button class="mi-row" data-point="'+i+'" style="--shade:'+m.color+'"><span class="mi-check">'+icon('tick',12)+'</span><span class="mi-name">'+m.name+'</span>'+track(100*m[metric]/max)+'<span class="mi-value">'+value(m)+'</span></button>';
+    }).join('');
+    get('.mi-axis').innerHTML=[100,200,300,400].map(v=>'<div class="mi-y" style="bottom:'+(v-100)/3+'%"><span>'+v+'</span></div>').join('')+
+      [0,2,4,6,8,10].map(v=>'<div class="mi-x" style="left:'+v*10+'%"><span>'+v+'</span></div>').join('')+
+      ids.map(i=>{
+        const m=models[i];
+        return '<button class="mi-point '+(m.pos||'')+'" data-point="'+i+'" style="--shade:'+m.color+';left:'+m.delay*10+'%;bottom:calc('+(m.speed-100)/3+'% - 26px)" aria-label="'+m.name+'，首字延迟 '+m.delay+' 秒，输出速度 '+m.speed+' tok/s"><i></i><span>'+m.short+'</span></button>';
+      }).join('');
+    root.querySelectorAll('[data-point]').forEach(el=>{
+      const id=+el.dataset.point;
+      el.onmouseenter=el.onfocus=()=>inspect(id);
+      el.onmouseleave=el.onblur=()=>inspect(-1);
+      el.onclick=()=>{
+        if (chosen.includes(id)) chosen=chosen.filter(i=>i!==id);
+        else if(chosen.length<4){chosen.push(id);expanded=true}
+        compare();
+      };
+    });
+    inspect(-1);compare();
+  }
+  get('.mi-tabs').innerHTML=tabs.map(t=>'<button>'+icon(t)+t+'</button>').join('');
+  root.querySelectorAll('.mi-tabs button').forEach((b,i)=>b.onclick=()=>{section=i;render()});
+  get('.mi-mode').innerHTML=Object.entries(metrics).map(([k,v])=>'<button data-key="'+k+'">'+v+'</button>').join('');
+  root.querySelectorAll('.mi-mode button').forEach(b=>b.onclick=()=>{metric=b.dataset.key;render()});
+  get('[data-toggle]').onclick=()=>{expanded=!expanded;compare()};
+  get('[data-filter]').innerHTML=icon('filter',17);
+  get('[data-filter]').onclick=()=>{get('[data-filter]').setAttribute('aria-expanded',get('.mi-filter').hidden);render()};
+  get('[data-export]').innerHTML=icon('export',16);
+  get('[data-export]').onclick=()=>{
+    const rows=scope().map(i=>{const m=models[i];return [m.name,m.tool,m.speed,m.delay,m.hit,m.cost].join(',')});
+    const link=document.createElement('a');
+    link.download='Meterly-models-preview.csv';
+    link.href=URL.createObjectURL(new Blob([['model,tool,tok_per_s,ttft_s,cache_percent,usd',...rows].join(String.fromCharCode(10))],{type:'text/csv'}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500);
+  };
+  tool.onchange=()=>{resetOptions();chosen=scope().slice(0,2);render()};
+  model.onchange=()=>{chosen=scope().slice(0,2);render()};
+  const tones=['#4786fa','#9066e9','#12b49a','#f7a247'];
+  const columns=(list,last=[])=>'<div class="mi-columns '+(last.length?'':'mi-month')+'">'+list.map((n,i)=>'<div>'+(last.length?'<i style="height:'+last[i]+'%"></i><small>周'+'一二三四五六日'[i]+'</small>':'')+'<i style="height:'+n+'%"></i></div>').join('')+'</div>';
+  other[0].innerHTML='<div class="mi-card mi-report" style="--shade:'+tones[0]+'"><div class="mi-top"><b>12.14 – 12.20</b><small>本周　 /　上周</small></div><div class="mi-top"><strong>38.2M Token</strong><span>↗ 12%　 ·　 API 估价 $185.95</span></div>'+columns([55,76,43,98,86,32,56],[32,48,78,62,81,60,32])+'<div class="mi-top" style="margin-top:26px"><small>● 本周　 ○ 上期</small><span>GPT-6.1 Sol　 ·　 112 tok/s</span></div></div><div class="mi-card mi-report">'+[['用量','Token','环比','同比'],['今日','4.8M','↗ 4%','—'],['本周','38.2M','↗ 12%','—'],['本月','95.6M','↘ 8%','↗ 36%']].map(r=>'<div class="mi-period">'+r.map(x=>'<span>'+x+'</span>').join('')+'</div>').join('')+'</div>';
+  other[1].innerHTML='<div class="mi-card mi-report"><div class="mi-top"><strong>5.0M Token</strong><small>3 个会话 · 仅本机</small></div><div class="mi-split">'+[48,34,18].map((v,i)=>'<i style="flex:'+v+';background:'+tones[i]+'"></i>').join('')+'</div><div class="mi-top"><span>Codex 48%</span><span>Claude 34%</span><span>Gemini 18%</span></div></div><div class="mi-card mi-report"><div class="mi-top"><b>会话排行</b><small>Token　 费用　 时长</small></div>'+['GPT-6.1 Sol','Opus','Gemini 4 Neon'].map((n,i)=>'<div class="mi-report" style="--shade:'+tones[i]+'"><div class="mi-top"><span>'+(i+1)+'　Meterly · '+n+'</span><b>'+[2.4,1.7,0.9][i]+'M</b></div>'+track([100,71,38][i])+'<div class="mi-top"><small>'+['Codex','Claude','Gemini'][i]+' · sample-'+i+'</small><small>$'+[26,19,12][i]+'　00:15:00</small></div></div>').join('')+'</div>';
+  other[2].innerHTML=['Codex','Claude','Gemini','OpenCode'].map((name,i)=>'<div class="mi-card mi-report" style="--shade:'+tones[i]+'"><div class="mi-top"><b>'+name+'</b><small>USD ⌄</small></div><div class="mi-top"><strong>$'+[86,237,36,28][i]+'</strong><small>本月 API 估价</small></div>'+columns(Array.from({length:20},(_,k)=>20+(k*31+i*17)%81))+'<div class="mi-top"><label>月费 <input value="'+[20,100,20,20][i]+'"></label><b></b></div></div>').join('');
+  other[2].querySelectorAll('input').forEach((field,i)=>{
+    field.oninput=()=>field.parentNode.nextSibling.textContent=+field.value>0?([86,237,36,28][i]/field.value).toFixed(2)+'×':'—';
+    field.oninput();
+  });
+  resetOptions();render();
+})();
 const POP_PAGES = {
   detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['insights', '分析'], ['quota', '额度历史'], ['wrapped', '回顾']] },
   settings: { key: 'settingsTab', items: [['general', '通用'], ['tools', '工具卡片'], ['menubar', '菜单栏'], ['sync', '多设备同步']] },

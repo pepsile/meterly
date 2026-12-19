@@ -47,6 +47,12 @@ enum InsightDates {
     static func key(_ date: Date) -> String { formatter.string(from: date) }
     static func parse(_ day: String) -> Date? { formatter.date(from: day) }
 
+    static func days(in interval: ClosedRange<String>) -> [String] {
+        guard let first = parse(interval.lowerBound), let last = parse(interval.upperBound) else { return [] }
+        let count = calendar.dateComponents([.day], from: first, to: last).day ?? 0
+        return (0...count).compactMap { calendar.date(byAdding: .day, value: $0, to: first).map(key) }
+    }
+
     static func last(_ count: Int, through day: Date) -> ClosedRange<String> {
         let start = calendar.date(byAdding: .day, value: 1 - max(count, 1), to: day) ?? day
         return key(start)...key(day)
@@ -57,6 +63,9 @@ struct InsightSummary {
     var tokens = 0
     var usd = 0.0
     var cny = 0.0
+    private var hasUSD = false, hasCNY = false
+    var dollars: Double? { hasUSD ? usd : nil }
+    var yuan: Double? { hasCNY ? cny : nil }
     var perf: PerfModelStat?
     private var input = 0, reads = 0, writes = 0, thinking = 0, replies = 0
     private var hasCache = false, hasInput = false, priced = true
@@ -78,6 +87,8 @@ struct InsightSummary {
     init(_ rows: [InsightData.Row]) {
         for row in rows {
             tokens += row.tokens
+            hasUSD = hasUSD || row.cny == nil || row.cost != 0
+            hasCNY = hasCNY || row.cny != nil
             usd += row.cost
             cny += row.cny ?? 0
             if let i = row.input {
@@ -118,5 +129,50 @@ extension InsightData {
             csv += (names + counts + metrics).joined(separator: ",") + "\r\n"
         }
         return csv
+    }
+}
+
+enum InsightMetric: CaseIterable, Identifiable {
+    case speed, latency, cache, cost
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .speed: L("输出速度")
+        case .latency: L("首字延迟")
+        case .cache: L("缓存命中率")
+        case .cost: L("花费")
+        }
+    }
+
+    func value(_ stats: InsightSummary, yuan: Bool) -> Double? {
+        switch self {
+        case .speed: stats.perf?.tps
+        case .latency: stats.perf?.ttft
+        case .cache: stats.hit
+        case .cost: yuan ? stats.yuan : stats.dollars
+        }
+    }
+
+    func rank(_ groups: [InsightModel], yuan: Bool) -> [InsightModel] {
+        groups.sorted {
+            let a = value($0.stats, yuan: yuan), b = value($1.stats, yuan: yuan)
+            if a == b { return $0.id < $1.id }
+            guard let a else { return false }
+            guard let b else { return true }
+            return self == .latency ? a < b : a > b
+        }
+    }
+}
+
+struct InsightModel: Identifiable {
+    let id, name, tool: String
+    let rows: [InsightData.Row]
+    let stats: InsightSummary
+
+    static func groups(_ rows: [InsightData.Row]) -> [Self] {
+        Dictionary(grouping: rows, by: { $0.tool + "/" + $0.model }).compactMap { key, entries in
+            guard let first = entries.first else { return nil }
+            return Self(id: key, name: first.model, tool: first.tool, rows: entries, stats: InsightSummary(entries))
+        }
     }
 }

@@ -592,7 +592,7 @@
 "单项" = "Unique";
 "单额度显示剩余最少的一项。" = "En mode unique, le quota affiché est celui dont le solde est le plus bas.";
 "同比" = "Sur un an";
-"周报" = "Rapport hebdomadaire";
+"周报" = "Hebdo";
 "在 T3 中用此 Claude 实例完成一轮对话" = "Envoyez un message à cette instance Claude dans T3 et attendez sa réponse";
 "在本机 T3 Code 中启用一个 Claude 实例" = "Activez une instance Claude dans T3 Code sur ce Mac";
 "导出 CSV" = "Exporter en CSV";
@@ -617,7 +617,6 @@
 "有效输出 Token 总数 ÷ 总耗时，旧数据按样本数估算" = "Total des tokens de sortie valides ÷ durée totale. Pour les anciennes données, estimation selon le nombre d’échantillons.";
 "未检测到 T3 Claude 实例" = "Aucune instance Claude détectée dans T3";
 "本月暂无同币种估价" = "Aucune estimation dans cette devise ce mois-ci";
-"本月订阅" = "Abonnements du mois";
 "本机会话缓存不可用" = "Cache local des sessions indisponible";
 "查看 Claude 卡片" = "Voir la fiche Claude";
 "正在读取 T3 Claude 实例…" = "Chargement des instances Claude de T3…";
@@ -673,12 +672,20 @@
 "暂时无法读取" = "Lecture temporairement impossible";
 
 "全部 %@ 个模型" = "Les %@ modèles";
-"思考占比" = "Part du raisonnement";
+"思考占比" = "Raisonnement";
 "收起" = "Réduire";
 "未命中输入" = "Entrée hors cache";
 "未命中输入估价" = "Coût estimé des entrées hors cache";
-"模型表现" = "Performances des modèles";
 "清除选择" = "Effacer la sélection";
-"缓存" = "Cache";
 "缺少有效样本，请检查采集器版本和日志计时字段" = "Aucun échantillon valide. Vérifiez la version du collecteur et les champs de durée des journaux.";
-"选择最多 4 个模型对比" = "Sélectionnez jusqu’à 4 modèles à comparer";
+"↖ 等待更短，输出更快" = "↖ Moins d’attente, débit plus élevé";
+"上期" = "Période précédente";
+"响应表现" = "Performances de réponse";
+"展开明细" = "Afficher les détails";
+"已选 %@ / 4 个模型" = "%@ / 4 sélectionnés";
+"收起明细" = "Masquer les détails";
+"本月 API 估价" = "Coût API estimé du mois";
+"模型排行" = "Classement des modèles";
+"每日趋势" = "Tendance quotidienne";
+"筛选" = "Filtres";
+"首字延迟" = "TTFT";

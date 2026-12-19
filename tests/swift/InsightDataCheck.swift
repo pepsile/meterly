@@ -19,6 +19,20 @@ import Foundation
         precondition(InsightSummary([second]).p95 == nil && InsightSummary([second]).thinkingShare == nil)
         let day = InsightDates.parse("2026-12-19")!
         precondition(InsightDates.last(7, through: day) == "2026-12-13"..."2026-12-19")
+        precondition(InsightDates.days(in: "2024-02-28"..."2024-03-01") == ["2024-02-28", "2024-02-29", "2024-03-01"])
+        second.model = "missing"
+        second.cny = 2
+        second.cost = 0
+        var fast = first
+        fast.model = "fast"
+        fast.perf = .init(tps: 150, ttft: 2, n: 10)
+        let models = InsightModel.groups([first, second, fast])
+        precondition(InsightMetric.speed.rank(models, yuan: false).map(\.name) == ["fast", first.model, "missing"])
+        precondition(InsightMetric.latency.rank(models, yuan: false).first?.name == first.model)
+        precondition(InsightMetric.cost.rank(models, yuan: true).first?.name == "missing")
+        precondition(InsightMetric.cost.rank(models, yuan: false).last?.name == "missing")
+        precondition(InsightSummary([second]).dollars == nil && InsightSummary([first]).yuan == nil)
+        precondition(InsightSummary([first, second]).yuan == 2 && InsightSummary([first, second]).dollars == 1)
         let csv = InsightData.csv([first])
         precondition(csv.contains("\"'=device\"") && csv.contains("\"a,\"\"b\""))
         precondition(csv.contains("2026-12-13") && csv.contains("0.05"))
