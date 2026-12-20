@@ -504,7 +504,7 @@ final class SyncManager {
             d.in += s.in; d.out += s.out; d.cached += s.cached
             d.reason += s.reason; d.cost += s.cost; d.sessions += s.sessions
             d.hit = hitRate(cached: d.cached, input: d.in)
-            mergeTokenModels(&d.models, s.models)
+            mergeTokenModels(&d.models, s.models, codex: true)
             d.perf = PerfStat.merged(d.perf, s.perf)
             dst.set(pair.dst, d)
         }
@@ -576,15 +576,32 @@ final class SyncManager {
         dst.sort { $0.cost > $1.cost }
     }
 
-    private static func mergeTokenModels(_ dst: inout [TokenModelStat], _ src: [TokenModelStat]) {
+    private static func mergeTokenModels(_ dst: inout [TokenModelStat], _ src: [TokenModelStat],
+                                         codex: Bool = false) {
+        // Codex peers without a matching price catalog send bare GPT IDs. Keep the full
+        // version and variant, and never equate two provider-qualified IDs by display name.
+        func mergeID(_ id: String?) -> String? {
+            guard codex, let id else { return id }
+            let lower = id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if lower.hasPrefix("openai/gpt-") { return lower }
+            if lower.hasPrefix("gpt-"), !lower.contains("/") { return "openai/" + lower }
+            return id
+        }
         for m in src {
             let index: Int?
-            if let modelId = m.modelId {
-                index = dst.firstIndex { $0.modelId == modelId }
+            let modelId = mergeID(m.modelId)
+            if let modelId {
+                index = dst.firstIndex { mergeID($0.modelId) == modelId }
             } else {
                 index = dst.firstIndex { $0.modelId == nil && $0.name == m.name }
             }
             if let idx = index {
+                dst[idx].modelId = modelId
+                if codex, dst[idx].tokens != nil || m.tokens != nil {
+                    let existing = dst[idx]
+                    dst[idx].tokens = (existing.tokens ?? (existing.in + existing.out + existing.cr + existing.cw))
+                        + (m.tokens ?? (m.in + m.out + m.cr + m.cw))
+                }
                 dst[idx].in += m.in
                 dst[idx].out += m.out
                 dst[idx].cr += m.cr

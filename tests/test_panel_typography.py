@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PANEL_FILES = [
     "PanelView.swift",
+    "PanelUsageCard.swift",
     "DashboardView.swift",
     "InsightsView.swift",
     "InsightModels.swift",

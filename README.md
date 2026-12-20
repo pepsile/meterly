@@ -128,6 +128,11 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk \
 
 ## 更新日志
 
+### v1.1.15
+
+- 修复 Codex 跨设备汇总时同一 GPT 模型因 `openai/` 前缀不同而分成两行的问题。各设备原有用量和估价相加，不重新计价。不同版本、Pro 变体和 Reserve 用量仍分开显示。
+- 主面板的单列和双列卡片都能显示模型全名，长名称自动换行。只有一个模型时，模型行仅显示名称和花费。多个模型时，首字延迟、输出速度和 Token 用量放在第二行。点击模型可展开明细。[查看卡片截图](docs/images/panel-models.png)
+
 ### v1.1.14
 
 - 「明细 → 额度历史」的当前周期卡改用圆环显示剩余额度。横条显示已用比例，菱形标出本周期已过的时间，斜纹显示两者的差距。[查看额度卡截图](docs/images/quota-pace.png)

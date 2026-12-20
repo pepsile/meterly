@@ -55,6 +55,7 @@ struct PanelCardSurface<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
         content()
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(14)
             .background(alignment: .topTrailing) {
@@ -168,13 +169,6 @@ struct PanelModelTable: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded: Set<String>
 
-    private let spacing: CGFloat = 6
-    // Keep the numeric tracks stable so larger type still has room for model names.
-    private let ttftWidth: CGFloat = 36
-    private let speedWidth: CGFloat = 32
-    private let tokenWidth: CGFloat = 50
-    private let costWidth: CGFloat = 62
-
     init(models: [PanelModelRow], reserveModels: [PanelModelRow], tint: Color, initiallyExpanded: String? = nil) {
         self.models = models
         self.reserveModels = reserveModels
@@ -184,19 +178,9 @@ struct PanelModelTable: View {
 
     var body: some View {
         if !models.isEmpty || !reserveModels.isEmpty {
-            let maxTokens = max(1, (models + reserveModels).map(\.usage.tokens).max() ?? 0)
+            let rows = models + reserveModels
+            let maxTokens = rows.count > 1 ? rows.map(\.usage.tokens).max() : nil
             VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: spacing) {
-                    leadingCell { Text(L("模型")) }
-                    heading("TTFT", width: ttftWidth)
-                    heading("tok/s", width: speedWidth)
-                    heading("Token", width: tokenWidth)
-                    heading(L("花费"), width: costWidth)
-                }
-                .font(.system(size: Theme.fontSize(10.5)))
-                .foregroundStyle(Theme.panelTertiary)
-                .accessibilityHidden(true)
-
                 ForEach(models) { model in
                     row(model, key: model.id, maxTokens: maxTokens)
                 }
@@ -214,7 +198,7 @@ struct PanelModelTable: View {
         }
     }
 
-    private func row(_ model: PanelModelRow, key: String, maxTokens: Int) -> some View {
+    private func row(_ model: PanelModelRow, key: String, maxTokens: Int?) -> some View {
         let isExpanded = expanded.contains(key)
         let name = L10n.data(model.name)
         let ttft = model.ttft.map(Fmt.seconds) ?? "—"
@@ -224,19 +208,34 @@ struct PanelModelTable: View {
             Button {
                 if isExpanded { expanded.remove(key) } else { expanded.insert(key) }
             } label: {
-                HStack(spacing: spacing) {
-                    leadingCell {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: Theme.fontSize(8), weight: .semibold))
-                                    .foregroundStyle(Theme.panelTertiary)
-                                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: isExpanded)
-                                    .frame(width: 9)
-                                    .accessibilityHidden(true)
-                                Text(name).lineLimit(1).truncationMode(.middle)
-                            }
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: Theme.fontSize(8), weight: .semibold))
+                            .foregroundStyle(Theme.panelTertiary)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: isExpanded)
+                            .frame(width: 9)
+                            .accessibilityHidden(true)
+                        Text(name)
+                            .font(.system(size: Theme.fontSize(13), weight: .semibold))
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(model.cost)
+                            .font(.system(size: Theme.fontSize(12), weight: .medium))
+                            .multilineTextAlignment(.trailing)
+                            .layoutPriority(1)
+                    }
+                    if let maxTokens {
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            metric("TTFT", ttft)
+                            metric("tok/s", speed, unitLast: true)
+                            Spacer(minLength: 0)
+                            metric("Token", tokens, unitLast: true)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        if maxTokens > 0 {
                             GeometryReader { geometry in
                                 Capsule()
                                     .fill(Color.primary.opacity(0.09))
@@ -249,10 +248,6 @@ struct PanelModelTable: View {
                             .accessibilityHidden(true)
                         }
                     }
-                    cell(ttft, width: ttftWidth).fontWeight(.semibold)
-                    cell(speed, width: speedWidth).fontWeight(.semibold)
-                    cell(tokens, width: tokenWidth).fontWeight(.semibold)
-                    costCell(model.cost)
                 }
                 .frame(minHeight: 24)
                 .contentShape(Rectangle())
@@ -280,36 +275,34 @@ struct PanelModelTable: View {
         }
     }
 
+    private func metric(_ label: String, _ value: String, unitLast: Bool = false) -> some View {
+        HStack(spacing: 3) {
+            if !unitLast { Text(label).foregroundStyle(Theme.panelTertiary) }
+            Text(value).fontWeight(.semibold).foregroundStyle(Theme.panelSecondary)
+            if unitLast { Text(label).foregroundStyle(Theme.panelTertiary) }
+        }
+    }
+
     private func detailRow(_ line: ModelUsageBreakdown.Line) -> some View {
         let price = line.includedInOutput ? L("计入输出") : line.price.map {
             "$\($0.formatted(.number.grouping(.never).precision(.fractionLength(0...6))))/M"
         } ?? ""
         let cost = line.includedInOutput ? "" : line.cost.map { nativeMoney($0) } ?? "—"
-        return HStack(spacing: spacing) {
-            leadingCell {
-                Text(line.id.label)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .foregroundStyle(Theme.panelSecondary)
-                    .padding(.leading, 13)
-            }
-            cell(price, width: ttftWidth + spacing + speedWidth)
+        return HStack(spacing: 6) {
+            Text(line.id.label)
+                .foregroundStyle(Theme.panelSecondary)
+                .padding(.leading, 13)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            Text(price)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 74, alignment: .trailing)
                 .foregroundStyle(Theme.panelTertiary)
-            cell(Fmt.human(line.tokens), width: tokenWidth).fontWeight(.medium)
-            costCell(cost)
+            cell(Fmt.human(line.tokens), width: 50).fontWeight(.medium)
+            cell(cost, width: 62).foregroundStyle(Theme.panelSecondary)
+                .accessibilityHidden(cost.isEmpty)
         }
         .font(.system(size: Theme.fontSize(11)))
         .accessibilityElement(children: .combine)
-    }
-
-    private func leadingCell<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content().frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func heading(_ value: String, width: CGFloat) -> some View {
-        Text(value)
-            .fixedSize()
-            .frame(width: width, alignment: .trailing)
     }
 
     private func cell(_ value: String, width: CGFloat) -> some View {
@@ -317,21 +310,6 @@ struct PanelModelTable: View {
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(width: width, alignment: .trailing)
-    }
-
-    private func costCell(_ value: String) -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            let parts = value.components(separatedBy: " + ")
-            cell(parts[0], width: costWidth)
-            if parts.count > 1 {
-                cell("+ " + parts[1], width: costWidth)
-            }
-        }
-        .fontWeight(.regular)
-        .foregroundStyle(Theme.panelSecondary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(value)
-        .accessibilityHidden(value.isEmpty)
     }
 }
 

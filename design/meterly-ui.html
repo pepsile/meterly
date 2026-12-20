@@ -1377,7 +1377,7 @@ button {
 .rc-big { display: block; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text-primary); line-height: 1.1; white-space: nowrap; }
 .rc-big small { font-size: 11px; font-weight: 550; color: var(--color-text-secondary); margin-inline-start: 2px; letter-spacing: 0; }
 
-.rc-models { display: flex; flex-direction: column; gap: 7px; }
+.rc-models { container-type: inline-size; display: flex; flex-direction: column; gap: 7px; }
 .rc-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 36px 32px 50px 62px; align-items: center; column-gap: 6px; font-size: 12px; }
 /* Model rows expand in place to show the token breakdown and unit prices. */
 button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
@@ -1398,6 +1398,34 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 .rc-mbar i { display: block; height: 100%; border-radius: inherit; background: var(--c); }
 .rc-mv { font-weight: 650; color: var(--color-text-primary); }
 .rc-mcost { color: var(--color-text-secondary); }
+
+/* Narrow cards give the name the whole line up to cost. A single model
+   uses the headline metrics above the row. */
+@container (max-width: 390px) {
+  .rc-mhead { display: none; }
+  button.rc-mrow {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "name name cost" "latency speed tokens" "bar bar bar";
+    gap: 5px 14px;
+    font-size: 12px;
+    padding-block: 2px;
+  }
+  .rc-mrow .rc-mname { display: contents; }
+  .rc-mlabel-wrap { grid-area: name; }
+  .rc-mlabel { white-space: normal; overflow-wrap: anywhere; font-weight: 620; font-size: 13px; }
+  button.rc-mrow > .rc-mcost { grid-area: cost; font-weight: 550; color: var(--color-text-primary); }
+  .rc-mbar { grid-area: bar; }
+  button.rc-mrow > .rc-mv { font-size: 11.5px; font-weight: 550; color: var(--color-text-secondary); }
+  button.rc-mrow > .rc-delay { grid-area: latency; text-align: start; }
+  button.rc-mrow > .rc-rate { grid-area: speed; text-align: start; }
+  button.rc-mrow > .rc-counted { grid-area: tokens; }
+  .rc-delay::before { content: "TTFT "; }
+  .rc-rate::after { content: " tok/s"; }
+  .rc-counted::after { content: " Token"; }
+  .rc-delay::before, .rc-rate::after, .rc-counted::after { color: var(--color-text-tertiary); font-weight: 450; }
+  button.rc-mrow.rc-only { grid-template-areas: "name name cost"; }
+  .rc-only .rc-mbar, .rc-only > .rc-mv { display: none; }
+}
 
 .rc-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding-block-start: 12px; border-block-start: 0.5px solid var(--color-separator); }
 .rc-metric { display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -4856,7 +4884,7 @@ function renderPopover() {
                 const key = `${tool.id}:${m.name}`;
                 const open = state.expandedCardModels.has(key);
                 return `
-                <button class="rc-mrow" data-card-model="${key}" aria-expanded="${open}">
+                <button class="rc-mrow${range.models.length === 1 ? ' rc-only' : ''}" data-card-model="${key}" aria-expanded="${open}">
                   <span class="rc-mname">
                     <span class="rc-mlabel-wrap">
                       <svg class="rc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -4864,9 +4892,9 @@ function renderPopover() {
                     </span>
                     <span class="rc-mbar"><i style="width:${Math.round(m.tokens / maxModelTokens * 100)}%"></i></span>
                   </span>
-                  <span class="rc-mv">${m.ttft.toFixed(1)}s</span>
-                  <span class="rc-mv">${m.tps}</span>
-                  <span class="rc-mv">${fmtTokens(m.tokens)}</span>
+                  <span class="rc-mv rc-delay">${m.ttft > 0 ? m.ttft.toFixed(1)+'s' : '—'}</span>
+                  <span class="rc-mv rc-rate">${m.tps > 0 ? m.tps : '—'}</span>
+                  <span class="rc-mv rc-counted">${fmtTokens(m.tokens)}</span>
                   <span class="rc-mcost">${fmtMoney(m.cost, m.cny)}</span>
                 </button>
                 ${open ? `

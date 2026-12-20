@@ -48,6 +48,7 @@ enum DeviceMenuCheck {
         raw["_collector_version"] = "1.1.12"
         var local = try load().usage
         precondition(!local.collectionFailed)
+        try checkCodexAliases(local: local, peer: peer, now: now)
         local.claude.ranges.today.out = 300
         let rows = DeviceOverview.ranked(localName: "mac", local: local, lastSync: now, peers: [peer], now: now)
         precondition(rows.map(\.name) == ["mac", "remote"])
@@ -87,5 +88,44 @@ enum DeviceMenuCheck {
         precondition(raw["_errors"] == nil && raw["_collection_failed"] as? Bool == true)
         Usage.cleanSnapshot(&raw)
         precondition(raw["_collection_failed"] as? Bool == true)
+    }
+
+    private static func checkCodexAliases(local: Usage, peer: PeerDevice, now: Date) throws {
+        // Peers with different price catalogs can send the same model with or without openai/.
+        func range(_ id: String, input: Int, cached: Int, output: Int, cost: Double) throws -> CodexRange {
+            let data: [String: Any] = ["name": "GPT-6.3 Astra", "model_id": id, "in": input, "out": output,
+                                       "cr": cached, "reason": 4, "cost": cost]
+            let stat = try JSONDecoder().decode(TokenModelStat.self, from: JSONSerialization.data(withJSONObject: data))
+            return CodexRange(in: input, cached: cached, out: output, reason: 4, cost: cost, models: [stat])
+        }
+        let bare = try range("gpt-6.3-astra", input: 100, cached: 900, output: 10, cost: 2.25)
+        var full = try range("openai/gpt-6.3-astra", input: 50, cached: 700, output: 20, cost: 3.5)
+        full.models[0].tokens = full.tokens
+        var base = local
+        var remote = peer
+        for (first, second) in [(bare, full), (full, bare)] {
+            base.codex.ranges.today = first
+            remote.usage.codex.ranges.today = second
+            let merged = SyncManager.merge(local: base, peers: [remote], now: now).codex.ranges.today
+            precondition(merged.models.count == 1, "Codex alias appeared twice")
+            let model = merged.models[0]
+            precondition(model.id == "openai/gpt-6.3-astra" && model.name == "GPT-6.3 Astra")
+            precondition(model.in == 150 && model.cr == 1600 && model.out == 30 && model.reason == 8)
+            precondition(model.cost == 5.75 && merged.cost == model.cost && merged.tokens == 1780)
+            precondition(model.tokens == merged.tokens)
+        }
+        base.codex.ranges.today = bare
+        remote.usage.codex.ranges.today = CodexRange()
+        remote.usage.codex.reserveRanges = remote.usage.codex.ranges
+        remote.usage.codex.reserveRanges?.today = full
+        let separate = SyncManager.merge(local: base, peers: [remote], now: now)
+        precondition(separate.codex.ranges.today.tokens == bare.tokens)
+        precondition(separate.codex.reserveRanges?.today.tokens == full.tokens)
+        for id in ["openai/gpt-6.2-astra", "openai/gpt-6.3-astra-pro", "other/gpt-6.3-astra",
+                   "openai/gpt-6.3-astra-20261211"] {
+            remote.usage.codex.ranges.today = try range(id, input: 10, cached: 0, output: 5, cost: 1)
+            let merged = SyncManager.merge(local: base, peers: [remote], now: now)
+            precondition(merged.codex.ranges.today.models.count == 2, "Distinct IDs with identical display names")
+        }
     }
 }
