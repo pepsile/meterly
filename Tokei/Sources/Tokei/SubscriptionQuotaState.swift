@@ -59,14 +59,34 @@ extension SubscriptionQuotaPresentation {
     static let decimalKey = "quotaDecimal"
     private static var digits = QuotaDigits()
     private static var scope = ""
+    private static var geminiWeek: (reset: Int, sampled: Int, raw: Double, shown: Double)?
+
     static func setScope(_ newScope: String) {
         if scope != newScope {
             digits = QuotaDigits()
+            geminiWeek = nil
             scope = newScope
         }
     }
 
+    // 同一周内，Gemini 可能交替返回两份略有差异的余额。小幅回升只显示
+    // 连续两次独立采样都支持的部分。重绘和重复读取同一份缓存不算新采样。
+    static func observeGeminiWeek(remaining: Double, reset: Int, sampled: Int) {
+        var shown = remaining
+        if let last = geminiWeek, last.reset == reset {
+            guard sampled > last.sampled else { return }
+            if last.shown > 0, remaining < 100, remaining > last.shown, remaining - last.shown < 1 {
+                shown = min(last.raw, remaining)
+            }
+        }
+        geminiWeek = (reset, sampled, remaining, shown)
+    }
+
     static func number(_ remaining: Double, key: String, reset: Int?, decimal: Bool = UserDefaults.standard.bool(forKey: decimalKey)) -> String {
-        digits.number(remaining, key: key, reset: reset, decimal: decimal)
+        if key == "antigravity-gemini-weekly", let week = geminiWeek,
+           week.reset == reset, week.raw == remaining {
+            return digits.number(week.shown, key: key, reset: reset, decimal: decimal)
+        }
+        return digits.number(remaining, key: key, reset: reset, decimal: decimal)
     }
 }

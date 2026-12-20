@@ -210,6 +210,7 @@ final class Store: ObservableObject {
         usage = usageForDisplay(displayed)
         if !offline, let usage {
             let source = claudeQuotaSource == .t3Code ? "t3:" + t3ClaudeInstanceID : "claudeLogin"
+            SubscriptionQuotaPresentation.prepare(for: usage, claude: source)
             QuotaNotifications.refresh(usage, claude: source, defaults: defaults)
         }
         if updateStatusTitle {

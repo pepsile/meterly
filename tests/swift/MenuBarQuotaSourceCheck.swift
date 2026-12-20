@@ -40,6 +40,7 @@ struct MenuBarQuotaSourceCheck {
         try checkDefaultMetricsUnchanged()
         try checkReading()
         try checkAntigravity()
+        try checkGeminiWeekJitter()
         try checkRenderable()
         try checkDensity()
         try checkLogosAndStyles()
@@ -274,6 +275,46 @@ struct MenuBarQuotaSourceCheck {
                    "expired reset cannot show an old reading during the cache TTL")
         usage.antigravity.available = false
         try expect(!gemini.isRenderable(in: usage), "unavailable Antigravity must stay hidden")
+    }
+
+    private static func checkGeminiWeekJitter() throws {
+        let defaults = UserDefaults.standard
+        let source = MenuBarQuotaSource.antigravityGeminiWeek
+        let decimal = SubscriptionQuotaPresentation.decimalKey
+        defaults.set(true, forKey: source.defaultsKey)
+        defaults.set(true, forKey: decimal)
+        defer {
+            defaults.removeObject(forKey: source.defaultsKey)
+            defaults.removeObject(forKey: decimal)
+            SubscriptionQuotaPresentation.setScope("")
+        }
+        var usage = try decodeFixture(fixtureJSON)
+        let now = Int(Date().timeIntervalSince1970)
+        usage.antigravity.windows[0].reset = now + 86400
+        usage.antigravity.account_key = "first"
+        func read(_ value: Double, _ sample: Int) -> MenuBarMetric? {
+            usage.antigravity.windows[0].used_pct = 100 - value
+            usage.antigravity.updated = now - 3600 + sample * 300
+            SubscriptionQuotaPresentation.prepare(for: usage, claude: "login")
+            return MenuBarQuotaSource.metrics(in: usage).last
+        }
+        try expect(read(97.446573, 0)?.value == "97.4", "initial reading")
+        let rebound = read(97.719479, 1)
+        try expect(rebound?.value == "97.4" && rebound?.remaining == 97.719479,
+                   "a single upward spike changes neither the label nor the underlying sample's precision")
+        try expect(read(97.719479, 1)?.value == "97.4", "replaying the cache cannot confirm a rebound")
+        try expect(read(97.3, 2)?.value == "97.3", "a decrease is immediate")
+        try expect(read(97.7, 3)?.value == "97.3", "hold a new small rebound")
+        usage.antigravity.stale = true
+        try expect(read(97.7, 4)?.value == "97.3", "stale data cannot confirm a rebound")
+        usage.antigravity.stale = false
+        try expect(read(97.7, 5)?.value == "97.7", "a second fresh reading confirms the rebound")
+        try expect(read(99.4, 6)?.value == "99.4" && read(100, 7)?.value == "100.0", "large recoveries and full quota")
+        try expect(read(97.3, 8)?.value == "97.3", "use the new baseline")
+        usage.antigravity.windows[0].reset = now + 172800
+        try expect(read(97.7, 9)?.value == "97.7", "reset starts a new window")
+        usage.antigravity.account_key = "second"
+        try expect(read(98.1, 10)?.value == "98.1", "account switch starts a new baseline")
     }
 
     private static func checkRenderable() throws {

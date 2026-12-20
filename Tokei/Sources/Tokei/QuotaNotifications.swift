@@ -18,7 +18,6 @@ enum QuotaNotifications {
     static func refresh(_ usage: Usage, claude: String, defaults: UserDefaults) {
         let codex = usage.codex.plan ?? "codex"
         let ag = usage.antigravity.account_key ?? usage.antigravity.account ?? ""
-        SubscriptionQuotaPresentation.setScope([claude, codex, ag].joined(separator: "|"))
         guard defaults.bool(forKey: lowKey) || defaults.bool(forKey: fullKey),
               Bundle.main.bundleURL.pathExtension == "app" else { return }
 

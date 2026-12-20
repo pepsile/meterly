@@ -217,6 +217,18 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
     }
 }
 
+extension SubscriptionQuotaPresentation {
+    static func prepare(for usage: Usage, claude: String) {
+        let ag = usage.antigravity.account_key ?? usage.antigravity.account ?? ""
+        setScope([claude, usage.codex.plan ?? "codex", ag].joined(separator: "|"))
+        let week = MenuBarQuotaSource.antigravityGeminiWeek
+        let reading = week.reading(in: usage)
+        guard !ag.isEmpty, reading.stale == false, let used = reading.value,
+              let reset = week.reset(in: usage), let sampled = usage.antigravity.updated else { return }
+        observeGeminiWeek(remaining: 100 - used, reset: reset, sampled: sampled)
+    }
+}
+
 enum MenuBarCombination: Int, CaseIterable {
     case quota = 1, tokens = 2, cost = 4, speed = 8
     static let defaultsKey = "menuBarCombination"
