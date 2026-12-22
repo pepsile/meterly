@@ -24,7 +24,9 @@ enum PanelPreview {
         app.setActivationPolicy(.prohibited)
         QuotaDetailRepository.fixtureMode = true
         OffscreenRender.suppressTips = true
-        L10n.forcedLanguage = .zh
+        if L10n.forcedLanguage == nil {
+            L10n.forcedLanguage = .zh
+        }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let fixtures = FileManager.default.temporaryDirectory
             .appendingPathComponent("meterly-preview-\(UUID().uuidString)", isDirectory: true)
@@ -386,11 +388,11 @@ enum PanelPreview {
                      "models": ["DeepSeek V4 Flash": ["tps": 63.1, "n": 25, "en": 25]]],
         ]
         let windows: [JSON] = [
-            ["id": "antigravity-gemini-weekly", "title": "Gemini | 周", "usage_known": true, "used_pct": 38, "reset": now + 249000], // l10n-ignore
-            ["id": "antigravity-gemini-5h", "title": "Gemini | 5h", "usage_known": true, "used_pct": 78, "reset": now + 4500],
-            ["id": "antigravity-3p-weekly", "title": "Claude / GPT-OSS | 周", "usage_known": true, "used_pct": 74, "reset": now + 529000], // l10n-ignore
-            ["id": "antigravity-3p-5h", "title": "Claude / GPT-OSS | 5h", "usage_known": true, "used_pct": 90, "reset": now - 120],
-            ["id": "antigravity-gemini-argon-weekly", "title": "Gemini Argon | 周", "usage_known": true, "used_pct": 5, "reset": now + 249000], // l10n-ignore
+            ["id": "antigravity-gemini-weekly", "title": "Gemini 周", "usage_known": true, "used_pct": 38, "reset": now + 249000], // l10n-ignore
+            ["id": "antigravity-gemini-5h", "title": "Gemini 5h", "usage_known": true, "used_pct": 78, "reset": now + 4500],
+            ["id": "antigravity-3p-weekly", "title": "Claude/GPT 周", "usage_known": true, "used_pct": 74, "reset": now + 529000], // l10n-ignore
+            ["id": "antigravity-3p-5h", "title": "Claude/GPT 5h", "usage_known": true, "used_pct": 90, "reset": now - 120],
+            ["id": "antigravity-gemini-argon-weekly", "title": "Gemini 4 Argon 周", "usage_known": true, "used_pct": 5, "reset": now + 249000], // l10n-ignore
         ]
         let snapshot: JSON = [
             "claude": [

@@ -977,6 +977,12 @@ enum ShareShot {
     }
 }
 
+if let idx = CommandLine.arguments.firstIndex(of: "--lang"),
+   CommandLine.arguments.count > idx + 1 {
+    // Allow offscreen previews and shots to verify any supported language layout.
+    L10n.forcedLanguage = AppLanguage(rawValue: CommandLine.arguments[idx + 1])
+}
+
 #if DEBUG
 if let index = CommandLine.arguments.firstIndex(of: "--panel-preview") {
     guard CommandLine.arguments.count > index + 1 else {
@@ -992,12 +998,6 @@ if let index = CommandLine.arguments.firstIndex(of: "--panel-preview") {
 
 if LoginItemCommandLine.runIfRequested() {
     exit(0)
-}
-
-if let idx = CommandLine.arguments.firstIndex(of: "--lang"),
-   CommandLine.arguments.count > idx + 1 {
-    // 离屏截图检查各语言排版用：Tokei --lang en --shot /tmp/en.png
-    L10n.forcedLanguage = AppLanguage(rawValue: CommandLine.arguments[idx + 1])
 }
 
 // 只读 fixture 只能用于卡片/额度离屏截图，不进入常规应用启动路径。

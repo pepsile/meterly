@@ -23,7 +23,7 @@
 Meterly is a native macOS menu bar app that tracks token usage, response latency (TTFT), output speed, API-equivalent cost, and subscription quotas across 7 AI coding tools. It reads local session logs directly on your Mac, and supports headless background collectors on Windows and other machines so you can view multi-device usage in one place.
 
 <p align="center">
-  <img src="docs/images/panel-models.png" width="640" alt="Meterly main panel (sample data)">
+  <img src="docs/images/panel-models-en.png" width="640" alt="Meterly main panel (sample data)">
 </p>
 
 ## Supported Tools
@@ -62,10 +62,10 @@ Open **Details → Insights** to explore **Model**, **Weekly**, **Sessions**, an
 - **Quota History & Alerts**: Visualizes remaining quota ring, usage pacing bar, elapsed-cycle marker, projected depletion time, remaining token estimate, and daily budget. In **Settings → General**, switch Claude quota source, enable one-decimal precision, and opt in to low-quota (default 20% / 10% / 5%) and reset system notifications.
 
 <p align="center">
-  <img src="docs/images/model-analysis.png" width="640" alt="Meterly model insights (sample data)">
+  <img src="docs/images/model-analysis-en.png" width="640" alt="Meterly model insights (sample data)">
 </p>
 <p align="center">
-  <img src="docs/images/quota-pace.png" width="640" alt="Meterly quota history and pacing (sample data)">
+  <img src="docs/images/quota-pace-en.png" width="640" alt="Meterly quota history and pacing (sample data)">
 </p>
 
 ## Installation
