@@ -28,6 +28,8 @@ class MenuBarQuotaSourceTests(unittest.TestCase):
                     str(TOKEI_SRC / "QuotaDetail.swift"),
                     str(TOKEI_SRC / "MenuBarTokens.swift"),
                     str(TOKEI_SRC / "MenuBarStyle.swift"),
+                    str(TOKEI_SRC / "QuotaGuidance.swift"),
+                    str(TOKEI_SRC / "QuotaNotifications.swift"),
                     str(TOKEI_SRC / "BrandMarkGeometry.swift"),
                     str(TOKEI_SRC / "MenuBarProviderLogo.swift"),
                     str(ROOT / "tests/swift/MenuBarQuotaSourceCheck.swift"),

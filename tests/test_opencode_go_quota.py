@@ -143,6 +143,7 @@ class OpenCodeGoQuotaTests(unittest.TestCase):
 
         for attr, value in [
             ("_USER_DIR", str(self.user_dir)),
+            ("_TOKEI_CONFIG", str(self.user_dir / "config.json")),
             ("PROVIDER_QUOTA_CACHE", str(self.user_dir / "provider_quota_cache.json")),
             ("OPENCODE_DATA_DIR", str(self.data_dir)),
             ("OPENCODE_DATA_DIRS", [str(self.data_dir)]),
@@ -350,6 +351,86 @@ class OpenCodeGoQuotaTests(unittest.TestCase):
             with mock.patch.object(USAGE, "scan_opencode_go_quota", return_value={}):
                 without_quota = USAGE.compute(local_only=False)
             self.assertNotIn("quota", without_quota["opencode"])
+
+    def _write_peer_snapshot(self, sync_dir, device, updated, *, api_key="oc_sk_account_a", used=41.0):
+        key = USAGE._opencode_go_account_key(api_key) if api_key else None
+        payload = json.loads(json.dumps(SAMPLE_GO_USAGE))
+        payload["usage"]["rolling"]["percent"] = used
+        quota = USAGE._normalize_opencode_go_quota(payload, updated=updated, account_key=key)
+        reading = USAGE._sync_opencode_go_quota(quota)
+        (sync_dir / f"{device}.json").write_text(
+            json.dumps({"_device": device, "_ts": updated, "_opencode_go_quota": reading}),
+            encoding="utf-8",
+        )
+
+    def test_sync_payload_carries_hashed_opencode_go_quota_without_secrets(self):
+        secret = "oc_sk_private_sync_key"
+        account_key = USAGE._opencode_go_account_key(secret)
+        self.assertRegex(account_key, r"^[0-9a-f]{16}$")
+        quota = USAGE._normalize_opencode_go_quota(
+            SAMPLE_GO_USAGE, updated=1_800_000_000, account_key=account_key
+        )
+        quota["account"] = "secret@example.com"
+        quota["plan"] = "Go Pro"
+        snapshot = USAGE._sync_safe_usage_payload({"opencode": {"ranges": {}, "quota": quota}})
+        self.assertNotIn("quota", snapshot["opencode"])
+        reading = snapshot["_opencode_go_quota"]
+        serialized = json.dumps(snapshot)
+        self.assertNotIn(secret, serialized)
+        self.assertNotIn("secret@example.com", serialized)
+        self.assertNotIn("Go Pro", serialized)
+        self.assertEqual(reading["account_key"], account_key)
+        self.assertEqual(reading["updated"], 1_800_000_000)
+        self.assertEqual([w["id"] for w in reading["windows"]],
+                         ["opencode-go-5h", "opencode-go-weekly", "opencode-go-monthly"])
+
+        # Peer and stale readings must never be republished.
+        self.assertNotIn(
+            "_opencode_go_quota",
+            USAGE._sync_safe_usage_payload({"opencode": {"quota": dict(quota, source="peer")}}),
+        )
+        self.assertNotIn(
+            "_opencode_go_quota",
+            USAGE._sync_safe_usage_payload({"opencode": {"quota": dict(quota, stale=True)}}),
+        )
+
+    def test_peer_opencode_go_quota_fallback_and_account_isolation(self):
+        sync_dir = self.user_dir / "sync"
+        sync_dir.mkdir()
+        (self.user_dir / "config.json").write_text(
+            json.dumps({"sync_dir": str(sync_dir), "device_id": "Mac"}), encoding="utf-8"
+        )
+        now = int(USAGE.time.time())
+        self._write_peer_snapshot(sync_dir, "Mac mini", now - 60, api_key="oc_sk_account_a", used=44.0)
+        self._write_peer_snapshot(sync_dir, "OldBox", now - USAGE._OPENCODE_GO_PEER_MAX_AGE - 5,
+                                  api_key="oc_sk_account_a", used=99.0)
+        self._write_peer_snapshot(sync_dir, "Mac", now - 5, api_key="oc_sk_account_a", used=88.0)
+
+        # Signed-out machine adopts single unambiguous fresh peer reading without network calls.
+        with mock.patch.object(USAGE, "_fetch_opencode_go_usage_json") as fetch:
+            adopted = USAGE.scan_opencode_go_quota()
+        fetch.assert_not_called()
+        self.assertTrue(adopted["available"])
+        self.assertEqual(adopted["source"], "peer")
+        self.assertEqual(adopted["device"], "Mac mini")
+        self.assertEqual(adopted["account_key"], USAGE._opencode_go_account_key("oc_sk_account_a"))
+        self.assertEqual(adopted["windows"][0]["used_pct"], 44.0)
+
+        # Adding a second fresh peer with a different account makes signed-out resolution ambiguous -> empty.
+        self._write_peer_snapshot(sync_dir, "WorkPC", now - 30, api_key="oc_sk_account_b", used=12.0)
+        self.assertEqual(USAGE.scan_opencode_go_quota(), {})
+
+        # With local credentials for account A, a failed local fetch falls back to matching peer only.
+        with mock.patch.dict(os.environ, {"OPENCODE_GO_API_KEY": "oc_sk_account_a"}), \
+             mock.patch.object(USAGE, "_fetch_opencode_go_usage_json", side_effect=RuntimeError("offline")):
+            matched = USAGE.scan_opencode_go_quota()
+        self.assertEqual(matched["source"], "peer")
+        self.assertEqual(matched["device"], "Mac mini")
+        self.assertEqual(matched["windows"][0]["used_pct"], 44.0)
+
+        # When OpenCode Go quota is explicitly disabled, peer readings are ignored too.
+        with mock.patch.dict(os.environ, {"TOKEI_OPENCODE_GO_QUOTA": "0"}):
+            self.assertEqual(USAGE.scan_opencode_go_quota(), {})
 
 
 if __name__ == "__main__":

@@ -50,7 +50,7 @@ Meterly is a native macOS menu bar app that tracks token usage, response latency
 - **Auto-Update**: Checks GitHub Releases on launch and every 6 hours, verifies package SHA-256 and signing certificate fingerprint, and installs updates in one click.
 - **Extras**: **Caffeine** (keep awake) and **Break reminder**.
 
-Core metrics come strictly from local logs. Antigravity reads the local language server first and also supports local T3 Code sign-in. When sync is enabled, snapshots include device metadata, usage ledgers, collector versions, and—when available—quota windows, reset timestamps, account hashes, and cycle usage metadata. Synced Antigravity readings never include email addresses, plan tiers, or credentials. Only connect to a sync server you trust.
+Core metrics come strictly from local logs. Antigravity reads the local language server first and also supports local T3 Code sign-in. When sync is enabled, snapshots include device metadata, usage ledgers, collector versions, and—when available—quota windows, reset timestamps, account hashes, and cycle usage metadata. Synced Antigravity and OpenCode Go readings never include email addresses, plan tiers, API keys, or credentials. Only connect to a sync server you trust.
 
 ## Insights & Alerts
 

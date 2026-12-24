@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,7 @@ SRC = ROOT / "Tokei/Sources/Tokei"
 
 
 class InsightReportsTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "Native Swift app tests require macOS")
     def test_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "InsightReportsCheck"

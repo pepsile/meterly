@@ -15,9 +15,31 @@ enum QuotaNotifications {
         }
     }
 
+    struct Target: Equatable {
+        var account: String
+        var updated: Int?
+    }
+
+    static func alertTarget(for source: MenuBarQuotaSource, in usage: Usage, claude: String) -> Target? {
+        switch source {
+        case .claude5h, .claudeWeek, .claudeFable:
+            return Target(account: claude, updated: usage.claude.q_updated)
+        case .codex5h, .codexWeek:
+            return Target(account: usage.codex.plan ?? "codex", updated: usage.codex.q_updated)
+        case .antigravityGeminiWeek, .antigravityGemini5h, .antigravityClaudeGPTWeek,
+             .antigravityClaudeGPT5h, .antigravityArgonWeek:
+            let ag = usage.antigravity.account_key ?? usage.antigravity.account ?? ""
+            guard !ag.isEmpty else { return nil }
+            return Target(account: ag, updated: usage.antigravity.updated)
+        case .opencodeGo5h, .opencodeGoWeek, .opencodeGoMonth:
+            guard let quota = usage.opencode.quota, quota.available else { return nil }
+            let account = quota.account_key ?? quota.account ?? quota.plan ?? "opencode-go"
+            return Target(account: account, updated: quota.updated)
+        }
+    }
+
     static func refresh(_ usage: Usage, claude: String, defaults: UserDefaults) {
         let codex = usage.codex.plan ?? "codex"
-        let ag = usage.antigravity.account_key ?? usage.antigravity.account ?? ""
         guard defaults.bool(forKey: lowKey) || defaults.bool(forKey: fullKey),
               Bundle.main.bundleURL.pathExtension == "app" else { return }
 
@@ -55,22 +77,9 @@ enum QuotaNotifications {
                     center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
                 }
                 for source in MenuBarQuotaSource.allCases {
+                    guard let target = alertTarget(for: source, in: usage, claude: claude) else { continue }
                     let reading = source.reading(in: usage)
-                    let account: String
-                    let updated: Int?
-                    switch source {
-                    case .claude5h, .claudeWeek, .claudeFable:
-                        account = claude
-                        updated = usage.claude.q_updated
-                    case .codex5h, .codexWeek:
-                        account = codex
-                        updated = usage.codex.q_updated
-                    default:
-                        guard !ag.isEmpty else { continue }
-                        account = ag
-                        updated = usage.antigravity.updated
-                    }
-                    check(source.id, source.label, account, reading.value, source.reset(in: usage), updated, reading.stale)
+                    check(source.id, source.label, target.account, reading.value, source.reset(in: usage), target.updated, reading.stale)
                 }
                 if let reserve = usage.codex.reserveQuota {
                     check("reserve", "Codex Reserve", codex, reserve.usedPercent, reserve.resetsAt, reserve.updated, reserve.stale)
