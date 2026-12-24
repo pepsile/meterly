@@ -283,9 +283,81 @@ class ProviderQuotaTests(unittest.TestCase):
             ]},
         ]})
         self.assertEqual([row["title"] for row in quota["windows"]],
-                         ["Gemini 周", "Gemini 5h", "Claude/GPT 周", "Claude/GPT 5h"])
-        self.assertEqual([row["used_pct"] for row in quota["windows"]], [0.0, 10.0, None, None])
+                         ["Gemini 周", "Gemini 5h", "Claude/GPT 周", "Claude/GPT 5h",
+                          "Other Models 周"])
+        self.assertEqual([row["used_pct"] for row in quota["windows"]],
+                         [0.0, 10.0, None, None, 60.0])
         self.assertFalse(quota["windows"][2]["usage_known"])
+        self.assertEqual(quota["windows"][4]["id"], "antigravity-other-models-weekly")
+        self.assertEqual(quota["windows"][4]["scope"], "model")
+        self.assertEqual(quota["windows"][4]["window_minutes"], 10080)
+
+    def test_antigravity_dynamic_groups_and_242_edge_cases(self):
+        quota = USAGE._normalize_antigravity_quota_summary({"groups": [
+            {"displayName": "Gemini 4 Neon", "buckets": [
+                {"bucketId": "neon-weekly", "window": "weekly", "remaining_fraction": 0,
+                 "reset_time": "2027-01-15T10:00:08.123456789Z"},
+                {"bucketId": "neon-5h", "window": "5h", "remaining": 0.25,
+                 "resetTime": {"seconds": 1_800_005_000}},
+            ]},
+            {"displayName": "Gemini Models", "buckets": [
+                {"bucketId": "gemini-weekly", "remainingFraction": 0.8,
+                 "resetTime": "1970-01-01T00:00:00Z"},
+                {"bucketId": "gemini-5h", "remaining": {"case": "remaining_fraction", "value": 0},
+                 "resetTime": 1_800_001_000_000},
+            ]},
+            {"displayName": "Image Generation", "buckets": [
+                {"bucketId": "img-daily", "window": "daily", "remainingFraction": 0.5},
+                {"bucketId": "img-disabled", "window": "weekly", "disabled": True,
+                 "remainingFraction": 0},
+            ]},
+        ]})
+        rows = {row["id"]: row for row in quota["windows"]}
+        # Shared Gemini pool is not shadowed by Gemini 4 Neon even when Neon appears first.
+        self.assertEqual(rows["antigravity-gemini-weekly"]["used_pct"], 20.0)
+        self.assertIsNone(rows["antigravity-gemini-weekly"]["reset"])
+        self.assertEqual(rows["antigravity-gemini-5h"]["used_pct"], 100.0)
+        self.assertEqual(rows["antigravity-gemini-5h"]["reset"], 1_800_001_000)
+        # Dynamic model groups are emitted with scope="model".
+        neon_week = rows["antigravity-gemini-4-neon-weekly"]
+        self.assertEqual(neon_week["title"], "Gemini 4 Neon 周")
+        self.assertEqual(neon_week["used_pct"], 100.0)
+        self.assertEqual(neon_week["scope"], "model")
+        self.assertEqual(neon_week["window_minutes"], 10080)
+        self.assertEqual(neon_week["reset"], USAGE._provider_epoch("2027-01-15T10:00:08Z"))
+        neon_5h = rows["antigravity-gemini-4-neon-5h"]
+        self.assertEqual(neon_5h["title"], "Gemini 4 Neon 5h")
+        self.assertEqual(neon_5h["used_pct"], 75.0)
+        self.assertEqual(neon_5h["scope"], "model")
+        self.assertEqual(neon_5h["reset"], 1_800_005_000)
+        img = rows["antigravity-image-generation-daily"]
+        self.assertEqual(img["title"], "Image Generation 24h")
+        self.assertEqual(img["used_pct"], 50.0)
+        self.assertEqual(img["window_minutes"], 1440)
+        self.assertEqual(img["scope"], "model")
+        self.assertNotIn("antigravity-image-generation-weekly", rows)
+
+    def test_antigravity_cli_summary_handles_zero_and_dynamic_groups(self):
+        cli_payload = {
+            "status": "SUCCESS",
+            "command": {"name": "usage", "data": {"groups": [
+                {"name": "Gemini 4 Helium", "buckets": [
+                    {"id": "helium-weekly", "name": "Weekly Limit", "window": "weekly",
+                     "remaining_fraction": 0, "reset_time": "2027-02-01T00:00:00.987654321Z"},
+                ]},
+            ]}},
+        }
+        summary = USAGE._antigravity_cli_usage_summary(cli_payload)
+        quota = USAGE._normalize_antigravity_quota_summary(summary)
+        self.assertTrue(quota["available"])
+        self.assertEqual(len(quota["windows"]), 1)
+        row = quota["windows"][0]
+        self.assertEqual(row["id"], "antigravity-gemini-4-helium-weekly")
+        self.assertEqual(row["title"], "Gemini 4 Helium 周")
+        self.assertEqual(row["used_pct"], 100.0)
+        self.assertTrue(row["usage_known"])
+        self.assertEqual(row["scope"], "model")
+        self.assertEqual(row["reset"], USAGE._provider_epoch("2027-02-01T00:00:00Z"))
 
     def test_antigravity_argon_weekly_is_separate_from_shared_gemini(self):
         quota = USAGE._normalize_antigravity_quota_summary({"groups": [

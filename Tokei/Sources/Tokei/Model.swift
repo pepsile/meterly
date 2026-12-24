@@ -512,7 +512,10 @@ struct TokenUsageRanges: Codable {
         }
     }
 }
-struct TokenUsageStat: Codable { var ranges: TokenUsageRanges }
+struct TokenUsageStat: Codable {
+    var ranges: TokenUsageRanges
+    var quota: ProviderQuotaStat? = nil
+}
 
 struct ProviderQuotaWindow: Codable, Identifiable {
     var id = ""

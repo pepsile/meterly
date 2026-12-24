@@ -1,0 +1,41 @@
+import Foundation
+
+/* PRODUCTION_DAILY_COST */
+
+enum DashboardViewHarness {
+    /* PRODUCTION_MERGE_DAILY */
+}
+
+private enum TestFailure: Error {
+    case assertion(String)
+}
+
+private func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+    if !condition() { throw TestFailure.assertion(message) }
+}
+
+private func daily(gemini: Double?, total: Double = 10) -> DailyCost {
+    DailyCost(date: "2026-04-01", claude: 1, codex: 2, gemini: gemini, total: total)
+}
+
+@main
+struct DashboardMergeDailyCheck {
+    static func main() throws {
+        let nilNil = DashboardViewHarness.mergeDaily(daily(gemini: nil), daily(gemini: nil))
+        try expect(nilNil.gemini == nil, "nil + nil should remain nil")
+
+        let nilFive = DashboardViewHarness.mergeDaily(daily(gemini: nil), daily(gemini: 5))
+        try expect(nilFive.gemini == 5, "nil + 5 should be 5")
+
+        let threeNil = DashboardViewHarness.mergeDaily(daily(gemini: 3), daily(gemini: nil))
+        try expect(threeNil.gemini == 3, "3 + nil should be 3")
+
+        let threeFive = DashboardViewHarness.mergeDaily(daily(gemini: 3), daily(gemini: 5))
+        try expect(threeFive.gemini == 8, "3 + 5 should be 8")
+
+        let zeroNil = DashboardViewHarness.mergeDaily(daily(gemini: 0), daily(gemini: nil))
+        try expect(zeroNil.gemini == 0, "0 + nil should preserve 0")
+
+        print("dashboard mergeDaily checks passed")
+    }
+}

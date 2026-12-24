@@ -93,6 +93,34 @@ struct ProviderQuotaModelCheck {
         staleHistory.available = false
         try expect(staleHistory.remainingByWindow(at: at).isEmpty, "unavailable quotas are skipped")
 
+        let legacyTokenUsage = try JSONDecoder().decode(TokenUsageStat.self, from: Data("""
+        {
+          "ranges": {
+            "today": {"tokens": 120}, "yesterday": {}, "week": {}, "last_week": {}, "month": {}, "year": {}
+          }
+        }
+        """.utf8))
+        try expect(legacyTokenUsage.ranges.today.tokens == 120, "legacy TokenUsageStat tokens")
+        try expect(legacyTokenUsage.quota == nil, "legacy TokenUsageStat without quota must decode with quota == nil")
+
+        let tokenUsageWithQuota = try JSONDecoder().decode(TokenUsageStat.self, from: Data("""
+        {
+          "ranges": {
+            "today": {"tokens": 450}, "yesterday": {}, "week": {}, "last_week": {}, "month": {}, "year": {}
+          },
+          "quota": {
+            "available": true,
+            "plan": "OpenCode Go",
+            "windows": [{"id": "weekly", "title": "周额度", "used_pct": 25.0, "usage_known": true}],
+            "stale": false
+          }
+        }
+        """.utf8))
+        try expect(tokenUsageWithQuota.ranges.today.tokens == 450, "TokenUsageStat with quota tokens")
+        try expect(tokenUsageWithQuota.quota?.available == true, "TokenUsageStat quota should decode when present")
+        try expect(tokenUsageWithQuota.quota?.plan == "OpenCode Go", "TokenUsageStat quota plan")
+        try expect(tokenUsageWithQuota.quota?.windows.first?.used_pct == 25.0, "TokenUsageStat quota window")
+
         print("provider quota model checks passed")
     }
 }

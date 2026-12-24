@@ -43,6 +43,9 @@ class ClaudeCLIQuotaBridgeTests(unittest.TestCase):
         self.assertIn('response.statusCode == 429', source)
         self.assertIn('value(forHTTPHeaderField: "Retry-After")', source)
         self.assertNotIn("refreshToken", source)
+        self.assertNotIn("/bin/sh", source)
+        self.assertNotIn("/bin/zsh", source)
+        self.assertNotIn("/usr/bin/which", source)
 
 
 if __name__ == "__main__":

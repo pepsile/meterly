@@ -324,22 +324,134 @@ enum ClaudeCLIQuotaBridge {
         return token
     }
 
-    private static func detectClaudeCodeVersion() -> String? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let candidates = [
+    static func claudeExecutableCandidates(
+        home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        pathEnv: String? = ProcessInfo.processInfo.environment["PATH"],
+        fileManager: FileManager = .default
+    ) -> [String] {
+        var rawCandidates: [String] = [
             "\(home)/.local/bin/claude",
             "\(home)/.claude/local/claude",
             "/opt/homebrew/bin/claude",
             "/usr/local/bin/claude",
         ]
-        guard let executable = candidates.first(where: {
-            FileManager.default.isExecutableFile(atPath: $0)
-        }) else { return nil }
 
+        if let pathEnv {
+            for entry in pathEnv.split(separator: ":").map(String.init) {
+                guard entry.hasPrefix("/") else { continue }
+                let path = URL(fileURLWithPath: entry, isDirectory: true)
+                    .appendingPathComponent("claude").standardizedFileURL.path
+                rawCandidates.append(path)
+            }
+        }
+
+        rawCandidates.append(contentsOf: [
+            "\(home)/.volta/bin/claude",
+            "\(home)/.bun/bin/claude",
+            "\(home)/.npm-global/bin/claude",
+            "\(home)/.fnm/current/bin/claude",
+            "\(home)/.local/share/fnm/aliases/default/bin/claude",
+            "\(home)/Library/Application Support/fnm/aliases/default/bin/claude",
+            "\(home)/.asdf/shims/claude",
+            "\(home)/.local/share/mise/shims/claude",
+        ])
+
+        rawCandidates.append(contentsOf: versionedClaudeCandidates(
+            root: "\(home)/.nvm/versions/node",
+            suffix: "bin/claude",
+            fileManager: fileManager
+        ))
+        for fnmRoot in [
+            "\(home)/.fnm/node-versions",
+            "\(home)/.local/share/fnm/node-versions",
+            "\(home)/Library/Application Support/fnm/node-versions",
+        ] {
+            rawCandidates.append(contentsOf: versionedClaudeCandidates(
+                root: fnmRoot,
+                suffix: "installation/bin/claude",
+                fileManager: fileManager
+            ))
+        }
+
+        var seen = Set<String>()
+        var executables: [String] = []
+        for candidate in rawCandidates {
+            let standardized = URL(fileURLWithPath: candidate).standardizedFileURL.path
+            guard seen.insert(standardized).inserted else { continue }
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: standardized, isDirectory: &isDirectory),
+                  !isDirectory.boolValue,
+                  fileManager.isExecutableFile(atPath: standardized) else { continue }
+            executables.append(standardized)
+        }
+        return executables
+    }
+
+    private static func versionedClaudeCandidates(
+        root: String,
+        suffix: String,
+        fileManager: FileManager
+    ) -> [String] {
+        guard let entries = try? fileManager.contentsOfDirectory(atPath: root) else {
+            return []
+        }
+        let sorted = entries.sorted {
+            $0.localizedStandardCompare($1) == .orderedDescending
+        }
+        return sorted.map { entry in
+            URL(fileURLWithPath: root, isDirectory: true)
+                .appendingPathComponent(entry, isDirectory: true)
+                .appendingPathComponent(suffix)
+                .standardizedFileURL.path
+        }
+    }
+
+    static func detectClaudeCodeVersion(
+        home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        pathEnv: String? = ProcessInfo.processInfo.environment["PATH"],
+        fileManager: FileManager = .default,
+        timeoutSeconds: TimeInterval = 2
+    ) -> String? {
+        let candidates = claudeExecutableCandidates(
+            home: home,
+            pathEnv: pathEnv,
+            fileManager: fileManager
+        )
+        guard !candidates.isEmpty else { return nil }
+
+        let deadline = Date().addingTimeInterval(max(0.05, timeoutSeconds))
+        for executable in candidates.prefix(4) {
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { return nil }
+            if let version = readClaudeVersion(
+                executable: executable,
+                pathEnv: pathEnv,
+                timeoutSeconds: remaining
+            ) {
+                return version
+            }
+        }
+        return nil
+    }
+
+    private static func readClaudeVersion(
+        executable: String,
+        pathEnv: String?,
+        timeoutSeconds: TimeInterval
+    ) -> String? {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = ["--version"]
+        var environment = ProcessInfo.processInfo.environment
+        let binDir = URL(fileURLWithPath: executable).deletingLastPathComponent().path
+        let existingPath = pathEnv ?? environment["PATH"] ?? ""
+        let pathParts = ([binDir, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+            + existingPath.split(separator: ":").map(String.init))
+            .filter { !$0.isEmpty }
+        var seenDirs = Set<String>()
+        environment["PATH"] = pathParts.filter { seenDirs.insert($0).inserted }.joined(separator: ":")
+        process.environment = environment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -350,7 +462,7 @@ enum ClaudeCLIQuotaBridge {
         } catch {
             return nil
         }
-        guard finished.wait(timeout: .now() + 2) == .success else {
+        guard finished.wait(timeout: .now() + timeoutSeconds) == .success else {
             process.terminate()
             return nil
         }

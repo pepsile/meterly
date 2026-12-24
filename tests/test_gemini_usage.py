@@ -47,10 +47,12 @@ class GeminiUsageTests(unittest.TestCase):
 
     def test_orchestrator_roles_use_official_gemini_4_prices_offline(self):
         aliases = {
-            "gemini-pro-orchestrator-g1-pro": ("google/gemini-4-argon", (2, 10, 0.1)),
-            "gemini-pro-orchestrator-argon": ("google/gemini-4-argon", (2, 10, 0.1)),
-            "gemini-pro-orchestrator": ("google/gemini-4-carbon", (2, 10, 0.1)),
+            "gemini-pro-orchestrator-g1-pro": ("google/gemini-4-argon", (4, 20, 0.2)),
+            "gemini-pro-orchestrator-argon": ("google/gemini-4-argon", (4, 20, 0.2)),
+            "gemini-pro-orchestrator": ("google/gemini-4-carbon", (4, 20, 0.2)),
             "gemini-flash-worker-agy": ("google/gemini-4-hydrogen", (1.5, 7.5, 0.075)),
+            "gemini-4-neon": ("google/gemini-4-neon", (3, 15, 0.15)),
+            "gemini-4-helium": ("google/gemini-helium", (1.5, 7.5, 0.075)),
         }
         with mock.patch.object(USAGE, "_PRICING_DB", {}):
             for alias, (model, rates) in aliases.items():
@@ -64,7 +66,7 @@ class GeminiUsageTests(unittest.TestCase):
 
     def test_role_prices_recompute_unchanged_logs_without_changing_tokens(self):
         models = {
-            "gemini-pro-orchestrator-g1-pro": (5_773_214, 2_538_442, 17_810, 16_348, 7.0649682),
+            "gemini-pro-orchestrator-g1-pro": (5_773_214, 2_538_442, 17_810, 16_348, 14.1299364),
             "gemini-flash-worker-agy": (11_527_793, 11_185_955, 57_358, 21_453, 1.942786125),
         }
         with tempfile.TemporaryDirectory() as tmp:
@@ -85,7 +87,7 @@ class GeminiUsageTests(unittest.TestCase):
             with mock.patch.object(USAGE, "_load_gemini_usage_file", side_effect=AssertionError("pricing reparsed token logs")):
                 updated = USAGE.scan_gemini(USAGE.range_bounds(), cache)["ranges"]["all"]
             self.assertAlmostEqual(old["cost"], 10.28707765)
-            self.assertAlmostEqual(updated["cost"], 9.007754325)
+            self.assertAlmostEqual(updated["cost"], 16.072722525)
             for field in ("in", "out", "cached", "thoughts", "sessions"):
                 self.assertEqual(updated[field], old[field])
             for model, (inp, cached, _, _, cost) in models.items():
@@ -110,8 +112,8 @@ class GeminiUsageTests(unittest.TestCase):
         with mock.patch.object(USAGE, "_gemini_session_files", return_value=[]):
             USAGE.scan_gemini(USAGE.range_bounds(), {})
         self.assertEqual(set(ledger["tools"]["gemini"]), {old_day})
-        self.assertAlmostEqual(day["cost"], 10.0649682)
-        self.assertAlmostEqual(day["models"][model]["cost"], 7.0649682)
+        self.assertAlmostEqual(day["cost"], 17.1299364)
+        self.assertAlmostEqual(day["models"][model]["cost"], 14.1299364)
         self.assertEqual(day["models"]["gemini-3.1-pro-preview"], before["models"]["gemini-3.1-pro-preview"])
         for field in ("in", "out", "cached", "thoughts", "hours", "perf"):
             self.assertEqual(day[field], before[field])
@@ -120,7 +122,7 @@ class GeminiUsageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(USAGE, "_LEDGER_FILE", str(Path(tmp) / "ledger.json")):
             USAGE.ledger_flush()
             saved = json.loads(Path(USAGE._LEDGER_FILE).read_text())
-            self.assertAlmostEqual(saved["tools"]["gemini"][old_day]["cost"], 10.0649682)
+            self.assertAlmostEqual(saved["tools"]["gemini"][old_day]["cost"], 17.1299364)
         USAGE._reprice_antigravity_ledger()
         self.assertFalse(USAGE._LEDGER_CACHE["dirty"])
 
@@ -140,7 +142,7 @@ class GeminiUsageTests(unittest.TestCase):
             usage = USAGE.scan_gemini(USAGE.range_bounds(), {})["ranges"]["all"]
         self.assertEqual((usage["in"], usage["cached"], usage["out"], usage["thoughts"]),
                          (1000, 800, 30, 10))
-        self.assertAlmostEqual(usage["cost"], 0.00088)
+        self.assertAlmostEqual(usage["cost"], 0.00176)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(USAGE, "_LEDGER_FILE", str(Path(tmp) / "ledger.json")):
             USAGE.ledger_flush()
         USAGE._reprice_antigravity_ledger()
@@ -158,10 +160,10 @@ class GeminiUsageTests(unittest.TestCase):
                 mock.patch.object(USAGE, "_LEDGER_FILE", str(Path(tmp) / "ledger.json")), \
                 mock.patch.object(USAGE, "_gemini_session_files", return_value=[]):
             result = USAGE.scan_gemini(USAGE.range_bounds(), {})
-            self.assertAlmostEqual(result["ranges"]["all"]["cost"], 0.00088)
+            self.assertAlmostEqual(result["ranges"]["all"]["cost"], 0.00176)
             USAGE.ledger_flush()
             stored = json.loads(Path(USAGE._LEDGER_FILE).read_text())["tools"]["gemini"][today]
-            self.assertAlmostEqual(stored["cost"], 0.00088)
+            self.assertAlmostEqual(stored["cost"], 0.00176)
             self.assertEqual(stored["in"], 1000)
 
     def test_jsonl_updates_nested_subagents_and_migration_dedup(self):

@@ -129,11 +129,13 @@ def _existing_dirs(paths):
     return result
 
 
-CLAUDE_DIR = os.path.join(HOME, ".claude", "projects")
-CODEX_DIR = os.path.join(HOME, ".codex", "sessions")
-CODEX_ARCHIVED_DIR = os.path.join(HOME, ".codex", "archived_sessions")
-CODEX_AUTH = os.path.join(HOME, ".codex", "auth.json")
-CODEX_CONFIG = os.path.join(HOME, ".codex", "config.toml")
+CLAUDE_CONFIG_DIR = _expand_path(os.environ.get("CLAUDE_CONFIG_DIR")) or os.path.join(HOME, ".claude")
+CLAUDE_DIR = os.path.join(CLAUDE_CONFIG_DIR, "projects")
+CODEX_HOME = _expand_path(os.environ.get("CODEX_HOME")) or os.path.join(HOME, ".codex")
+CODEX_DIR = os.path.join(CODEX_HOME, "sessions")
+CODEX_ARCHIVED_DIR = os.path.join(CODEX_HOME, "archived_sessions")
+CODEX_AUTH = os.path.join(CODEX_HOME, "auth.json")
+CODEX_CONFIG = os.path.join(CODEX_HOME, "config.toml")
 GEMINI_DIR = os.path.join(HOME, ".gemini", "tmp")
 ANTIGRAVITY_DIR = os.path.join(HOME, ".gemini", "antigravity-cli", "conversations")
 GEMINI_DIRS = _path_candidates(
@@ -148,13 +150,16 @@ DEEPSEEK_HARNESS_DIR = os.path.abspath(os.path.expanduser(os.environ.get(
 # 与 Mac 端 DataLoader 的 TOKEI_DSH_DIR 一致：原始（未解压）会话目录。
 DEEPSEEK_HARNESS_RAW_DIR = os.path.abspath(os.path.expanduser(os.environ.get(
     "TOKEI_DSH_DIR", os.path.join(HOME, ".dsh", "sessions"))))
-OPENCODE_DATA_DIR = os.path.expanduser(os.environ.get(
-    "OPENCODE_DATA_DIR", os.path.join(HOME, ".local", "share", "opencode")))
+OPENCODE_DATA_DIR = _expand_path(os.environ.get("OPENCODE_DATA_DIR")) or os.path.join(
+    HOME, ".local", "share", "opencode")
 OPENCODE_DIR = os.path.join(OPENCODE_DATA_DIR, "storage", "message")
-OPENCODE_DB = os.path.join(OPENCODE_DATA_DIR, "opencode.db")
+OPENCODE_DB = _expand_path(os.environ.get("OPENCODE_DB")) or os.path.join(
+    OPENCODE_DATA_DIR, "opencode.db")
 OPENCODE_DATA_DIRS = _path_candidates(
     "TOKEI_OPENCODE_DATA_DIR", OPENCODE_DATA_DIR,
-    os.path.join(APPDATA, "opencode"), os.path.join(LOCALAPPDATA, "opencode"))
+    os.path.join(HOME, "Library", "Application Support", "opencode"),
+    os.path.join(APPDATA, "opencode"), os.path.join(LOCALAPPDATA, "opencode"),
+    _linux_xdg_path("XDG_DATA_HOME", "opencode"))
 ZCODE_DB = os.path.abspath(os.path.expanduser(os.environ.get(
     "TOKEI_ZCODE_DB", os.path.join(HOME, ".zcode", "cli", "db", "db.sqlite"))))
 PI_AGENT_DIR = os.path.expanduser(os.environ.get("PI_CODING_AGENT_DIR", os.path.join(HOME, ".pi", "agent")))
@@ -236,12 +241,14 @@ _DEFAULT_PRICES = {
     "deepseek/deepseek-v4-pro":      {"in": 0.66,  "out": 1.98, "cache_read": 0.022,  "cache_write": 0.0},
     "google/gemini-3.5-flash":       {"in": 1.5,   "out": 9.0,  "cache_read": 0.15,   "cache_write": 0.0833},
     "google/gemini-3.1-pro-preview": {"in": 2.0,   "out": 12.0, "cache_read": 0.2,    "cache_write": 0.375},
-    # Gemini 4 Standard API rates checked 2026-11-17; Carbon/Argon promotional
-    # rates run through November 30. The online catalog supplies later updates.
+    # Gemini 4 Standard API rates checked 2026-12-24 (post-Nov-30 standard rates
+    # for Carbon/Argon, plus Neon and Helium).
     # https://aistudio.google.com/docs/pricing
-    "google/gemini-4-carbon":      {"in": 2.0,   "out": 10.0, "cache_read": 0.1,    "cache_write": 0.0},
-    "google/gemini-4-argon":       {"in": 2.0,   "out": 10.0, "cache_read": 0.1,    "cache_write": 0.0},
+    "google/gemini-4-carbon":      {"in": 4.0,   "out": 20.0, "cache_read": 0.2,    "cache_write": 0.0},
+    "google/gemini-4-argon":       {"in": 4.0,   "out": 20.0, "cache_read": 0.2,    "cache_write": 0.0},
+    "google/gemini-4-neon":        {"in": 3.0,   "out": 15.0, "cache_read": 0.15,   "cache_write": 0.0},
     "google/gemini-4-hydrogen":    {"in": 1.5,   "out": 7.5,  "cache_read": 0.075,  "cache_write": 0.0},
+    "google/gemini-helium":        {"in": 1.5,   "out": 7.5,  "cache_read": 0.075,  "cache_write": 0.0},
     "x-ai/grok-4.6":                 {"in": 2.0,   "out": 6.0,  "cache_read": 0.5,    "cache_write": 0.0},
     "x-ai/grok-4.5":                 {"in": 2.0,   "out": 6.0,  "cache_read": 0.3,    "cache_write": 0.0},
     "tencent/hy3":                   {"in": 0.14,  "out": 0.58, "cache_read": 0.035,  "cache_write": 0.0},
@@ -377,6 +384,8 @@ _BUILTIN_OVERRIDE_ALIASES = {
     **_ANTIGRAVITY_MODEL_ALIASES,
     **{f"google/{alias}": model for alias, model in _ANTIGRAVITY_MODEL_ALIASES.items()},
     "gpt-5.6": "openai/gpt-5.6-sol",
+    "gemini-4-helium": "google/gemini-helium",
+    "google/gemini-4-helium": "google/gemini-helium",
     "qwen3.8-max-0902": "qwen/qwen3.8-max",
     "qwen3.8-max-2026-09-02": "qwen/qwen3.8-max",
     "qwen3.8-max-preview": "qwen/qwen3.8-max",
@@ -923,10 +932,21 @@ def classify_date(d, b):
 
 
 def parse_ts(s: str):
-    try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except Exception:
+    if not isinstance(s, str):
         return None
+    text = s.strip()
+    if not text:
+        return None
+    normalized = text.replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(normalized)
+    except Exception:
+        # Protobuf / RFC3339 timestamps can include >6 fractional digits (nanoseconds).
+        trimmed = re.sub(r"(\.\d{6})\d+", r"\1", normalized)
+        try:
+            return datetime.fromisoformat(trimmed)
+        except Exception:
+            return None
 
 
 def human(n: float) -> str:
@@ -6093,14 +6113,29 @@ def _provider_percent(value):
     return round(max(0.0, min(100.0, number)), 6) if number is not None else None
 
 
+def _first_present(mapping, *keys):
+    if not isinstance(mapping, dict):
+        return None
+    for key in keys:
+        value = mapping.get(key)
+        if value is not None:
+            return value
+    return None
+
+
 def _provider_epoch(value):
+    if isinstance(value, dict):
+        value = _first_present(value, "seconds", "epochSeconds", "epoch_seconds")
     number = _provider_number(value)
     if number is not None:
         if number > 100_000_000_000:
             number /= 1000.0
         return int(number) if number > 0 else None
     parsed = parse_ts(value) if isinstance(value, str) else None
-    return int(parsed.timestamp()) if parsed else None
+    if parsed:
+        epoch = int(parsed.timestamp())
+        return epoch if epoch > 0 else None
+    return None
 
 
 def _provider_window(window_id, title, used_pct=None, reset=None, window_minutes=None,
@@ -6186,6 +6221,43 @@ def _save_provider_quota_cache(provider, marker, quota, fetched_at=None):
             "fetched_at": int(fetched_at if fetched_at is not None else datetime.now().timestamp()),
             "quota": quota,
         }
+        root = {"version": 1, "providers": providers}
+        try:
+            _atomic_write_json(PROVIDER_QUOTA_CACHE, root)
+            os.chmod(PROVIDER_QUOTA_CACHE, 0o600)
+        except OSError:
+            pass
+
+
+def _provider_quota_failure_is_recent(provider, marker, backoff_seconds, now_epoch=None):
+    with _PROVIDER_QUOTA_CACHE_LOCK:
+        root = _load_json(PROVIDER_QUOTA_CACHE, {})
+    entry = (root.get("providers") or {}).get(provider) if isinstance(root, dict) else None
+    if not isinstance(entry, dict) or entry.get("marker") != marker:
+        return False
+    last_failure = _provider_number(entry.get("last_failure_at"))
+    if last_failure is None:
+        return False
+    now = float(now_epoch if now_epoch is not None else datetime.now().timestamp())
+    return -300 <= now - last_failure < backoff_seconds
+
+
+def _record_provider_quota_failure(provider, marker, now_epoch=None):
+    now = int(now_epoch if now_epoch is not None else datetime.now().timestamp())
+    with _PROVIDER_QUOTA_CACHE_LOCK:
+        root = _load_json(PROVIDER_QUOTA_CACHE, {})
+        if not isinstance(root, dict):
+            root = {}
+        providers = root.get("providers")
+        if not isinstance(providers, dict):
+            providers = {}
+        existing = providers.get(provider)
+        if isinstance(existing, dict) and existing.get("marker") == marker:
+            entry = dict(existing)
+        else:
+            entry = {"marker": marker}
+        entry["last_failure_at"] = now
+        providers[provider] = entry
         root = {"version": 1, "providers": providers}
         try:
             _atomic_write_json(PROVIDER_QUOTA_CACHE, root)
@@ -6834,10 +6906,13 @@ def _antigravity_request(endpoint, path, body):
 
 
 def _antigravity_remaining(value):
+    if isinstance(value, (int, float, str)) and not isinstance(value, bool):
+        number = _provider_number(value)
+        return max(0.0, min(1.0, number)) if number is not None else None
     if not isinstance(value, dict):
         return None
-    raw = value.get("remainingFraction")
-    if raw is None and value.get("case") == "remainingFraction":
+    raw = _first_present(value, "remainingFraction", "remaining_fraction")
+    if raw is None and value.get("case") in ("remainingFraction", "remaining_fraction"):
         raw = value.get("value")
     number = _provider_number(raw)
     return max(0.0, min(1.0, number)) if number is not None else None
@@ -6849,6 +6924,50 @@ _ANTIGRAVITY_QUOTA_WINDOWS = (
     ("3p-weekly", "Claude/GPT 周", 10080),
     ("3p-5h", "Claude/GPT 5h", 300),
 )
+_ANTIGRAVITY_SHARED_GEMINI_NAMES = frozenset({
+    ("gemini",),
+    ("gemini", "models"),
+    ("google", "gemini"),
+    ("google", "gemini", "models"),
+})
+
+
+def _antigravity_slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")
+
+
+def _antigravity_bucket_cadence(bucket):
+    cadence = " ".join(
+        str(_first_present(bucket, key) or "")
+        for key in ("window", "bucketId", "id", "displayName", "name")
+    ).lower().replace("_", "-")
+    if any(marker in cadence for marker in ("weekly", "week", "7d")):
+        return "weekly", "周", 10080
+    if any(marker in cadence for marker in ("5h", "5-hour", "five hour",
+                                            "five-hour", "session")):
+        return "5h", "5h", 300
+    if any(marker in cadence for marker in ("monthly", "month", "30d")):
+        return "monthly", "月", 43200
+    if any(marker in cadence for marker in ("daily", "day", "24h", "1d")):
+        return "daily", "24h", 1440
+    return None, None, None
+
+
+def _antigravity_bucket_window(window_id, title, minutes, bucket, *, scope=None):
+    # Connect JSON flattens the oneof; older clients wrap `remaining`.
+    remaining = _antigravity_remaining(bucket)
+    if remaining is None:
+        remaining = _antigravity_remaining(bucket.get("remaining"))
+    reset = _first_present(bucket, "resetTime", "reset_time", "resetsAt", "resetAt")
+    row = _provider_window(
+        window_id, title,
+        (1 - remaining) * 100 if remaining is not None else None,
+        reset, minutes,
+        "暂时无法读取" if remaining is None else None,
+        usage_known=remaining is not None)
+    if scope:
+        row["scope"] = scope
+    return row
 
 
 def _normalize_antigravity_quota_summary(payload, updated=None):
@@ -6856,31 +6975,56 @@ def _normalize_antigravity_quota_summary(payload, updated=None):
         and isinstance(payload.get("response"), dict) else payload
     groups = root.get("groups") if isinstance(root, dict) and isinstance(root.get("groups"), list) else []
     buckets = {}
+    dynamic_buckets = {}
     for group in groups:
         if not isinstance(group, dict):
             continue
-        display = str(group.get("displayName") or "").lower()
+        raw_display = str(_first_present(group, "displayName", "name", "id") or "").strip()
+        display = raw_display.lower()
+        display_words = tuple(re.findall(r"[a-z0-9]+", display))
         if "gemini" in display and "argon" in display:
             family = "gemini-argon"
-        elif "gemini" in display:
+        elif display_words in _ANTIGRAVITY_SHARED_GEMINI_NAMES:
             family = "gemini"
         elif any(name in display for name in ("claude", "gpt", "third")):
             family = "3p"
         else:
-            continue
+            family = None
         for bucket in group.get("buckets") or []:
             if not isinstance(bucket, dict) or bucket.get("disabled") is True:
                 continue
-            cadence = " ".join(str(bucket.get(key) or "") for key in
-                               ("window", "bucketId", "displayName")).lower().replace("_", "-")
-            if any(marker in cadence for marker in ("weekly", "week", "7d")):
-                cadence_id = "weekly"
-            elif any(marker in cadence for marker in ("5h", "5-hour", "five hour",
-                                                       "five-hour", "session")):
-                cadence_id = "5h"
-            else:
+            cadence_id, cadence_label, minutes = _antigravity_bucket_cadence(bucket)
+            if family in ("gemini", "3p"):
+                if cadence_id in ("weekly", "5h"):
+                    buckets.setdefault(f"{family}-{cadence_id}", bucket)
                 continue
-            buckets.setdefault(f"{family}-{cadence_id}", bucket)
+            if family == "gemini-argon":
+                if cadence_id == "weekly":
+                    buckets.setdefault("gemini-argon-weekly", bucket)
+                    continue
+                if cadence_id:
+                    dynamic_buckets.setdefault(
+                        f"gemini-argon-{cadence_id}",
+                        (f"Gemini 4 Argon {cadence_label}", minutes, bucket))
+                continue
+            if not cadence_id:
+                fallback_cadence = _antigravity_slug(
+                    _first_present(bucket, "window", "bucketId", "id", "displayName", "name"))
+                if not fallback_cadence:
+                    continue
+                cadence_id = fallback_cadence
+                cadence_label = str(_first_present(bucket, "window", "displayName", "name") or "").strip()
+            slug = (_antigravity_slug(raw_display)
+                    or _antigravity_slug(_first_present(bucket, "bucketId", "id"))
+                    or (hashlib.sha256(raw_display.encode("utf-8")).hexdigest()[:8] if raw_display else ""))
+            if not slug:
+                continue
+            bucket_key = slug if slug.endswith(f"-{cadence_id}") else f"{slug}-{cadence_id}"
+            label = raw_display or str(_first_present(bucket, "displayName", "name", "bucketId", "id") or slug)
+            title = (f"{label} {cadence_label}".strip()
+                     if cadence_label and not label.lower().endswith(cadence_label.lower())
+                     else label)
+            dynamic_buckets.setdefault(bucket_key, (title, minutes, bucket))
     rows = []
     # Keep shared quotas separate from explicitly reported model quota groups.
     # Missing windows stay unknown; a model quota cannot stand in for a shared one.
@@ -6890,19 +7034,12 @@ def _normalize_antigravity_quota_summary(payload, updated=None):
             windows.append(("gemini-argon-weekly", "Gemini 4 Argon 周", 10080))
         for bucket_id, title, minutes in windows:
             bucket = buckets.get(bucket_id, {})
-            # Connect JSON flattens the oneof; older clients wrap `remaining`.
-            remaining = _antigravity_remaining(bucket)
-            if remaining is None:
-                remaining = _antigravity_remaining(bucket.get("remaining"))
-            row = _provider_window(
-                "antigravity-" + bucket_id, title,
-                (1 - remaining) * 100 if remaining is not None else None,
-                bucket.get("resetTime"), minutes,
-                "暂时无法读取" if remaining is None else None,
-                usage_known=remaining is not None)
-            if bucket_id == "gemini-argon-weekly":
-                row["scope"] = "model"
-            rows.append(row)
+            rows.append(_antigravity_bucket_window(
+                "antigravity-" + bucket_id, title, minutes, bucket,
+                scope="model" if bucket_id == "gemini-argon-weekly" else None))
+    for bucket_key, (title, minutes, bucket) in dynamic_buckets.items():
+        rows.append(_antigravity_bucket_window(
+            "antigravity-" + bucket_key, title, minutes, bucket, scope="model"))
     return {
         "available": bool(rows),
         "plan": None, "account": None, "windows": rows, "details": [],
@@ -6942,7 +7079,7 @@ def _fetch_antigravity_process_quota():
         if not endpoints:
             continue
         marker = _provider_credential_marker(
-            "antigravity", "quota-summary-v4", process.get("pid"),
+            "antigravity", "quota-summary-v5", process.get("pid"),
             process.get("csrf_token"), endpoints)
         cached = _cached_provider_quota("antigravity", marker, _PROVIDER_QUOTA_TTL)
         if cached:
@@ -7068,13 +7205,23 @@ def _antigravity_cli_usage_summary(payload):
             if not isinstance(bucket, dict):
                 continue
             # An untouched window reports 1970-01-01 instead of a reset time.
-            reset = _provider_epoch(bucket.get("reset_time"))
-            buckets.append({
-                "bucketId": bucket.get("id"), "displayName": bucket.get("name"),
-                "window": bucket.get("window"), "remainingFraction": bucket.get("remaining_fraction"),
-                "resetTime": reset if reset and reset > 0 else None,
-            })
-        summary.append({"displayName": group.get("name"), "buckets": buckets})
+            reset = _provider_epoch(_first_present(bucket, "reset_time", "resetTime", "resetsAt", "resetAt"))
+            mapped = {
+                "bucketId": _first_present(bucket, "id", "bucketId"),
+                "displayName": _first_present(bucket, "name", "displayName"),
+                "window": bucket.get("window"),
+                "remainingFraction": _first_present(bucket, "remaining_fraction", "remainingFraction"),
+                "resetTime": reset,
+            }
+            if bucket.get("remaining") is not None:
+                mapped["remaining"] = bucket.get("remaining")
+            if bucket.get("disabled") is True:
+                mapped["disabled"] = True
+            buckets.append(mapped)
+        summary.append({
+            "displayName": _first_present(group, "name", "displayName", "id"),
+            "buckets": buckets,
+        })
     return {"groups": summary}
 
 
@@ -7129,7 +7276,7 @@ def fetch_t3_antigravity_quota():
     for profile, token_path in _t3_antigravity_profiles():
         # Keyed by profile and CLI build, not the token, which T3 rewrites on refresh.
         account_key = _antigravity_account_key(_antigravity_token_email(token_path))
-        marker = _provider_credential_marker("antigravity-t3", "agy-usage-v1", profile, executable,
+        marker = _provider_credential_marker("antigravity-t3", "agy-usage-v2", profile, executable,
                                              account_key or "")
         cached = _cached_provider_quota("antigravity-t3", marker, _PROVIDER_QUOTA_TTL)
         if cached:
@@ -7872,9 +8019,41 @@ def scan_deepseek_harness(bounds, cache):
 _OPENCODE_COST_CACHE_VERSION = 7
 
 
+_OPENCODE_GO_USAGE_URL = "https://opencode.ai/inference/go/v1/usage"
+_OPENCODE_GO_QUOTA_TTL = 300
+_OPENCODE_GO_QUOTA_FALLBACK_TTL = 3600
+_OPENCODE_GO_QUOTA_FAILURE_BACKOFF = 300
+_OPENCODE_GO_QUOTA_MAX_RESPONSE_BYTES = 256 * 1024
+_OPENCODE_GO_QUOTA_WINDOWS = (
+    ("rolling", "opencode-go-5h", "5h", 300),
+    ("weekly", "opencode-go-weekly", "周", 10080),
+    ("monthly", "opencode-go-monthly", "月", 43200),
+)
+
+
+def _opencode_data_dirs():
+    configured = _expand_path(os.environ.get("OPENCODE_DATA_DIR"))
+    defaults = ([configured] if configured else []) + [OPENCODE_DATA_DIR, *OPENCODE_DATA_DIRS]
+    return _path_candidates("TOKEI_OPENCODE_DATA_DIR", *defaults)
+
+
+def _opencode_config_dirs():
+    configured = _expand_path(os.environ.get("OPENCODE_CONFIG_DIR"))
+    xdg = _expand_path(os.environ.get("XDG_CONFIG_HOME"))
+    defaults = (
+        ([configured] if configured else [])
+        + ([os.path.join(xdg, "opencode")] if xdg else [])
+        + [os.path.join(HOME, ".config", "opencode")]
+        + _opencode_data_dirs()
+    )
+    return _path_candidates("TOKEI_OPENCODE_CONFIG_DIR", *defaults)
+
+
 def _opencode_db_paths():
-    data_dirs = _path_candidates(
-        "TOKEI_OPENCODE_DATA_DIR", OPENCODE_DATA_DIR, *OPENCODE_DATA_DIRS)
+    configured_db = _expand_path(os.environ.get("OPENCODE_DB"))
+    if configured_db:
+        return [os.path.realpath(configured_db)] if os.path.isfile(configured_db) else []
+    data_dirs = _opencode_data_dirs()
     direct = [OPENCODE_DB] + [os.path.join(root, "opencode.db") for root in data_dirs]
     database = _first_existing_file(direct)
     if database:
@@ -7892,10 +8071,220 @@ def _opencode_db_paths():
 
 
 def _opencode_json_dirs():
-    data_dirs = _path_candidates(
-        "TOKEI_OPENCODE_DATA_DIR", OPENCODE_DATA_DIR, *OPENCODE_DATA_DIRS)
+    data_dirs = _opencode_data_dirs()
     defaults = [OPENCODE_DIR] + [os.path.join(root, "storage", "message") for root in data_dirs]
     return _existing_dirs(_path_candidates("TOKEI_OPENCODE_DIR", *defaults))
+
+
+def _opencode_go_quota_enabled():
+    override = os.environ.get("TOKEI_OPENCODE_GO_QUOTA")
+    if override in ("0", "1"):
+        return override == "1"
+    return bool(_tokei_config().get("opencode_go_quota_enabled", True))
+
+
+def _opencode_resolve_secret_value(value):
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text or any(ch in text for ch in "\r\n\x00"):
+        return None
+    match = re.fullmatch(r"\{env:([A-Za-z_][A-Za-z0-9_]*)\}", text)
+    if match:
+        resolved = os.environ.get(match.group(1), "").strip()
+        return resolved if resolved and not any(ch in resolved for ch in "\r\n\x00") else None
+    if text.startswith("{") and text.endswith("}"):
+        return None
+    return text
+
+
+def _opencode_extract_auth_key(entry):
+    if isinstance(entry, str):
+        return _opencode_resolve_secret_value(entry)
+    if not isinstance(entry, dict):
+        return None
+    for key in ("key", "apiKey", "api_key", "token", "access", "access_token"):
+        resolved = _opencode_resolve_secret_value(entry.get(key))
+        if resolved:
+            return resolved
+    return None
+
+
+def _opencode_go_api_key():
+    """Discover local OpenCode Go API key from env or OpenCode auth/config files."""
+    direct = _opencode_resolve_secret_value(os.environ.get("OPENCODE_GO_API_KEY"))
+    if direct:
+        return direct
+    auth_files = [
+        path for root in _opencode_data_dirs()
+        for path in (os.path.join(root, "auth.json"),)
+        if os.path.isfile(path)
+    ]
+    auth_payloads = []
+    for path in auth_files:
+        try:
+            if os.path.getsize(path) > 1024 * 1024:
+                continue
+        except OSError:
+            continue
+        data = _load_json(path, {})
+        if isinstance(data, dict):
+            auth_payloads.append(data)
+            token = _opencode_extract_auth_key(data.get("opencode-go"))
+            if token:
+                return token
+    for root in _opencode_config_dirs():
+        for name in ("opencode.json", "config.json"):
+            path = os.path.join(root, name)
+            if not os.path.isfile(path):
+                continue
+            try:
+                if os.path.getsize(path) > 1024 * 1024:
+                    continue
+            except OSError:
+                continue
+            cfg = _load_json(path, {})
+            if not isinstance(cfg, dict):
+                continue
+            providers = cfg.get("provider") or cfg.get("providers")
+            if not isinstance(providers, dict):
+                continue
+            go_cfg = providers.get("opencode-go")
+            if not isinstance(go_cfg, dict):
+                continue
+            options = go_cfg.get("options") if isinstance(go_cfg.get("options"), dict) else go_cfg
+            token = _opencode_extract_auth_key(options)
+            if token:
+                return token
+    env_fallback = _opencode_resolve_secret_value(os.environ.get("OPENCODE_API_KEY"))
+    if env_fallback:
+        return env_fallback
+    for data in auth_payloads:
+        token = _opencode_extract_auth_key(data.get("opencode"))
+        if token:
+            return token
+    return None
+
+
+def _fetch_opencode_go_usage_json(api_key):
+    import shutil
+    token = _opencode_resolve_secret_value(api_key)
+    if not token:
+        raise ValueError("invalid OpenCode Go API key")
+    curl_path = shutil.which("curl")
+    if curl_path:
+        escaped = token.replace("\\", "\\\\").replace('"', '\\"')
+        config = (
+            f'url = "{_OPENCODE_GO_USAGE_URL}"\n'
+            f'header = "Authorization: Bearer {escaped}"\n'
+            'header = "Accept: application/json"\n'
+        )
+        result = subprocess.run(
+            [
+                curl_path,
+                "--silent",
+                "--show-error",
+                "--proto", "=https",
+                "--connect-timeout", "3",
+                "--max-time", "5",
+                "--max-filesize", str(_OPENCODE_GO_QUOTA_MAX_RESPONSE_BYTES),
+                "--write-out", "\n%{http_code}",
+                "--config", "-",
+            ],
+            input=config.encode("utf-8"),
+            capture_output=True,
+            timeout=7,
+            check=False,
+            **_NO_WINDOW,
+        )
+        body, sep, code_bytes = result.stdout.rpartition(b"\n")
+        try:
+            status = int(code_bytes.strip()) if sep else 0
+        except ValueError:
+            status = 0
+        if result.returncode != 0 or not 200 <= status < 300:
+            raise RuntimeError(f"HTTP {status}" if status else f"curl exit {result.returncode}")
+        if len(body) > _OPENCODE_GO_QUOTA_MAX_RESPONSE_BYTES:
+            raise ValueError("provider response too large")
+        try:
+            return json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as error:
+            raise ValueError("provider response was not valid JSON") from error
+    return _provider_json_request(
+        _OPENCODE_GO_USAGE_URL,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "Tokei/1.0",
+        },
+        timeout=5,
+        max_bytes=_OPENCODE_GO_QUOTA_MAX_RESPONSE_BYTES,
+    )
+
+
+def _normalize_opencode_go_quota(payload, updated=None):
+    usage = (payload.get("usage")
+             if isinstance(payload, dict) and isinstance(payload.get("usage"), dict)
+             else payload)
+    if not isinstance(usage, dict):
+        return {}
+    rows = []
+    for key, window_id, title, minutes in _OPENCODE_GO_QUOTA_WINDOWS:
+        item = usage.get(key)
+        if not isinstance(item, dict):
+            continue
+        used_raw = _first_present(item, "percent", "usedPercent", "used_pct", "usagePercent")
+        if used_raw is None:
+            remaining_pct = _provider_number(_first_present(item, "remainingPercent", "remaining_pct"))
+            if remaining_pct is not None:
+                used_raw = 100.0 - remaining_pct
+        used_pct = _provider_percent(used_raw)
+        if used_pct is None:
+            continue
+        reset = _first_present(item, "resetsAt", "resetAt", "reset_at", "resetTime", "reset")
+        rows.append(_provider_window(
+            window_id, title, used_pct, reset, minutes, usage_known=True))
+    if not rows:
+        return {}
+    raw_plan = _first_present(payload, "plan", "tier") if isinstance(payload, dict) else None
+    plan = raw_plan.strip() if isinstance(raw_plan, str) and raw_plan.strip() else "Go"
+    return {
+        "available": True,
+        "plan": plan,
+        "account": None,
+        "windows": rows,
+        "details": [],
+        "source": "opencode-go",
+        "updated": int(updated if updated is not None else datetime.now().timestamp()),
+        "stale": False,
+    }
+
+
+def scan_opencode_go_quota():
+    if not _opencode_go_quota_enabled():
+        return {}
+    api_key = _opencode_go_api_key()
+    if not api_key:
+        return {}
+    marker = _provider_credential_marker("opencode-go", "usage-v1", api_key)
+    cached = _cached_provider_quota("opencode-go", marker, _OPENCODE_GO_QUOTA_TTL)
+    if cached:
+        return cached
+    if _provider_quota_failure_is_recent(
+            "opencode-go", marker, _OPENCODE_GO_QUOTA_FAILURE_BACKOFF):
+        return _cached_provider_quota(
+            "opencode-go", marker, _OPENCODE_GO_QUOTA_FALLBACK_TTL, stale=True) or {}
+    try:
+        payload = _fetch_opencode_go_usage_json(api_key)
+        quota = _normalize_opencode_go_quota(payload)
+        if not quota.get("available"):
+            raise ValueError("empty OpenCode Go usage response")
+        _save_provider_quota_cache("opencode-go", marker, quota)
+        return quota
+    except Exception:
+        _record_provider_quota_failure("opencode-go", marker)
+        return _cached_provider_quota(
+            "opencode-go", marker, _OPENCODE_GO_QUOTA_FALLBACK_TTL, stale=True) or {}
 
 
 def _opencode_message_day(message, session_id="", created_ms=0, estimate_missing_cost=False):
@@ -8308,7 +8697,8 @@ def _scan_zcode_database(path):
             # 每次调用的起止时刻（毫秒）：端到端速度，含首字等待
             if number(completed_at) > number(started_at) > 0:
                 _perf_add(day.setdefault("perf", {}), display_model, output_total,
-                          (number(completed_at) - number(started_at)) / 1000)
+                          (number(completed_at) - number(started_at)) / 1000,
+                          includes_wait=True)
             day["hours"][created.hour] += fresh_input + output_total + cache_read + cache_write
             sessions.setdefault(day_key, set()).add(str(session_id or row_id or "unknown"))
     finally:
@@ -8332,8 +8722,9 @@ def scan_zcode(bounds, cache):
     signature = _sqlite_signature(ZCODE_DB)
     entry = fc.get(cache_key)
     # 2：附上每次调用的计时
-    if not entry or entry.get("sig") != signature or entry.get("version") != 2:
-        entry = {"sig": signature, "days": _scan_zcode_database(ZCODE_DB), "version": 2}
+    # 3：标记端到端耗时含首字等待（includes_wait=True）
+    if not entry or entry.get("sig") != signature or entry.get("version") != 3:
+        entry = {"sig": signature, "days": _scan_zcode_database(ZCODE_DB), "version": 3}
         fc.clear()
         fc[cache_key] = entry
         cache["_dirty"] = True
@@ -8740,13 +9131,15 @@ def compute(local_only=False):
 
     # Local previews run without querying live quotas.
     if local_only:
-        plan, antigravity, codex_reset_cards = {}, {}, {}
+        plan, antigravity, codex_reset_cards, opencode_quota = {}, {}, {}, {}
     else:
         plan = _safe_scan("claude_plan", scan_claude_plan, lambda: {}, errors) or {}
         antigravity = _safe_scan(
             "antigravity_quota", scan_antigravity_quota, lambda: {}, errors) or {}
         codex_reset_cards = _safe_scan(
             "codex_reset_cards", fetch_codex_reset_cards, lambda: {}, errors) or {}
+        opencode_quota = _safe_scan(
+            "opencode_quota", scan_opencode_go_quota, lambda: {}, errors) or {}
 
     if antigravity and antigravity.get("source") != "peer":
         key = _antigravity_account_key(antigravity.get("account"))
@@ -8787,9 +9180,11 @@ def compute(local_only=False):
         "deepseek_harness": {
             "ranges": dshranges,
         },
-        "opencode": {
-            "ranges": ocranges,
-        },
+        "opencode": (
+            {"ranges": ocranges, "quota": opencode_quota}
+            if opencode_quota.get("available")
+            else {"ranges": ocranges}
+        ),
     }
     if errors:
         result["_errors"] = errors
@@ -8925,10 +9320,19 @@ def _sync_safe_usage_payload(payload):
     reading = _sync_antigravity_quota(snapshot.pop("antigravity", None))
     if reading:
         snapshot["_antigravity_quota"] = reading
+    opencode = snapshot.get("opencode")
+    if isinstance(opencode, dict) and "quota" in opencode:
+        cleaned_opencode = dict(opencode)
+        cleaned_opencode.pop("quota", None)
+        snapshot["opencode"] = cleaned_opencode
     errors = snapshot.get("_errors")
-    if isinstance(errors, dict) and "antigravity_quota" in errors:
+    if isinstance(errors, dict) and (
+            "antigravity_quota" in errors or "opencode_quota" in errors):
         # Readout errors can include local connection or header details.
-        snapshot["_errors"] = {key: value for key, value in errors.items() if key != "antigravity_quota"}
+        snapshot["_errors"] = {
+            key: value for key, value in errors.items()
+            if key not in ("antigravity_quota", "opencode_quota")
+        }
     return snapshot
 
 

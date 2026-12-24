@@ -214,9 +214,12 @@ struct PanelView: View {
             let cards = toolCards(for: usage)
             let ordered = UsageCardOrdering.sorted(cards.filter(\.active)) { $0.usage.tokens }
             VStack(spacing: 10) {
-                overviewCard(ordered, usage: usage)
+                // 只有一个活跃工具时合计数字与下方卡片完全重复，直接展示该工具卡。
+                if ordered.count != 1 {
+                    overviewCard(ordered, usage: usage)
+                }
                 if !ordered.isEmpty {
-                    EqualHeightGrid(columns: cardLayout.columns, hSpacing: 10, vSpacing: 10) {
+                    EqualHeightGrid(columns: ordered.count == 1 ? 1 : cardLayout.columns, hSpacing: 10, vSpacing: 10) {
                         ForEach(ordered) { item in
                             toolCard(item, usage: usage).id(item.id)
                         }
@@ -242,16 +245,22 @@ struct PanelView: View {
 
     // MARK: - 品牌头部
     // 节日皮肤:特定日期 logo 旁挂个小角标。
-    static func festiveEmoji() -> String? {
-        let c = Calendar.current.dateComponents([.month, .day], from: Date())
+    static func festiveEmoji(on date: Date = Date()) -> String? {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
         switch (c.month ?? 0, c.day ?? 0) {
         case (12, 24), (12, 25): return "🎄"
         case (1, 1):             return "🎉"
         case (10, 31):           return "🎃"
         case (2, 14):            return "❤️"
-        case (2, 16), (2, 17), (2, 18): return "🧧"   // 2026 春节
-        default:                 return nil
+        default:                 break
         }
+        var lunarCalendar = Calendar(identifier: .chinese)
+        lunarCalendar.timeZone = Calendar.current.timeZone
+        let lunar = lunarCalendar.dateComponents([.month, .day], from: date)
+        if lunar.month == 1, lunar.isLeapMonth != true, let day = lunar.day, (1...3).contains(day) {
+            return "🧧"
+        }
+        return nil
     }
 
     var header: some View {
@@ -390,7 +399,13 @@ struct PanelView: View {
                                        range: u.deepseekHarness.ranges.get(sel), inclusiveIO: true))
         }
         if showOpenCode {
-            cards.append(tokenToolCard("opencode", name: "OpenCode", tint: Theme.opencode, range: u.opencode.ranges.get(sel)))
+            let ocQuota = u.opencode.quota
+            let ocHasQuota = showsAccountQuotas && (ocQuota?.available == true) && !(ocQuota?.windows.isEmpty ?? true)
+            var ocCard = tokenToolCard("opencode", name: "OpenCode", tint: Theme.opencode, range: u.opencode.ranges.get(sel))
+            ocCard.hasQuota = ocHasQuota
+            ocCard.logo = .opencode
+            ocCard.plan = ocQuota?.plan
+            cards.append(ocCard)
         }
         return cards
     }
@@ -542,6 +557,10 @@ struct PanelView: View {
                 case "deepseek_harness":
                     unpricedModelsNote(u.deepseekHarness.ranges.get(sel).models)
                 case "opencode":
+                    if showsAccountQuotas, let quota = u.opencode.quota, quota.available, !quota.windows.isEmpty {
+                        thinDivider
+                        providerQuotaContent(quota, tint: item.tint)
+                    }
                     unpricedModelsNote(u.opencode.ranges.get(sel).models)
                 default:
                     EmptyView()
@@ -1187,7 +1206,6 @@ struct PanelView: View {
                 DataLoader.requestClaudeQuotaRefresh()
                 store.refresh()
             }
-            detailButton()
             footerIcon(copyFeedback ? "checkmark" : "photo.on.rectangle",
                        label: copyFeedback ? L("已复制") : L("复制"), action: copyUsageImage)
             footerIcon("power", label: L("退出")) { NSApp.terminate(nil) }

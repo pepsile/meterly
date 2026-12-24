@@ -35,6 +35,12 @@ class LoginItemManagerTests(unittest.TestCase):
             )
             self.assertIn("login item manager checks passed", result.stdout)
 
+    def test_shared_manager_uses_serial_background_queue(self):
+        source = (ROOT / "Tokei/Sources/Tokei/LoginItemManager.swift").read_text()
+        self.assertIn('label: "com.tokei.app.login-item"', source)
+        self.assertIn("self.execute = Self.backgroundExecutor", source)
+        self.assertIn("workerQueue.async(execute: work)", source)
+
 
 if __name__ == "__main__":
     unittest.main()

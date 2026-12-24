@@ -168,8 +168,33 @@ private enum LoginItemManagerError: LocalizedError {
 
 @MainActor
 final class LoginItemManager: ObservableObject {
+    typealias WorkExecutor = (@escaping @Sendable () -> Void) -> Void
+
     static let shared = LoginItemManager()
     nonisolated static let requestedDefaultsKey = "launchAtLoginRequested"
+
+    private nonisolated static let workerQueue = DispatchQueue(
+        label: "com.tokei.app.login-item",
+        qos: .userInitiated
+    )
+
+    nonisolated static func backgroundExecutor(_ work: @escaping @Sendable () -> Void) {
+        workerQueue.async(execute: work)
+    }
+
+    nonisolated static func immediateExecutor(_ work: @escaping @Sendable () -> Void) {
+        work()
+    }
+
+    private struct UncheckedSendable<Value>: @unchecked Sendable {
+        let value: Value
+    }
+
+    private struct OperationResult: Sendable {
+        let status: SMAppService.Status
+        let error: String?
+        let didAttemptRepair: Bool
+    }
 
     @Published private(set) var enabled = false
     @Published private(set) var requiresApproval = false
@@ -177,23 +202,100 @@ final class LoginItemManager: ObservableObject {
 
     private let service: LoginItemServicing
     private let defaults: UserDefaults
+    private let execute: WorkExecutor
+    private var generation: UInt64 = 0
+    private var mutationGeneration: UInt64 = 0
 
     private init() {
-        service = LoginItemServiceFactory.make()
-        defaults = .standard
-        refresh()
+        self.service = LoginItemServiceFactory.make()
+        self.defaults = .standard
+        self.execute = Self.backgroundExecutor
         repairRegistrationIfNeeded()
     }
 
-    init(service: LoginItemServicing, defaults: UserDefaults) {
+    init(
+        service: LoginItemServicing,
+        defaults: UserDefaults,
+        execute: @escaping WorkExecutor = LoginItemManager.immediateExecutor
+    ) {
         self.service = service
         self.defaults = defaults
-        refresh()
+        self.execute = execute
         repairRegistrationIfNeeded()
     }
 
     func refresh() {
-        let status = service.status
+        let gen = nextGeneration()
+        let expectedMutation = mutationGeneration
+        Self.performStatus(service: service, execute: execute) { [weak self] status in
+            guard let self,
+                  self.generation == gen,
+                  self.mutationGeneration == expectedMutation else { return }
+            self.applyStatus(status)
+        }
+    }
+
+    func setEnabled(_ shouldEnable: Bool) {
+        errorMessage = nil
+        enabled = shouldEnable
+        if !shouldEnable {
+            requiresApproval = false
+        }
+        defaults.set(shouldEnable, forKey: Self.requestedDefaultsKey)
+        let gen = nextGeneration()
+        let mutation = nextMutationGeneration()
+        Self.performSetEnabled(shouldEnable, service: service, execute: execute) { [weak self] result in
+            guard let self, self.mutationGeneration == mutation else { return }
+            if let error = result.error {
+                self.errorMessage = error
+            }
+            guard self.generation == gen else { return }
+            self.applyStatus(result.status)
+            self.scheduleRefresh(for: gen)
+        }
+    }
+
+    @discardableResult
+    func repairRegistrationIfNeeded() -> Bool {
+        guard defaults.bool(forKey: Self.requestedDefaultsKey) else {
+            refresh()
+            return false
+        }
+        let gen = nextGeneration()
+        let mutation = nextMutationGeneration()
+        var repairedSynchronously = false
+        Self.performRepair(service: service, execute: execute) { [weak self] result in
+            guard let self, self.mutationGeneration == mutation else { return }
+            if let error = result.error {
+                self.errorMessage = error
+            } else if result.didAttemptRepair {
+                self.errorMessage = nil
+            }
+            guard self.generation == gen else { return }
+            self.applyStatus(result.status)
+            if result.didAttemptRepair {
+                repairedSynchronously = self.enabled
+                self.scheduleRefresh(for: gen)
+            }
+        }
+        return repairedSynchronously
+    }
+
+    func openSystemSettings() {
+        SMAppService.openSystemSettingsLoginItems()
+    }
+
+    private func nextGeneration() -> UInt64 {
+        generation &+= 1
+        return generation
+    }
+
+    private func nextMutationGeneration() -> UInt64 {
+        mutationGeneration &+= 1
+        return mutationGeneration
+    }
+
+    private func applyStatus(_ status: SMAppService.Status) {
         enabled = status == .enabled || status == .requiresApproval
         requiresApproval = status == .requiresApproval
         if enabled {
@@ -207,52 +309,92 @@ final class LoginItemManager: ObservableObject {
         }
     }
 
-    func setEnabled(_ shouldEnable: Bool) {
-        errorMessage = nil
-        defaults.set(shouldEnable, forKey: Self.requestedDefaultsKey)
-        do {
-            switch (shouldEnable, service.status) {
-            case (true, .notRegistered):
-                try service.register()
-            case (true, .notFound):
-                throw LoginItemManagerError.applicationNotFound
-            case (false, .enabled), (false, .requiresApproval):
-                try service.unregister()
-            default:
-                break
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        refresh()
-        scheduleRefresh()
-    }
-
-    @discardableResult
-    func repairRegistrationIfNeeded() -> Bool {
-        guard defaults.bool(forKey: Self.requestedDefaultsKey),
-              service.status == .notRegistered else {
-            refresh()
-            return false
-        }
-        do {
-            try service.register()
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        refresh()
-        scheduleRefresh()
-        return enabled
-    }
-
-    func openSystemSettings() {
-        SMAppService.openSystemSettingsLoginItems()
-    }
-
-    private func scheduleRefresh() {
+    private func scheduleRefresh(for expectedGeneration: UInt64) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            self?.refresh()
+            guard let self, self.generation == expectedGeneration else { return }
+            self.refresh()
+        }
+    }
+
+    private nonisolated static func deliverOnMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                work()
+            }
+        } else {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    work()
+                }
+            }
+        }
+    }
+
+    private nonisolated static func performStatus(
+        service: LoginItemServicing,
+        execute: WorkExecutor,
+        completion: @escaping @MainActor @Sendable (SMAppService.Status) -> Void
+    ) {
+        let box = UncheckedSendable(value: service)
+        execute {
+            let status = box.value.status
+            deliverOnMain { completion(status) }
+        }
+    }
+
+    private nonisolated static func performSetEnabled(
+        _ shouldEnable: Bool,
+        service: LoginItemServicing,
+        execute: WorkExecutor,
+        completion: @escaping @MainActor @Sendable (OperationResult) -> Void
+    ) {
+        let box = UncheckedSendable(value: service)
+        execute {
+            let service = box.value
+            var errorMessage: String?
+            do {
+                switch (shouldEnable, service.status) {
+                case (true, .notRegistered):
+                    try service.register()
+                case (true, .notFound):
+                    throw LoginItemManagerError.applicationNotFound
+                case (false, .enabled), (false, .requiresApproval):
+                    try service.unregister()
+                default:
+                    break
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            let status = service.status
+            let result = OperationResult(status: status, error: errorMessage, didAttemptRepair: false)
+            deliverOnMain { completion(result) }
+        }
+    }
+
+    private nonisolated static func performRepair(
+        service: LoginItemServicing,
+        execute: WorkExecutor,
+        completion: @escaping @MainActor @Sendable (OperationResult) -> Void
+    ) {
+        let box = UncheckedSendable(value: service)
+        execute {
+            let service = box.value
+            let initialStatus = service.status
+            guard initialStatus == .notRegistered else {
+                let result = OperationResult(status: initialStatus, error: nil, didAttemptRepair: false)
+                deliverOnMain { completion(result) }
+                return
+            }
+            var errorMessage: String?
+            do {
+                try service.register()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            let status = service.status
+            let result = OperationResult(status: status, error: errorMessage, didAttemptRepair: true)
+            deliverOnMain { completion(result) }
         }
     }
 }

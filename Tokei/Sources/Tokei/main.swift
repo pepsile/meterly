@@ -660,7 +660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         guard quotas.isEmpty else { return quotas }
         // Only fall back to tokens when at least one quota source is enabled.
-        guard MenuBarQuotaSource.allCases.contains(where: { $0.isEnabled }) else { return [] }
+        guard !MenuBarQuotaSlots.selectedSources().isEmpty else { return [] }
         let ud = UserDefaults.standard
         let showC = ud.object(forKey: "showClaude") as? Bool ?? true
         let showX = ud.object(forKey: "showCodex") as? Bool ?? true

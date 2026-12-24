@@ -439,8 +439,7 @@ class CodexLunaReserveTests(unittest.TestCase):
         self.assertIn("stale: q.stale == true", panel)
         self.assertIn("x.reserveQuota?.stale == true", panel)
         self.assertIn("SubscriptionQuotaPresentation.hasResetSinceReading", panel)
-        self.assertIn('quotaGroup(.codex, sources: codex, usage: usage, reserve: usage.codex.reserveQuota)',
-                      dashboard)
+        self.assertIn("usage.codex.reserveRanges", dashboard)
         self.assertIn("UsageSummaryBuilder.totals(for: lines)", dashboard)
         self.assertIn('id: "codex_reserve", name: "Luna Reserve", cost: r.cost', summary)
         self.assertIn("tokens: r.tokens, sessions: r.sessions", summary)

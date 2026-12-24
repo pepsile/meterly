@@ -56,7 +56,8 @@ private enum SyncManagerIntegrationCheck {
         try testPeerLoaderReportsBadFilesIndependently()
         try testDeviceScopeMigrationAndFallback()
         try testPeerScopeAlignsRangesAndPreservesAccountQuotas()
-        print("SyncManager integration checks passed: 10")
+        try testTokenUsageQuotaBackwardCompatibility()
+        print("SyncManager integration checks passed: 11")
     }
 
     private static func testPeerClaudeQuotaAdoptionAndPrecedence() throws {
@@ -446,6 +447,25 @@ private enum SyncManagerIntegrationCheck {
                    "peer issue stages were not deterministic: \(report.issues.map(\.stage))")
         try expect(report.issues.map(\.file) == ["bad.json", "missing-ts.json"],
                    "peer issue files were not deterministic: \(report.issues.map(\.file))")
+    }
+
+    private static func testTokenUsageQuotaBackwardCompatibility() throws {
+        // Legacy payload without opencode.quota still decodes cleanly with nil quota.
+        let legacy = try Usage.decode(from: Data(usageFixtureJSON(claudeInput: 0).utf8))
+        try expect(legacy.opencode.quota == nil, "legacy Usage without opencode.quota should decode nil")
+
+        // Payload with opencode.quota decodes and survives replacingRanges(with:).
+        let withQuotaJSON = usageFixtureJSON(claudeInput: 0).replacingOccurrences(
+            of: #""opencode": {"ranges":"#,
+            with: #""opencode": {"quota": {"available": true, "plan": "Go", "windows": [{"id": "5h", "title": "5h", "used_pct": 42}]}, "ranges":"#
+        )
+        let withQuota = try Usage.decode(from: Data(withQuotaJSON.utf8))
+        try expect(withQuota.opencode.quota?.available == true, "opencode.quota should decode when present")
+        try expect(withQuota.opencode.quota?.plan == "Go", "opencode.quota plan should decode")
+        try expect(withQuota.opencode.quota?.windows.first?.used_pct == 42, "opencode.quota window should decode")
+
+        let scoped = withQuota.replacingRanges(with: legacy)
+        try expect(scoped.opencode.quota?.plan == "Go", "replacingRanges should preserve account-level opencode.quota")
     }
 
     private static func runUnchecked(

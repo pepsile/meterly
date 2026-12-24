@@ -20,6 +20,7 @@ enum Theme {
     static let claude = Color.orange
     static let codex = Color.blue
     static let gemini = Color.purple
+    static let opencode = Color.cyan
 }
 
 enum DataLoader {
@@ -43,6 +44,7 @@ struct MenuBarQuotaSourceCheck {
         try checkGeminiWeekJitter()
         try checkRenderable()
         try checkDensity()
+        try checkSlots()
         try checkLogosAndStyles()
         try checkTokenUsage()
 
@@ -128,7 +130,8 @@ struct MenuBarQuotaSourceCheck {
         try expect(order == ["claude5h", "claudeWeek", "claudeFable",
                              "codex5h", "codexWeek",
                              "antigravityGeminiWeek", "antigravityGemini5h", "antigravityClaudeGPTWeek",
-                             "antigravityClaudeGPT5h", "antigravityArgonWeek"],
+                             "antigravityClaudeGPT5h", "antigravityArgonWeek",
+                             "opencodeGo5h", "opencodeGoWeek", "opencodeGoMonth"],
                    "quota source order changed: \(order)")
 
         // 这两个 key 已经发布过，存的本来就是这两个窗口的开关。
@@ -148,7 +151,8 @@ struct MenuBarQuotaSourceCheck {
         try expect(labels == ["Claude 5h", "Claude 周", "Claude Fable",
                               "Codex 5h", "Codex 周",
                               "Antigravity Gemini 周", "Antigravity Gemini 5h", "Antigravity Claude/GPT 周",
-                              "Antigravity Claude/GPT 5h", "Antigravity Gemini 4 Argon 周"],
+                              "Antigravity Claude/GPT 5h", "Antigravity Gemini 4 Argon 周",
+                              "OpenCode Go 5h", "OpenCode Go 周", "OpenCode Go 月"],
                    "window labels changed: \(labels)")
 
         let defaultOn = MenuBarQuotaSource.allCases.filter(\.defaultEnabled).map(\.rawValue)
@@ -157,7 +161,8 @@ struct MenuBarQuotaSourceCheck {
 
         let logos = MenuBarQuotaSource.allCases.map(\.logo)
         try expect(logos == [.claude, .claude, .claude, .openAI, .openAI,
-                             .gemini, .gemini, .gemini, .gemini, .gemini], "provider logo mapping")
+                             .gemini, .gemini, .gemini, .gemini, .gemini,
+                             .opencode, .opencode, .opencode], "provider logo mapping")
     }
 
     private static func checkDefaults() throws {
@@ -206,11 +211,11 @@ struct MenuBarQuotaSourceCheck {
 
         let usage = try decodeFixture(fixtureJSON)
         let used = MenuBarQuotaSource.allCases.map { $0.reading(in: usage).value }
-        try expect(used == [20, 40, 10, 88, 35, 17, 19, 23, 29, 31], "reading mapped to the wrong field: \(used)")
+        try expect(used == [20, 40, 10, 88, 35, 17, 19, 23, 29, 31, 15, 28, 12], "reading mapped to the wrong field: \(used)")
 
         // 模型里存已用百分比，状态栏显示剩余，别把 100-x 丢了。
         let metrics = MenuBarQuotaSource.metrics(in: usage)
-        try expect(metrics.map(\.value) == ["80", "60", "90", "12", "65", "83", "81", "77", "71", "69"],
+        try expect(metrics.map(\.value) == ["80", "60", "90", "12", "65", "83", "81", "77", "71", "69", "85", "72", "88"],
                    "remaining conversion or order wrong: \(metrics.map(\.value))")
 
         // 账号没有这个窗口 → 整项不出现。
@@ -220,7 +225,8 @@ struct MenuBarQuotaSourceCheck {
                     == ["Claude 5h", "Claude 周", "Codex 5h", "Codex 周",
                         "Antigravity Gemini 周",
                         "Antigravity Gemini 5h", "Antigravity Claude/GPT 周",
-                        "Antigravity Claude/GPT 5h", "Antigravity Gemini 4 Argon 周"],
+                        "Antigravity Claude/GPT 5h", "Antigravity Gemini 4 Argon 周",
+                        "OpenCode Go 5h", "OpenCode Go 周", "OpenCode Go 月"],
                    "a nil window must drop out entirely")
 
         // 数据过期 → 照常显示上次读到的数（标记 stale，状态栏变淡），不再整项消失。
@@ -353,11 +359,12 @@ struct MenuBarQuotaSourceCheck {
             MenuBarMetric(kind: .quota(.claude5h), value: "80", remaining: 80),
             MenuBarMetric(kind: .quota(.claudeWeek), value: "60", remaining: 60),
             MenuBarMetric(kind: .quota(.codex5h), value: "12", remaining: 12),
+            MenuBarMetric(kind: .quota(.opencodeGo5h), value: "85", remaining: 85),
         ]
 
         let full = MenuBarTitleRenderer.metricsForDisplay(metrics, density: .full)
-        try expect(full.map(\.value) == ["80", "60"],
-                   "full density must stay capped at the first two: \(full.map(\.value))")
+        try expect(full.map(\.value) == ["80", "60", "12"],
+                   "full density must cap at three slots: \(full.map(\.value))")
 
         let lowest = MenuBarTitleRenderer.metricsForDisplay(metrics, density: .lowest)
         try expect(lowest.map(\.value) == ["12"], "lowest must pick the smallest remaining")
@@ -371,6 +378,38 @@ struct MenuBarQuotaSourceCheck {
         let freshFirst = MenuBarTitleRenderer.metricsForDisplay(withStale, density: .lowest)
         try expect(freshFirst.map(\.value) == ["60"],
                    "lowest prefers fresh readings over a stale one: \(freshFirst.map(\.value))")
+    }
+
+    private static func checkSlots() throws {
+        let ud = UserDefaults.standard
+        let allKeys = MenuBarQuotaSource.allCases.map(\.defaultsKey) + MenuBarQuotaSlots.keys
+        defer { allKeys.forEach { ud.removeObject(forKey: $0) } }
+        allKeys.forEach { ud.removeObject(forKey: $0) }
+
+        // 未配置槽位时，默认沿用 claude5h + codexWeek + nil
+        try expect(MenuBarQuotaSlots.resolved(defaults: ud) == [.claude5h, .codexWeek, nil],
+                   "legacy defaults should seed slots 1 and 2")
+
+        // 支持自定义 3 个槽位顺序（含 OpenCode Go）
+        MenuBarQuotaSlots.setSlot(0, to: .opencodeGo5h, defaults: ud)
+        MenuBarQuotaSlots.setSlot(1, to: .antigravityGemini5h, defaults: ud)
+        MenuBarQuotaSlots.setSlot(2, to: .codexWeek, defaults: ud)
+        let usage = try decodeFixture(fixtureJSON)
+        let ordered = MenuBarQuotaSource.metrics(in: usage)
+        try expect(ordered.map(\.kind.displayName) == ["OpenCode Go 5h", "Antigravity Gemini 5h", "Codex 周"],
+                   "slot ordering must be preserved: \(ordered.map(\.kind.displayName))")
+        try expect(ordered.map(\.value) == ["85", "81", "65"],
+                   "3-slot values wrong: \(ordered.map(\.value))")
+
+        // 同一项选到新槽位时自动去重
+        MenuBarQuotaSlots.setSlot(0, to: .codexWeek, defaults: ud)
+        try expect(MenuBarQuotaSlots.resolved(defaults: ud) == [.codexWeek, .antigravityGemini5h, nil],
+                   "moving an existing source to another slot must deduplicate")
+
+        // 全设为空时返回空列表
+        MenuBarQuotaSlots.save([nil, nil, nil], defaults: ud)
+        try expect(MenuBarQuotaSlots.selectedSources(defaults: ud).isEmpty,
+                   "clearing all three slots must disable quota metrics")
     }
 
     private static func checkLogosAndStyles() throws {
@@ -495,6 +534,15 @@ struct MenuBarQuotaSourceCheck {
           "last_week": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
           "month": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []},
           "year": {"hit": 0, "in": 0, "out": 0, "cr": 0, "cw": 0, "reason": 0, "cost": 0, "sessions": 0, "models": []}
+        },
+        "quota": {
+          "available": true,
+          "plan": "Go",
+          "windows": [
+            {"id": "opencode-go-5h", "title": "Go 5h", "used_pct": 15, "usage_known": true},
+            {"id": "opencode-go-weekly", "title": "Go 周", "used_pct": 28, "usage_known": true},
+            {"id": "opencode-go-monthly", "title": "Go 月", "used_pct": 12, "usage_known": true}
+          ]
         }
       },
       "kimicode": {

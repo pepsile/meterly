@@ -76,6 +76,50 @@ class ZCodeTests(unittest.TestCase):
         self.assertEqual(wrapped["total_tokens"], 120)
         self.assertEqual(sum(wrapped["hours"]), 120)
 
+    def test_zcode_cache_v2_refreshes_to_v3_with_includes_wait(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            now_ms = int(datetime.now().astimezone().timestamp() * 1000)
+            zcode_db = root / "zcode.sqlite"
+            connection = sqlite3.connect(zcode_db)
+            connection.execute("""
+                CREATE TABLE model_usage (
+                    id TEXT PRIMARY KEY, session_id TEXT, model_id TEXT,
+                    input_tokens INTEGER, output_tokens INTEGER, reasoning_tokens INTEGER,
+                    cache_creation_input_tokens INTEGER, cache_read_input_tokens INTEGER,
+                    started_at INTEGER, completed_at INTEGER
+                )
+            """)
+            connection.execute(
+                "INSERT INTO model_usage VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ("req-wait", "z-session", "GLM-5.2", 100, 400, 100, 0, 0, now_ms - 4000, now_ms),
+            )
+            connection.commit()
+            connection.close()
+
+            cache_key = "db:" + str(zcode_db.resolve())
+            cache = {
+                "v": USAGE._SCAN_CACHE_VERSION,
+                "zcode": {
+                    cache_key: {
+                        "sig": USAGE._sqlite_signature(str(zcode_db)),
+                        "days": {},
+                        "version": 2,
+                    },
+                },
+            }
+            old_zcode = USAGE.ZCODE_DB
+            USAGE.ZCODE_DB = str(zcode_db)
+            try:
+                result = USAGE.scan_zcode(USAGE.range_bounds(), cache)
+            finally:
+                USAGE.ZCODE_DB = old_zcode
+
+            self.assertEqual(cache["zcode"][cache_key]["version"], 3)
+            perf = USAGE._perf_summary(result["ranges"]["all"]["perf"])
+            self.assertEqual(perf["tps"], 100.0)
+            self.assertEqual(perf["en"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

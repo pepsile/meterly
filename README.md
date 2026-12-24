@@ -36,13 +36,13 @@ Meterly is a native macOS menu bar app that tracks token usage, response latency
 | **ZCode** | Tokens (input / output / cache / reasoning), cost, models |
 | **Pi Coding Agent CLI** | Tokens, cost, cache hit rate, models, projects |
 | **DeepSeek Harness** | Tokens (input / output / cache / reasoning), cost, models, projects |
-| **OpenCode** | Tokens, cost, cache hit rate, models |
+| **OpenCode** | Tokens, cost, cache hit rate, models, Go quota |
 
 ## Features
 
 - **Main Panel**: Two-column tool cards by default (switchable to single-column in **Settings → Tool cards**). The header summary shows total tokens, median TTFT, and average output speed across active tools. Each card breaks down per-model TTFT, speed, tokens, and estimated cost—click any model row to inspect input, output, cache read/write, reasoning tokens, and per-token pricing alongside quota bars.
 - **Time Ranges**: Today, Yesterday, This Week, Last Week, This Month, and This Year.
-- **Menu Bar**: Displays tool icons (monochrome or color) next to quota percentages with three density levels. Combined mode lets you pick any mix of quota, today's tokens, today's cost, and output speed.
+- **Menu Bar**: Displays tool icons (monochrome or color) next to up to 3 customizable quota slots (or token usage) with three density levels. Combined mode lets you pick any mix of quota, today's tokens, today's cost, and output speed.
 - **Cost Estimation**: Estimates API-equivalent spend (not subscription fees), checks model pricing daily, and supports local overrides via `pricing_overrides.json` (see [Automatic Pricing](docs/automatic-pricing.md)).
 - **Details**: Built-in views inside the main panel for **Summary**, **By model**, **Insights**, **Quota history**, and **Review** (cumulative stats and badge wall).
 - **Settings & Languages**: Organized into **General**, **Tool cards**, **Menu Bar**, and **Multi-device sync**. Supports **System / Light / Dark** appearance and live switching between **English, 中文, Français, 日本語, and 한국어** (**Settings → General → Language**).

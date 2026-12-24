@@ -251,6 +251,7 @@ class DurationFieldPerfTests(unittest.TestCase):
             days = USAGE._scan_zcode_database(str(db))
         perf = USAGE._perf_summary(next(iter(days.values()))["perf"])
         self.assertEqual(perf["tps"], 100.0, "输出 400（已含推理）/ 4 秒")
+        self.assertEqual(perf["en"], 1, "started_at 到 completed_at 含首字等待")
 
 
 class DeepSeekHarnessPerfTests(unittest.TestCase):

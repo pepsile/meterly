@@ -41,17 +41,9 @@ struct SettingsView: View {
     @State private var quotaDenied = false
     @State private var quotaDraft = ""
     @AppStorage("claudeCLIQuotaEnabled") private var claudeCLIQuotaEnabled = false
-    // Preserve the existing default sources so upgrading does not change the status item.
-    @AppStorage(MenuBarQuotaSource.claude5h.defaultsKey) private var menuBarQuotaClaude5h = true
-    @AppStorage(MenuBarQuotaSource.claudeWeek.defaultsKey) private var menuBarQuotaClaudeWeek = false
-    @AppStorage(MenuBarQuotaSource.claudeFable.defaultsKey) private var menuBarQuotaClaudeFable = false
-    @AppStorage(MenuBarQuotaSource.codex5h.defaultsKey) private var menuBarQuotaCodex5h = false
-    @AppStorage(MenuBarQuotaSource.codexWeek.defaultsKey) private var menuBarQuotaCodexWeek = true
-    @AppStorage(MenuBarQuotaSource.antigravityGeminiWeek.defaultsKey) private var menuBarQuotaAntigravityGeminiWeek = false
-    @AppStorage(MenuBarQuotaSource.antigravityGemini5h.defaultsKey) private var menuBarQuotaAntigravityGemini5h = false
-    @AppStorage(MenuBarQuotaSource.antigravityClaudeGPTWeek.defaultsKey) private var menuBarQuotaAntigravityClaudeGPTWeek = false
-    @AppStorage(MenuBarQuotaSource.antigravityClaudeGPT5h.defaultsKey) private var menuBarQuotaAntigravityClaudeGPT5h = false
-    @AppStorage(MenuBarQuotaSource.antigravityArgonWeek.defaultsKey) private var menuBarQuotaAntigravityArgonWeek = false
+    @AppStorage(MenuBarQuotaSlots.keys[0]) private var menuBarQuotaSlot1 = ""
+    @AppStorage(MenuBarQuotaSlots.keys[1]) private var menuBarQuotaSlot2 = ""
+    @AppStorage(MenuBarQuotaSlots.keys[2]) private var menuBarQuotaSlot3 = ""
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var loginItem = (Shot.isOffline || Shot.isPanelPreview) ? Shot.offlineLoginItem : LoginItemManager.shared
     @State private var priceUpdating = false
@@ -334,23 +326,23 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Text(L("双用量按顺序显示前两项，单用量显示用量最大的工具。鼠标悬停可看工具、范围和精确 Token 数；全部关闭时只留图标。"))
+                Text(L("多用量按顺序最多显示 3 项，单用量显示用量最大的工具。鼠标悬停可看工具、范围和精确 Token 数；全部关闭时只留图标。"))
                 Text(L("今日沿用卡片的统计范围。本周期按实际额度重置时间统计：Claude、Codex 为周周期，Antigravity 按各账号窗口。没有匹配的周期记录时显示「—」。"))
                 if menuBarTokenAntigravity {
                     Text(L("Gemini / Antigravity 的今日用量包含 Gemini CLI；本周期为 Antigravity 各周额度池的本机用量合计。"))
                 }
-            } else if !combined || menuBarCombination & MenuBarCombination.quota.rawValue != 0 {
-                VStack(alignment: .leading, spacing: 8) {
-                    groupTitle(L("额度来源"), note: combined ? L("单额度显示剩余最少的一项。") : menuBarQuotaHint)
-                    quotaGroup("Claude", tint: Theme.claude, sources: [.claude5h, .claudeWeek, .claudeFable])
-                    quotaGroup("Codex", tint: Theme.codex, sources: [.codex5h, .codexWeek])
-                    quotaGroup("Antigravity", tint: Theme.gemini, sources: [
-                        .antigravityGemini5h, .antigravityClaudeGPT5h, .antigravityGeminiWeek,
-                        .antigravityClaudeGPTWeek, .antigravityArgonWeek
-                    ])
+            } else if (!combined && (MenuBarDensity(rawValue: menuBarDensity) ?? .full) != .icon)
+                        || (combined && menuBarCombination & MenuBarCombination.quota.rawValue != 0) {
+                let density = MenuBarDensity(rawValue: menuBarDensity) ?? .full
+                let note = (combined || density == .lowest) ? L("自动显示剩余最少的一项") : L("按顺序最多显示 3 项")
+                formGroup(L("展示槽位"), note: note) {
+                    ForEach(0..<MenuBarQuotaSlots.count, id: \.self) { index in
+                        if index > 0 { rule }
+                        quotaSlotRow(index: index)
+                    }
                 }
                 if !combined {
-                    Text(L("双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。"))
+                    Text(L("悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。"))
                 }
             }
         }
@@ -358,47 +350,53 @@ struct SettingsView: View {
         .foregroundStyle(palette.secondary)
         .onChange(of: menuBarStyle) { _ in refreshMenuBar() }
         .onChange(of: menuBarDensity) { _ in refreshMenuBar() }
-        .onChange(of: menuBarQuotaDigest) { _ in refreshMenuBar() }
+        .onChange(of: menuBarQuotaSlotDigest) { _ in refreshMenuBar() }
         .onChange(of: menuBarCombination) { _ in refreshMenuBar() }
         .onChange(of: menuBarContent) { _ in refreshMenuBar() }
         .onChange(of: menuBarTokenPeriod) { _ in refreshMenuBar() }
         .onChange(of: menuBarTokenDigest) { _ in refreshMenuBar() }
     }
 
-    private func quotaGroup(_ name: String, tint: Color, sources: [MenuBarQuotaSource]) -> some View {
-        VStack(spacing: 0) {
-            HStack {
-                Circle().fill(tint).frame(width: 6, height: 6)
-                Text(name).fontWeight(.semibold)
-                Spacer()
+    private func quotaSlotRow(index: Int) -> some View {
+        let slots = MenuBarQuotaSlots.resolved()
+        let current = index < slots.count ? slots[index] : nil
+        let caption: String? = current.flatMap { source in
+            guard let usage = store.usage else { return nil }
+            let reading = source.reading(in: usage)
+            guard let used = reading.value else {
+                if store.claudeQuotaSource == .t3Code && (source == .claude5h || source == .claudeWeek) {
+                    return "—"
+                }
+                return L("暂无读数")
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(palette.sunken)
-            ForEach(sources) { source in
-                rule
-                formRow(source.label) {
-                    if let usage = store.usage {
-                        let reading = source.reading(in: usage)
-                        if let used = reading.value {
-                            let reset = SubscriptionQuotaPresentation.hasResetSinceReading(
-                                stale: reading.stale == true, reset: source.reset(in: usage))
-                            Text(reset ? "—" : L("剩 %@%%", SubscriptionQuotaPresentation.number(100 - used, key: source.antigravityWindowID ?? source.id, reset: source.reset(in: usage))))
-                                .font(.system(size: Theme.fontSize(11)))
-                                .foregroundStyle(palette.tertiary)
-                        } else if store.claudeQuotaSource == .t3Code &&
-                                  (source == .claude5h || source == .claudeWeek) {
-                            Text("—")
-                                .font(.system(size: Theme.fontSize(11)))
-                                .foregroundStyle(palette.tertiary)
-                        }
-                    }
-                    toggle(source.label, menuBarQuotaBinding(source))
+            let reset = SubscriptionQuotaPresentation.hasResetSinceReading(
+                stale: reading.stale == true, reset: source.reset(in: usage))
+            return reset ? L("已重置") : L("剩 %@%%", SubscriptionQuotaPresentation.number(100 - used, key: source.antigravityWindowID ?? source.id, reset: source.reset(in: usage)))
+        }
+        return formRow(L("槽位 %@", index + 1), caption: caption, marker: current?.themeColor) {
+            Picker(L("槽位 %@", index + 1), selection: Binding(
+                get: { current?.rawValue ?? "" },
+                set: { raw in
+                    MenuBarQuotaSlots.setSlot(index, to: MenuBarQuotaSource(rawValue: raw))
+                    syncSlotStorage()
+                }
+            )) {
+                Text(L("不显示")).tag("")
+                Divider()
+                ForEach(MenuBarQuotaSource.allCases) { source in
+                    Text(source.label).tag(source.rawValue)
                 }
             }
+            .labelsHidden()
+            .frame(width: 215)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 11))
-        .modifier(InsetSurface(radius: 11))
+    }
+
+    private func syncSlotStorage() {
+        let slots = MenuBarQuotaSlots.resolved()
+        menuBarQuotaSlot1 = slots[0]?.rawValue ?? ""
+        menuBarQuotaSlot2 = slots[1]?.rawValue ?? ""
+        menuBarQuotaSlot3 = slots[2]?.rawValue ?? ""
     }
 
     private func menuBarArtwork(_ style: MenuBarStyle) -> some View {
@@ -769,46 +767,8 @@ struct SettingsView: View {
         Bundle.main.object(forInfoDictionaryKey: "TokeiBuildDate") as? String ?? L("未打包")
     }
 
-    private func menuBarQuotaBinding(_ source: MenuBarQuotaSource) -> Binding<Bool> {
-        switch source {
-        case .claude5h: return $menuBarQuotaClaude5h
-        case .claudeWeek: return $menuBarQuotaClaudeWeek
-        case .claudeFable: return $menuBarQuotaClaudeFable
-        case .codex5h: return $menuBarQuotaCodex5h
-        case .codexWeek: return $menuBarQuotaCodexWeek
-        case .antigravityGeminiWeek: return $menuBarQuotaAntigravityGeminiWeek
-        case .antigravityGemini5h: return $menuBarQuotaAntigravityGemini5h
-        case .antigravityClaudeGPTWeek: return $menuBarQuotaAntigravityClaudeGPTWeek
-        case .antigravityClaudeGPT5h: return $menuBarQuotaAntigravityClaudeGPT5h
-        case .antigravityArgonWeek: return $menuBarQuotaAntigravityArgonWeek
-        }
-    }
-
-    /// The source hint reflects renderable quota windows so it matches the status item.
-    private var menuBarQuotaSelectedSources: [MenuBarQuotaSource] {
-        MenuBarQuotaSource.allCases.filter {
-            guard menuBarQuotaBinding($0).wrappedValue else { return false }
-            guard let usage = store.usage else { return true }
-            return $0.isRenderable(in: usage)
-        }
-    }
-
-    /// A single change observer refreshes the status item for every source toggle.
-    private var menuBarQuotaDigest: String {
-        MenuBarQuotaSource.allCases
-            .map { menuBarQuotaBinding($0).wrappedValue ? "1" : "0" }
-            .joined()
-    }
-
-    private var menuBarQuotaHint: String {
-        let selected = menuBarQuotaSelectedSources
-        if selected.isEmpty { return L("全部关闭，状态栏只留图标。") }
-        let shown = selected.prefix(2).map(\.label).joined(separator: " · ")
-        if selected.count > 2 {
-            let hidden = selected.dropFirst(2).map(\.label).joined(separator: "、")
-            return L("双额度显示：%@；%@ 放不下。", shown, hidden)
-        }
-        return L("双额度显示：%@。", shown)
+    private var menuBarQuotaSlotDigest: String {
+        [menuBarQuotaSlot1, menuBarQuotaSlot2, menuBarQuotaSlot3].joined(separator: "|")
     }
 
     private func menuBarTokenBinding(_ source: MenuBarTokenSource) -> Binding<Bool> {

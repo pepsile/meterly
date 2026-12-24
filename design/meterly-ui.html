@@ -3491,7 +3491,6 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
               </svg>
               <span>刷新</span>
             </button>
-            <button class="foot-btn pressable" id="btnDashFooter">明细</button>
           </div>
         </div>
       </div>
@@ -4378,13 +4377,7 @@ const state = {
   mbTokenPeriod: 'today',// today | cycle
   mbStyle: 'system',     // system | color
   mbDensity: 'full',     // full | lowest | icon
-  mbQuotaEnabled: {
-    claude5h: false, claudeWeek: true, claudeFable: false,
-    codex5h: false, codexWeek: true,
-    antigravityGemini5h: false, antigravityClaudeGPT5h: false,
-    antigravityClaudeGPTWeek: false, antigravityGeminiWeek: false,
-    antigravityArgonWeek: false
-  },
+  mbQuotaSlots: ['claudeWeek', 'codexWeek', ''],
   mbShowcasePreset: 'dual-white',
 
   // General & Sync settings
@@ -4517,7 +4510,10 @@ function showWinToast(text) {
 // Menu Bar Rendering
 // =========================================================
 function getSelectedQuotaSources() {
-  return QUOTA_SOURCES.filter(s => state.mbQuotaEnabled[s.id]);
+  const seen = new Set();
+  return state.mbQuotaSlots
+    .map(id => QUOTA_SOURCES.find(s => s.id === id))
+    .filter(s => s && !seen.has(s.id) && seen.add(s.id));
 }
 
 function renderMenuBarStripHTML({ style, density, content, items, keepAwake }) {
@@ -4528,7 +4524,7 @@ function renderMenuBarStripHTML({ style, density, content, items, keepAwake }) {
   }
   const visible = content === 'combined' ? items : density === 'lowest'
     ? [items.slice().sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999))[0]]
-    : items.slice(0, 2);
+    : items.slice(0, 3);
 
   const html = visible.map((item, i) => {
     const color = isColor ? item.color : 'currentColor';
@@ -4742,17 +4738,19 @@ function renderPopover() {
     return `<span style="width:${pct}%;background:${e.tool.color};border-radius:2px;" title="${e.tool.name}"></span>`;
   }).join('');
 
-  parts.push(`
-    <section class="rc rc-total" style="--c:var(--color-text-secondary);">
-      <header class="rc-head">
-        <span class="rc-name">${rangeLabel}合计</span>
-        <span class="rc-count tabular">${totalSessions}</span>
-        <span class="rc-tok tabular">${activeList.filter(e => e.range.tokens > 0).length} 个活跃工具 · 缓存命中 ${weightedHit}%</span>
-      </header>
-      ${heroHTML({ tokens: totalTok, ttft: avgTtft, tps: avgTps }, ['总 Token', '平均 TTFT', '平均速度'])}
-      <div class="pop-summary-bar">${barSegments}</div>
-    </section>
-  `);
+  if (activeList.length !== 1) {
+    parts.push(`
+      <section class="rc rc-total" style="--c:var(--color-text-secondary);">
+        <header class="rc-head">
+          <span class="rc-name">${rangeLabel}合计</span>
+          <span class="rc-count tabular">${totalSessions}</span>
+          <span class="rc-tok tabular">${activeList.filter(e => e.range.tokens > 0).length} 个活跃工具 · 缓存命中 ${weightedHit}%</span>
+        </header>
+        ${heroHTML({ tokens: totalTok, ttft: avgTtft, tps: avgTps }, ['总 Token', '平均 TTFT', '平均速度'])}
+        <div class="pop-summary-bar">${barSegments}</div>
+      </section>
+    `);
+  }
 
   // Active Tools Grouped Card
   if (activeList.length > 0) {
@@ -5140,8 +5138,6 @@ function renderDashSummary() {
   const top3Days = DAILY_SERIES.slice().sort((a, b) => b.total - a.total).slice(0, 3);
 
   pane.innerHTML = `
-    ${state.dashDevice === 'all' ? renderSummaryQuotaStripHTML() : ''}
-
     <div class="kpi-grid">
       <div class="kpi-card">
         <span class="kpi-label">估算总花费</span>
@@ -6088,11 +6084,9 @@ function renderSettingsMenuBar() {
   const selected = getSelectedQuotaSources();
   const groups = ['Claude', 'Codex', 'Antigravity'];
 
-  const summaryHint = selected.length === 0
-    ? '已全部关闭，状态栏仅显示应用图标'
-    : state.mbDensity === 'lowest'
-      ? `单额度模式：自动显示剩余最少的一项`
-      : `双额度顺序显示：${selected.slice(0, 2).map(s => s.short).join(' · ')}${selected.length > 2 ? `（其余 ${selected.length - 2} 项备用）` : ''}`;
+  const summaryHint = (state.mbContent === 'combined' || state.mbDensity === 'lowest')
+    ? '自动显示剩余最少的一项'
+    : '按顺序最多显示 3 项';
 
   el.innerHTML = `
     <div class="settings-mb-preview tabular">
@@ -6123,7 +6117,7 @@ function renderSettingsMenuBar() {
         <div class="form-row">
           <span class="form-label">信息密度</span>
           <div class="seg seg-sm" style="width:210px;">
-            <button class="seg-btn ${state.mbDensity === 'full' ? 'active' : ''}" data-mb-d="full">${state.mbContent === 'quota' ? '双额度' : '双用量'}</button>
+            <button class="seg-btn ${state.mbDensity === 'full' ? 'active' : ''}" data-mb-d="full">${state.mbContent === 'quota' ? '多额度' : '多用量'}</button>
             <button class="seg-btn ${state.mbDensity === 'lowest' ? 'active' : ''}" data-mb-d="lowest">${state.mbContent === 'quota' ? '单额度' : '单用量'}</button>
             <button class="seg-btn ${state.mbDensity === 'icon' ? 'active' : ''}" data-mb-d="icon">仅图标</button>
           </div>
@@ -6141,30 +6135,28 @@ function renderSettingsMenuBar() {
       </div>
     </div>
 
-    ${state.mbContent === 'quota' ? `
+    ${(state.mbContent === 'quota' && state.mbDensity !== 'icon') || (state.mbContent === 'combined' && state.combination[0]) ? `
       <div>
         <div class="form-group-title" style="display:flex;justify-content:space-between;">
-          <span>额度来源</span>
+          <span>展示槽位</span>
           <span style="font-weight:400;color:var(--color-text-tertiary);">${summaryHint}</span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          ${groups.map(g => {
-            const list = QUOTA_SOURCES.filter(s => s.group === g);
+        <div class="form-group">
+          ${[0, 1, 2].map(idx => {
+            const cur = QUOTA_SOURCES.find(s => s.id === state.mbQuotaSlots[idx]);
             return `
-              <div class="form-group">
-                <div style="padding:7px 14px 5px;font-size:11px;font-weight:600;color:var(--color-text-tertiary);background:var(--color-bg-sunken);border-bottom:0.5px solid var(--color-separator);display:flex;align-items:center;gap:6px;">
-                  <span style="color:${list[0].color};display:inline-flex;">${LOGOS[list[0].logo]}</span>
-                  <span>${g}</span>
-                </div>
-                ${list.map(s => `
-                  <div class="form-row" style="min-height:36px;padding:6px 14px;">
-                    <span class="form-label" style="font-size:12.5px;">${s.label}</span>
-                    <div style="display:flex;align-items:center;gap:12px;">
-                      <span class="tabular" style="font-size:11.5px;color:var(--color-text-tertiary);">${s.stale ? '已过期' : `剩 ${s.pct}%`}</span>
-                      ${switchHTML('mbq:' + s.id, state.mbQuotaEnabled[s.id])}
-                    </div>
+              <div class="form-row" style="min-height:40px;padding:7px 14px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  ${cur ? `<span style="width:6px;height:6px;border-radius:50%;background:${cur.color};"></span>` : ''}
+                  <div>
+                    <div class="form-label" style="font-size:12.5px;">槽位 ${idx + 1}</div>
+                    ${cur ? `<div class="form-caption tabular">${cur.stale ? '已过期' : `剩 ${cur.pct}%`}</div>` : ''}
                   </div>
-                `).join('')}
+                </div>
+                <select class="mac-input" style="width:210px;" data-mb-slot="${idx}">
+                  <option value="" ${!cur ? 'selected' : ''}>不显示</option>
+                  ${QUOTA_SOURCES.map(s => `<option value="${s.id}" ${cur && cur.id === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+                </select>
               </div>
             `;
           }).join('')}
@@ -6195,8 +6187,14 @@ function renderSettingsMenuBar() {
       state.combination[index] = !state.combination[index];
       renderSettingsMenuBar(); renderTopMenuBar(); return;
     }
-    const id = sw.dataset.sw.replace('mbq:', '');
-    state.mbQuotaEnabled[id] = !state.mbQuotaEnabled[id];
+  }));
+  el.querySelectorAll('[data-mb-slot]').forEach(sel => sel.addEventListener('change', () => {
+    const idx = Number(sel.dataset.mbSlot);
+    const val = sel.value;
+    if (val) {
+      state.mbQuotaSlots = state.mbQuotaSlots.map((v, i) => (i !== idx && v === val ? '' : v));
+    }
+    state.mbQuotaSlots[idx] = val;
     renderSettingsMenuBar(); renderTopMenuBar();
   }));
 }
@@ -6633,7 +6631,6 @@ function setPopPage(page) {
   renderPopPage();
 }
 document.getElementById('popOpenDash').addEventListener('click', () => setPopPage('detail'));
-document.getElementById('btnDashFooter').addEventListener('click', () => setPopPage('detail'));
 document.getElementById('popOpenSettings').addEventListener('click', () => setPopPage('settings'));
 document.querySelector('.pop-brand').addEventListener('click', (e) => {
   if (e.target.closest('.update-pill') || state.popPage === 'cards') return;

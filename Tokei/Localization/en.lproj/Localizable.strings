@@ -73,7 +73,6 @@
 "允许关屏" = "Allow display sleep";
 "元老" = "Veteran";
 "全部" = "All";
-"全部关闭，状态栏只留图标。" = "All off; status bar shows icon only.";
 "全量更新" = "Full update";
 "全量更新中…" = "Full update in progress…";
 "关闭防休眠" = "Turn caffeine off";
@@ -96,9 +95,6 @@
 "千亿先生" = "100B Club";
 "单额度" = "Single quota";
 "即将重置" = "Resetting soon";
-"双额度" = "Dual quota";
-"双额度显示：%@。" = "Dual quota: %@.";
-"双额度显示：%@；%@ 放不下。" = "Dual quota: %@; %@ does not fit.";
 "合成 (%@)" = "Synthetic (%@)";
 "合成" = "Synthetic";
 "合计  %@" = "Total  %@";
@@ -262,7 +258,6 @@
 "额度曲线来自本机定时快照；每日用量是当天剩余额度下降之和，回满不抵扣，当天有一头没采到的标「约」；模型标记来自同一分钟内本地会话 token 增量，仅表示相关活动，不等同于官方逐模型扣费归因。" = "Quota curves come from periodic local snapshots. Daily usage is the sum of drops in remaining quota that day (refills don't offset it); days not sampled at both ends are marked \"~\". Model markers come from local session token increases in the same minute and only indicate related activity, not official per-model billing.";
 "额度更新" = "Quota updated";
 "额度更新于 %@" = "Quota updated %@";
-"额度来源" = "Source";
 "额度比例未知" = "Quota share unknown";
 "额度窗口" = "Quota window";
 "Antigravity 额度来自本机定时快照；不同额度窗口分别记录，缺失或过期读数会跳过。历史从开始采集后逐步积累。" = "Antigravity quota is sampled on this device. Each quota window is recorded separately; missing or expired readings are skipped. History builds up as sampling continues.";
@@ -280,7 +275,6 @@
 "额度百分比" = "Quota percentage";
 "Token 用量" = "Token usage";
 "本周期" = "Current cycle";
-"双用量" = "Two tools";
 "单用量" = "One tool";
 "%@ 暂无用量统计" = "%@ usage unavailable";
 "%@ 约 %@ Token" = "%@ ≈ %@ tokens";
@@ -288,11 +282,9 @@
 "显示内容" = "Display content";
 "用量范围" = "Usage period";
 "用量来源" = "Usage sources";
-"双用量按顺序显示前两项，单用量显示用量最大的工具。鼠标悬停可看工具、范围和精确 Token 数；全部关闭时只留图标。" = "Two tools shows the first two selected sources; One tool shows the highest usage. Hover for the tool, period and exact token count. Turn all sources off to show only the icon.";
 "Gemini / Antigravity 的今日用量包含 Gemini CLI；本周期为 Antigravity 各周额度池的本机用量合计。" = "Today includes Gemini CLI usage. Current cycle sums local usage across Antigravity’s active weekly quota pools.";
 "Claude Code 登录已过期" = "Claude Code login expired";
 "不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Cycles under 7 days ended early: the quota refilled early or the plan changed, so their length and quota differ and can't be compared directly.";
-"双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Dual mode shows the first two windows in order. Single mode shows the lowest remaining quota. Hover to see the window name. Stale readings dim and reset windows show “—”.";
 "白色" = "White";
 "今日沿用卡片的统计范围。本周期按实际额度重置时间统计：Claude、Codex 为周周期，Antigravity 按各账号窗口。没有匹配的周期记录时显示「—」。" = "Today follows the cards. Current cycle uses each quota reset: weekly for Claude and Codex, and per window for Antigravity. Missing cycles show “—”.";
 
@@ -361,7 +353,6 @@
 "重试" = "Retry";
 
 /* Detail and settings windows */
-"Argon 周" = "Argon week";
 "Desktop 缓存不可用时使用本地 CLI 登录态查询" = "Uses the local CLI login when the Desktop cache is unavailable";
 "Token 总量" = "Total tokens";
 "上次检查 %@ · 耗时 %@" = "Last checked %@ · took %@";
@@ -607,7 +598,6 @@
 "剩余额度已降至 %@%% 或以下" = "Remaining quota is now %@%% or less";
 "剩余额度显示一位小数" = "Show remaining quota to one decimal place";
 "单项" = "Single";
-"单额度显示剩余最少的一项。" = "Single quota shows the lowest remaining quota.";
 "同比" = "Year over year";
 "周报" = "Weekly";
 "在 T3 中用此 Claude 实例完成一轮对话" = "Send a message and get a reply from this Claude instance in T3";
@@ -696,3 +686,13 @@
 "预计满额 %@ Token" = "Est. capacity %@ tokens";
 "即将用尽" = "Almost exhausted";
 "匀速参考按本周期已过时间计算。" = "The even pace marker follows the elapsed share of this cycle.";
+"不显示" = "Off";
+"多用量" = "Multi-usage";
+"多用量按顺序最多显示 3 项，单用量显示用量最大的工具。鼠标悬停可看工具、范围和精确 Token 数；全部关闭时只留图标。" = "Multi-usage shows up to 3 items in order; single usage shows the highest tool. Hover for tool, range, and exact tokens; turning all off leaves only the icon.";
+"多额度" = "Multi-quota";
+"展示槽位" = "Display Slots";
+"悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Hover the icon to see quota windows; stale readings dim, and reset windows show \"—\".";
+"按顺序最多显示 3 项" = "Up to 3 items in order";
+"月" = "Month";
+"槽位 %@" = "Slot %@";
+"自动显示剩余最少的一项" = "Automatically shows the lowest remaining";

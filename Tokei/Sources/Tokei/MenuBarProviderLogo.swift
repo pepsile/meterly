@@ -1,13 +1,14 @@
 import AppKit
 
 enum MenuBarProviderLogo {
-    case claude, openAI, gemini
+    case claude, openAI, gemini, opencode
 
     var path: CGPath {
         switch self {
         case .claude: return Self.claudePath
         case .openAI: return Self.openAIPath
         case .gemini: return Self.geminiPath
+        case .opencode: return Self.opencodePath
         }
     }
 
@@ -21,6 +22,7 @@ enum MenuBarProviderLogo {
             }
             return NSColor(srgbRed: 65 / 255, green: 41 / 255, blue: 145 / 255, alpha: 1)
         case .gemini: return NSColor(srgbRed: 142 / 255, green: 117 / 255, blue: 178 / 255, alpha: 1)
+        case .opencode: return NSColor(srgbRed: 86 / 255, green: 180 / 255, blue: 233 / 255, alpha: 1)
         }
     }
 
@@ -418,6 +420,30 @@ enum MenuBarProviderLogo {
         path.addQuadCurve(to: .init(x: 4.6800, y: 12.9600), control: .init(x: 2.4900, y: 12.0000))
         path.addQuadCurve(to: .init(x: 8.4900, y: 15.5100), control: .init(x: 6.8700, y: 13.8900))
         path.addQuadCurve(to: .init(x: 11.0400, y: 19.3200), control: .init(x: 10.1100, y: 17.1300))
+        path.closeSubpath()
+        return path
+    }()
+
+    // OpenCode geometric nested-square mark (24×24 viewBox, opposing windings for non-zero fill).
+    private static let opencodePath: CGPath = {
+        let path = CGMutablePath()
+        // Outer square (CW)
+        path.move(to: .init(x: 3, y: 2))
+        path.addLine(to: .init(x: 21, y: 2))
+        path.addLine(to: .init(x: 21, y: 22))
+        path.addLine(to: .init(x: 3, y: 22))
+        path.closeSubpath()
+        // Inner cutout (CCW)
+        path.move(to: .init(x: 7, y: 6))
+        path.addLine(to: .init(x: 7, y: 18))
+        path.addLine(to: .init(x: 17, y: 18))
+        path.addLine(to: .init(x: 17, y: 6))
+        path.closeSubpath()
+        // Center square (CW)
+        path.move(to: .init(x: 10, y: 11))
+        path.addLine(to: .init(x: 14, y: 11))
+        path.addLine(to: .init(x: 14, y: 15))
+        path.addLine(to: .init(x: 10, y: 15))
         path.closeSubpath()
         return path
     }()

@@ -289,8 +289,7 @@ struct DashboardView: View {
         let streak = Set(daily.filter { $0.tokens > 0 }.map(\.date))
         let activity = activityCaption(streak)
         return VStack(alignment: .leading, spacing: 12) {
-            if let usage = scopedUsage {
-                if scope.showsAccountQuotas { quotaStrip(usage) }
+            if scopedUsage != nil {
                 EqualHeightGrid(columns: 4, hSpacing: 8) {
                     statTile(L("估算总花费"), nativeMoney(total.cost, total.cost_cny))
                     statTile(L("Token 总量"), Fmt.human(total.tokens),
@@ -337,97 +336,6 @@ struct DashboardView: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .modifier(InsetSurface())
-    }
-
-    @ViewBuilder
-    private func quotaStrip(_ usage: Usage) -> some View {
-        let claude: [MenuBarQuotaSource] = [.claude5h, .claudeWeek, .claudeFable]
-        let codex: [MenuBarQuotaSource] = [.codex5h, .codexWeek]
-        let antigravity: [MenuBarQuotaSource] = [.antigravityGemini5h, .antigravityClaudeGPT5h,
-                                               .antigravityClaudeGPTWeek, .antigravityGeminiWeek, .antigravityArgonWeek]
-        let showFirst = (claude + codex).contains { $0.reading(in: usage).value != nil }
-            || usage.codex.reserveQuota?.usedPercent != nil || store.claudeQuotaSource == .t3Code
-        let showAntigravity = antigravity.contains { $0.reading(in: usage).value != nil }
-        if showFirst || showAntigravity {
-            VStack(alignment: .leading, spacing: 8) {
-                if showFirst {
-                    HStack(alignment: .top, spacing: 10) {
-                        quotaGroup(.claude, sources: claude, usage: usage)
-                        quotaGroup(.codex, sources: codex, usage: usage, reserve: usage.codex.reserveQuota)
-                    }
-                }
-                if showFirst && showAntigravity {
-                    Rectangle().fill(palette.rule).frame(height: 0.5)
-                }
-                if showAntigravity {
-                    quotaGroup(.antigravity, sources: antigravity, usage: usage)
-                }
-            }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 10)
-            .modifier(InsetSurface())
-        }
-    }
-
-    @ViewBuilder
-    private func quotaGroup(
-        _ tool: QuotaHistoryTool, sources: [MenuBarQuotaSource], usage: Usage, reserve: CodexReserveQuota? = nil
-    ) -> some View {
-        let active = sources.filter { $0.reading(in: usage).value != nil }
-        let waiting = tool == .claude && store.claudeQuotaSource == .t3Code && active.isEmpty
-        if !active.isEmpty || reserve?.usedPercent != nil || waiting {
-            HStack(spacing: 10) {
-                Button {
-                    quotaTool = tool
-                    pane = .quota
-                } label: {
-                    HStack(spacing: 4) {
-                        Circle().fill(sources.first?.themeColor ?? palette.accent).frame(width: 6, height: 6)
-                        Text(tool.rawValue)
-                    }
-                    .font(.system(size: Theme.fontSize(11), weight: .semibold))
-                    .fixedSize()
-                }
-                .buttonStyle(.plain)
-                if waiting {
-                    Text(store.t3ClaudeStatus)
-                        .font(.system(size: Theme.fontSize(10)))
-                        .foregroundStyle(palette.secondary)
-                }
-                ForEach(active) { source in
-                    let reading = source.reading(in: usage)
-                    if let used = reading.value {
-                        quotaCell(source.shortLabel, key: source.antigravityWindowID ?? source.id, used: used, stale: reading.stale == true,
-                                  reset: source.reset(in: usage), tint: source.themeColor)
-                            .help(source.label)
-                    }
-                }
-                if let reserve, let used = reserve.usedPercent {
-                    quotaCell("Reserve", key: "reserve", used: used, stale: reserve.stale == true,
-                              reset: reserve.resetsAt, tint: Theme.codex)
-                        .help("Luna Reserve")
-                }
-            }
-        }
-    }
-
-    private func quotaCell(_ label: String, key: String, used: Double, stale: Bool, reset: Int?, tint: Color) -> some View {
-        let didReset = SubscriptionQuotaPresentation.hasResetSinceReading(stale: stale, reset: reset)
-        let remaining = max(0, min(100, 100 - used))
-        let fill: Color = stale ? palette.tertiary : remaining <= 15 ? .red : tint
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 3) {
-                Text(label).foregroundStyle(palette.secondary).lineLimit(1)
-                Spacer(minLength: 0)
-                Text(didReset ? "—" : SubscriptionQuotaPresentation.number(remaining, key: key, reset: reset, decimal: quotaDecimal) + "%").fontWeight(.semibold).fixedSize()
-            }
-            .font(.system(size: Theme.fontSize(10)))
-            meter(didReset ? 0 : remaining / 100, tint: fill)
-            Text(didReset ? L("已重置") : reset.map(Fmt.reset) ?? "—")
-                .font(.system(size: Theme.fontSize(9.5)))
-                .lineLimit(1)
-                .foregroundStyle(palette.tertiary)
-        }
     }
 
     private func meter(_ fraction: Double, tint: Color) -> some View {
@@ -778,7 +686,7 @@ struct DashboardView: View {
                   claude: lhs.claude + rhs.claude,
                   codex: lhs.codex + rhs.codex,
                   codex_reserve: (lhs.codex_reserve ?? 0) + (rhs.codex_reserve ?? 0),
-                  gemini: lhs.gemini.flatMap { left in rhs.gemini.map { left + $0 } },
+                  gemini: (lhs.gemini != nil || rhs.gemini != nil) ? (lhs.gemini ?? 0) + (rhs.gemini ?? 0) : nil,
                   pi: lhs.pi + rhs.pi,
                   deepseek_harness: (lhs.deepseek_harness ?? 0) + (rhs.deepseek_harness ?? 0),
                   cny_by_tool: (lhs.cny_by_tool ?? [:]).merging(rhs.cny_by_tool ?? [:], uniquingKeysWith: +),
@@ -911,19 +819,4 @@ struct DashboardView: View {
         m.in + m.out + m.cr + m.cw + (reasonIncludedInOutput ? 0 : m.reason)
     }
 
-}
-
-private extension MenuBarQuotaSource {
-    var shortLabel: String {
-        switch self {
-        case .claude5h, .codex5h: "5h"
-        case .claudeWeek, .codexWeek: L("周")
-        case .claudeFable: "Fable"
-        case .antigravityGeminiWeek: L("Gemini 周")
-        case .antigravityGemini5h: "Gemini 5h"
-        case .antigravityClaudeGPTWeek: L("Claude/GPT 周")
-        case .antigravityClaudeGPT5h: "Claude/GPT 5h"
-        case .antigravityArgonWeek: L("Argon 周")
-        }
-    }
 }

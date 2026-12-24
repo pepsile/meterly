@@ -7,22 +7,91 @@ private enum TestFailure: Error {
 
 private final class FakeLoginItemService: LoginItemServicing {
     let diagnosticName = "fake"
-    var status: SMAppService.Status
-    var registerCount = 0
-    var unregisterCount = 0
+    private let lock = NSLock()
+    private var _status: SMAppService.Status
+    private var _registerCount = 0
+    private var _unregisterCount = 0
+    private var _statusCallsOnMainThread = 0
+    private var _statusCallsOffMainThread = 0
+    private var _registerCallsOffMainThread = 0
+    private var _unregisterCallsOffMainThread = 0
+
+    var status: SMAppService.Status {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if Thread.isMainThread {
+                _statusCallsOnMainThread += 1
+            } else {
+                _statusCallsOffMainThread += 1
+            }
+            return _status
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _status = newValue
+        }
+    }
+
+    var registerCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _registerCount
+    }
+
+    var unregisterCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _unregisterCount
+    }
+
+    var statusCallsOnMainThread: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _statusCallsOnMainThread
+    }
+
+    var statusCallsOffMainThread: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _statusCallsOffMainThread
+    }
+
+    var registerCallsOffMainThread: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _registerCallsOffMainThread
+    }
+
+    var unregisterCallsOffMainThread: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _unregisterCallsOffMainThread
+    }
 
     init(status: SMAppService.Status) {
-        self.status = status
+        self._status = status
     }
 
     func register() throws {
-        registerCount += 1
-        status = .enabled
+        lock.lock()
+        _registerCount += 1
+        if !Thread.isMainThread {
+            _registerCallsOffMainThread += 1
+        }
+        _status = .enabled
+        lock.unlock()
     }
 
     func unregister() throws {
-        unregisterCount += 1
-        status = .notRegistered
+        lock.lock()
+        _unregisterCount += 1
+        if !Thread.isMainThread {
+            _unregisterCallsOffMainThread += 1
+        }
+        _status = .notRegistered
+        lock.unlock()
     }
 }
 
@@ -58,6 +127,9 @@ struct LoginItemManagerCheck {
         try expect(staleService.registerCount == 1,
                    "saved intent should repair a missing registration")
         try expect(repaired.enabled, "repaired registration should be enabled")
+
+        try testStaleAsyncResponsesCannotOverwriteNewerToggles()
+        try testBackgroundExecutorRunsOffMainThread()
 
         let appURL = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("Tokei-\(UUID().uuidString).app")
@@ -96,6 +168,98 @@ struct LoginItemManagerCheck {
                    "unregister should remove the plist")
 
         print("login item manager checks passed")
+    }
+
+    @MainActor
+    private static func testStaleAsyncResponsesCannotOverwriteNewerToggles() throws {
+        let suiteName = "com.tokei.tests.login-item.stale.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            throw TestFailure.assertion("could not create isolated defaults")
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var pending: [@Sendable () -> Void] = []
+        let service = FakeLoginItemService(status: .notRegistered)
+        let manager = LoginItemManager(
+            service: service,
+            defaults: defaults,
+            execute: { pending.append($0) }
+        )
+        try expect(service.statusCallsOnMainThread == 0,
+                   "deferred executor should not query status synchronously in init")
+        try expect(pending.count == 1, "init should enqueue one status check")
+
+        // Enqueue a refresh, then a newer enable toggle, then a newer disable toggle.
+        manager.refresh()
+        manager.setEnabled(true)
+        try expect(manager.enabled, "optimistic enable should immediately reflect toggle")
+        manager.setEnabled(false)
+        try expect(!manager.enabled, "optimistic disable should immediately reflect toggle")
+        try expect(pending.count == 4, "expected 4 queued operations")
+
+        // Run the newer disable first, then the stale enable, then the stale refresh/init.
+        // The stale enable sets service.status = .enabled when it runs, but its MainActor
+        // completion must be discarded because its generation is older than setEnabled(false).
+        pending[3]()
+        try expect(!manager.enabled, "latest disable should leave manager disabled")
+        pending[2]()
+        try expect(!manager.enabled,
+                   "stale enable response must not overwrite newer disable toggle")
+        pending[1]()
+        try expect(!manager.enabled,
+                   "stale refresh response must not overwrite newer disable toggle")
+        pending[0]()
+        try expect(!manager.enabled,
+                   "stale init response must not overwrite newer disable toggle")
+    }
+
+    @MainActor
+    private static func testBackgroundExecutorRunsOffMainThread() throws {
+        let suiteName = "com.tokei.tests.login-item.bg.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            throw TestFailure.assertion("could not create isolated defaults")
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let service = FakeLoginItemService(status: .notRegistered)
+        let manager = LoginItemManager(
+            service: service,
+            defaults: defaults,
+            execute: LoginItemManager.backgroundExecutor
+        )
+        try expect(service.statusCallsOnMainThread == 0,
+                   "background init must never query service.status on main thread")
+
+        manager.setEnabled(true)
+        try waitUntil(timeout: 2.0) {
+            service.registerCount == 1 && manager.enabled
+        }
+        try expect(service.statusCallsOnMainThread == 0,
+                   "background executor must keep all service.status calls off main thread")
+        try expect(service.statusCallsOffMainThread >= 1,
+                   "service.status should run on background queue")
+        try expect(service.registerCallsOffMainThread == 1,
+                   "service.register() should run on background queue")
+
+        manager.setEnabled(false)
+        try waitUntil(timeout: 2.0) {
+            service.unregisterCount == 1 && !manager.enabled
+        }
+        try expect(service.unregisterCallsOffMainThread == 1,
+                   "service.unregister() should run on background queue")
+        try expect(service.statusCallsOnMainThread == 0,
+                   "all service calls must remain off the main thread")
+    }
+
+    @MainActor
+    private static func waitUntil(timeout: TimeInterval, condition: () -> Bool) throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() >= deadline {
+                throw TestFailure.assertion("timed out waiting for async login item update")
+            }
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
+        }
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool,

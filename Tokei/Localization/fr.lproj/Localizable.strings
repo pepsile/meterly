@@ -57,7 +57,6 @@
 "信息" = "Infos";
 "允许关屏" = "Autoriser la mise en veille de l'écran";
 "全部" = "Tout";
-"全部关闭，状态栏只留图标。" = "Tout désactivé ; la barre d'état affiche uniquement l'icône.";
 "全量更新" = "Mise à jour complète";
 "全量更新中…" = "Mise à jour complète en cours…";
 "关闭防休眠" = "Désactiver la caféine";
@@ -77,9 +76,6 @@
 "已到期" = "Expiré";
 "单额度" = "Quota unique";
 "即将重置" = "Réinitialisation imminente";
-"双额度" = "Double quota";
-"双额度显示：%@。" = "Affichage double quota : %@.";
-"双额度显示：%@；%@ 放不下。" = "Double quota : %@ ; %@ ne rentre pas.";
 "另一同步任务正在运行" = "Une autre tâche de synchronisation est en cours";
 "合成" = "Synthétique";
 "合计" = "Total";
@@ -223,7 +219,6 @@
 "额度曲线来自本机定时快照；每日用量是当天剩余额度下降之和，回满不抵扣，当天有一头没采到的标「约」；模型标记来自同一分钟内本地会话 token 增量，仅表示相关活动，不等同于官方逐模型扣费归因。" = "Les courbes de quota proviennent d'instantanés locaux périodiques. L'usage quotidien est la somme des baisses du quota restant ce jour-là (les recharges ne le compensent pas) ; les jours non échantillonnés aux deux extrémités sont marqués « ~ ». Les marqueurs de modèle viennent des hausses de tokens des sessions locales dans la même minute et indiquent seulement une activité liée, pas une facturation officielle par modèle.";
 "额度更新" = "Mises à jour du quota";
 "额度更新于 %@" = "Quota mis à jour à %@";
-"额度来源" = "Source du quota";
 "额度比例未知" = "Part de quota inconnue";
 "额度窗口" = "Fenêtre de quota";
 "Antigravity 额度来自本机定时快照；不同额度窗口分别记录，缺失或过期读数会跳过。历史从开始采集后逐步积累。" = "Le quota Antigravity est relevé sur cet appareil. Chaque fenêtre est enregistrée séparément ; les relevés absents ou périmés sont ignorés. L’historique se constitue au fil des relevés.";
@@ -242,7 +237,6 @@
 "额度百分比" = "Pourcentage de quota";
 "Token 用量" = "Consommation de tokens";
 "本周期" = "Cycle en cours";
-"双用量" = "Deux outils";
 "单用量" = "Un outil";
 "%@ 暂无用量统计" = "Statistiques indisponibles pour %@";
 "%@ 约 %@ Token" = "%@ ≈ %@ tokens";
@@ -250,11 +244,9 @@
 "显示内容" = "Contenu affiché";
 "用量范围" = "Période d’utilisation";
 "用量来源" = "Sources d’utilisation";
-"双用量按顺序显示前两项，单用量显示用量最大的工具。鼠标悬停可看工具、范围和精确 Token 数；全部关闭时只留图标。" = "Deux outils affiche les deux premières sources sélectionnées ; Un outil affiche la consommation la plus élevée. Survolez pour voir l’outil, la période et le nombre exact de tokens. Désactivez toutes les sources pour ne garder que l’icône.";
 "Gemini / Antigravity 的今日用量包含 Gemini CLI；本周期为 Antigravity 各周额度池的本机用量合计。" = "La journée inclut Gemini CLI. Le cycle en cours additionne l’utilisation locale des pools de quota hebdomadaires actifs d’Antigravity.";
 "Claude Code 登录已过期" = "Connexion Claude Code expirée";
 "不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。" = "Les cycles de moins de 7 jours se sont terminés plus tôt : quota rechargé en avance ou changement d'offre ; durée et quota diffèrent, comparaison directe impossible.";
-"双额度按顺序显示前两项，单额度显示剩余最少的一项。悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Le mode double affiche les deux premières fenêtres dans l’ordre. Le mode simple affiche le quota le plus bas. Survolez l’icône pour voir le nom de la fenêtre. Les valeurs expirées sont atténuées et les fenêtres réinitialisées affichent « — ».";
 "白色" = "Blanc";
 "保存" = "Enregistrer";
 "同步完成：上传 %@，下载 %@，清理 %@" = "Synchronisation terminée : %@ envoyés, %@ téléchargés, %@ supprimés";
@@ -320,7 +312,6 @@
 "重试" = "Réessayer";
 
 /* Detail and settings windows */
-"Argon 周" = "Argon semaine";
 "Desktop 缓存不可用时使用本地 CLI 登录态查询" = "Utilise la session CLI locale si le cache Desktop est indisponible";
 "Token 总量" = "Total de jetons";
 "上次检查 %@ · 耗时 %@" = "Dernier contrôle %@ · durée %@";
@@ -588,7 +579,6 @@
 "剩余额度已降至 %@%% 或以下" = "Le quota restant est tombé à %@ %% ou moins";
 "剩余额度显示一位小数" = "Afficher le quota restant avec une décimale";
 "单项" = "Unique";
-"单额度显示剩余最少的一项。" = "En mode unique, le quota affiché est celui dont le solde est le plus bas.";
 "同比" = "Sur un an";
 "周报" = "Hebdo";
 "在 T3 中用此 Claude 实例完成一轮对话" = "Envoyez un message à cette instance Claude dans T3 et attendez sa réponse";
@@ -694,3 +684,13 @@
 "预计满额 %@ Token" = "Capacité estimée de %@ tokens";
 "即将用尽" = "Bientôt épuisé";
 "匀速参考按本周期已过时间计算。" = "Le repère suit le temps écoulé dans le cycle.";
+"不显示" = "Désactivé";
+"多用量" = "Multi-usage";
+"多用量按顺序最多显示 3 项，单用量显示用量最大的工具。鼠标悬停可看工具、范围和精确 Token 数；全部关闭时只留图标。" = "Le mode multi-usage affiche jusqu’à 3 éléments dans l’ordre ; le mode simple affiche l’outil le plus actif. Survolez pour voir les détails.";
+"多额度" = "Multi-quota";
+"展示槽位" = "Emplacements";
+"悬停图标可查看额度窗口；读数过期时变淡，重置后显示「—」。" = "Survolez l’icône pour voir les fenêtres de quota ; les valeurs expirées s’estompent et les fenêtres réinitialisées affichent « — ».";
+"按顺序最多显示 3 项" = "Jusqu’à 3 éléments dans l’ordre";
+"月" = "Mois";
+"槽位 %@" = "Emplacement %@";
+"自动显示剩余最少的一项" = "Affiche automatiquement le plus bas";

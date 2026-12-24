@@ -1,0 +1,65 @@
+import Foundation
+
+enum PanelViewHarness {
+    /* PRODUCTION_FESTIVE_EMOJI */
+}
+
+private enum TestFailure: Error {
+    case assertion(String)
+}
+
+private func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+    if !condition() { throw TestFailure.assertion(message) }
+}
+
+private func localDate(_ year: Int, _ month: Int, _ day: Int) -> Date {
+    var comps = DateComponents()
+    comps.year = year
+    comps.month = month
+    comps.day = day
+    comps.hour = 12
+    return Calendar.current.date(from: comps)!
+}
+
+@main
+struct FestiveEmojiCheck {
+    static func main() throws {
+        // 2026 Spring Festival: lunar 1/1 = 2026-02-17, 1/3 = 2026-02-19
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 2, 16)) == nil,
+                   "2026-02-16 (New Year's Eve, lunar 12/29) should not match lunar 1/1..1/3")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 2, 17)) == "🧧",
+                   "2026-02-17 (lunar 2026-01-01) should show 🧧")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 2, 19)) == "🧧",
+                   "2026-02-19 (lunar 2026-01-03) should show 🧧")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 2, 20)) == nil,
+                   "2026-02-20 (lunar 2026-01-04) should be nil")
+
+        // 2027 Spring Festival: lunar 1/1 = 2027-02-06, 1/3 = 2027-02-08
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2027, 2, 6)) == "🧧",
+                   "2027-02-06 (lunar 2027-01-01) should show 🧧")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2027, 2, 8)) == "🧧",
+                   "2027-02-08 (lunar 2027-01-03) should show 🧧")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2027, 2, 9)) == nil,
+                   "2027-02-09 (lunar 2027-01-04) should be nil")
+
+        // Fixed Gregorian holidays
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 12, 24)) == "🎄",
+                   "Dec 24 should show 🎄")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 12, 25)) == "🎄",
+                   "Dec 25 should show 🎄")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 1, 1)) == "🎉",
+                   "Jan 1 should show 🎉")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 10, 31)) == "🎃",
+                   "Oct 31 should show 🎃")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 2, 14)) == "❤️",
+                   "Feb 14 should show ❤️")
+
+        // Ordinary days
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2026, 6, 15)) == nil,
+                   "ordinary day should return nil")
+        try expect(PanelViewHarness.festiveEmoji(on: localDate(2027, 8, 12)) == nil,
+                   "ordinary day in 2027 should return nil")
+
+        print("festive emoji checks passed")
+    }
+}

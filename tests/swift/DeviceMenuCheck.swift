@@ -9,6 +9,7 @@ enum Theme {
     static let claude = Color.orange
     static let codex = Color.blue
     static let gemini = Color.purple
+    static let opencode = Color.cyan
 }
 enum DataLoader {
     static func runScriptRaw(args: [String], timeout: Double) -> (stdout: String, exitCode: Int32, timedOut: Bool) {

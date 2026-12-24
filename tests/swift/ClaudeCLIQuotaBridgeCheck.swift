@@ -23,6 +23,7 @@ struct ClaudeCLIQuotaBridgeCheck {
         try testNetworkFailureKeepsBackoff(root: root)
         try testForcedRefresh(root: root)
         try testRequestHeaders()
+        try testVersionDetectionAndCandidateSearch(root: root)
         print("claude cli quota bridge checks passed")
     }
 
@@ -425,6 +426,110 @@ struct ClaudeCLIQuotaBridgeCheck {
             ClaudeCLIQuotaBridge.retryAfterEpoch("120", nowEpoch: 1_800_000_000) == 1_800_000_120,
             "Retry-After seconds should be parsed"
         )
+    }
+
+    private static func testVersionDetectionAndCandidateSearch(root: URL) throws {
+        // 1. Discover candidates across PATH and JS/version manager paths, preferring newest nvm version
+        let fakeHome = root.appendingPathComponent("home-candidates")
+        let voltaClaude = fakeHome.appendingPathComponent(".volta/bin/claude")
+        let bunClaude = fakeHome.appendingPathComponent(".bun/bin/claude")
+        let npmClaude = fakeHome.appendingPathComponent(".npm-global/bin/claude")
+        let nvmOld = fakeHome.appendingPathComponent(".nvm/versions/node/v20.5.0/bin/claude")
+        let nvmNew = fakeHome.appendingPathComponent(".nvm/versions/node/v22.10.0/bin/claude")
+        let fnmCurrent = fakeHome.appendingPathComponent(".fnm/current/bin/claude")
+        let fnmVersioned = fakeHome.appendingPathComponent(".fnm/node-versions/v22.4.0/installation/bin/claude")
+        let pathDir = root.appendingPathComponent("custom path; echo safe")
+        let pathClaude = pathDir.appendingPathComponent("claude")
+        let dirNamedClaude = root.appendingPathComponent("dir-bin/claude")
+
+        for url in [voltaClaude, bunClaude, npmClaude, nvmOld, nvmNew, fnmCurrent, fnmVersioned, pathClaude] {
+            try makeExecutableScript(at: url, body: "#!/bin/sh\necho '2.3.4 (Claude Code)'\n")
+        }
+        try FileManager.default.createDirectory(at: dirNamedClaude, withIntermediateDirectories: true)
+
+        let pathEnv = ".:relative/bin:\(dirNamedClaude.deletingLastPathComponent().path):\(pathDir.path)"
+        let candidates = ClaudeCLIQuotaBridge.claudeExecutableCandidates(
+            home: fakeHome.path,
+            pathEnv: pathEnv
+        )
+        try expect(candidates.contains(pathClaude.standardizedFileURL.path), "PATH executable should be discovered")
+        try expect(!candidates.contains(dirNamedClaude.standardizedFileURL.path), "directories named claude must be ignored")
+        try expect(candidates.contains(voltaClaude.standardizedFileURL.path), "volta claude should be discovered")
+        try expect(candidates.contains(bunClaude.standardizedFileURL.path), "bun claude should be discovered")
+        try expect(candidates.contains(npmClaude.standardizedFileURL.path), "npm-global claude should be discovered")
+        try expect(candidates.contains(fnmCurrent.standardizedFileURL.path), "fnm current claude should be discovered")
+        try expect(candidates.contains(fnmVersioned.standardizedFileURL.path), "fnm node-versions claude should be discovered")
+        if let newIndex = candidates.firstIndex(of: nvmNew.standardizedFileURL.path),
+           let oldIndex = candidates.firstIndex(of: nvmOld.standardizedFileURL.path) {
+            try expect(newIndex < oldIndex, "newer nvm node version should be tried before older version")
+        } else {
+            throw TestFailure.assertion("nvm claude candidates should both be discovered")
+        }
+
+        // 2. Version detection via PATH with spaces/shell metacharacters
+        let pathOnlyHome = root.appendingPathComponent("home-path-only")
+        try FileManager.default.createDirectory(at: pathOnlyHome, withIntermediateDirectories: true)
+        let pathVersion = ClaudeCLIQuotaBridge.detectClaudeCodeVersion(
+            home: pathOnlyHome.path,
+            pathEnv: pathDir.path,
+            timeoutSeconds: 2
+        )
+        try expect(pathVersion == "2.3.4", "PATH claude with special chars should detect version safely")
+
+        // 3. Version detection via nvm chooses newest version
+        let nvmHome = root.appendingPathComponent("home-nvm-only")
+        try makeExecutableScript(
+            at: nvmHome.appendingPathComponent(".nvm/versions/node/v20.1.0/bin/claude"),
+            body: "#!/bin/sh\necho '2.1.10 (Claude Code)'\n"
+        )
+        try makeExecutableScript(
+            at: nvmHome.appendingPathComponent(".nvm/versions/node/v22.12.0/bin/claude"),
+            body: "#!/bin/sh\necho '2.5.0 (Claude Code)'\n"
+        )
+        let nvmVersion = ClaudeCLIQuotaBridge.detectClaudeCodeVersion(
+            home: nvmHome.path,
+            pathEnv: "",
+            timeoutSeconds: 2
+        )
+        try expect(nvmVersion == "2.5.0", "nvm detection should return newest node version's claude version")
+
+        // 4. Version detection via volta
+        let voltaHome = root.appendingPathComponent("home-volta-only")
+        try makeExecutableScript(
+            at: voltaHome.appendingPathComponent(".volta/bin/claude"),
+            body: "#!/bin/sh\necho '2.6.1'\n"
+        )
+        let voltaVersion = ClaudeCLIQuotaBridge.detectClaudeCodeVersion(
+            home: voltaHome.path,
+            pathEnv: "",
+            timeoutSeconds: 2
+        )
+        try expect(voltaVersion == "2.6.1", "volta claude version should be detected")
+
+        // 5. Timeout enforcement
+        let slowHome = root.appendingPathComponent("home-slow")
+        try makeExecutableScript(
+            at: slowHome.appendingPathComponent(".bun/bin/claude"),
+            body: "#!/bin/sh\nsleep 5\necho '2.9.9'\n"
+        )
+        let start = Date()
+        let slowVersion = ClaudeCLIQuotaBridge.detectClaudeCodeVersion(
+            home: slowHome.path,
+            pathEnv: "",
+            timeoutSeconds: 0.25
+        )
+        let elapsed = Date().timeIntervalSince(start)
+        try expect(slowVersion == nil, "hanging claude executable must return nil on timeout")
+        try expect(elapsed < 1.5, "timeout should abort promptly (took \(elapsed)s)")
+    }
+
+    private static func makeExecutableScript(at url: URL, body: String) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data(body.utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     }
 
     private static func validCredential(now: Int) -> ClaudeCLIQuotaBridge.Credential {

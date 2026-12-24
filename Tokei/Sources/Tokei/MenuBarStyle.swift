@@ -33,7 +33,7 @@ enum MenuBarDensity: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .full: return L("双额度")
+        case .full: return L("多额度")
         case .lowest: return L("单额度")
         case .icon: return L("仅图标")
         }
@@ -49,7 +49,7 @@ enum MenuBarDensity: String, CaseIterable, Identifiable {
         }
         guard content == .tokens else { return label }
         switch self {
-        case .full: return L("双用量")
+        case .full: return L("多用量")
         case .lowest: return L("单用量")
         case .icon: return label
         }
@@ -75,6 +75,9 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
     case antigravityClaudeGPTWeek
     case antigravityClaudeGPT5h
     case antigravityArgonWeek
+    case opencodeGo5h
+    case opencodeGoWeek
+    case opencodeGoMonth
 
     var id: String { rawValue }
 
@@ -90,6 +93,9 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         case .antigravityClaudeGPTWeek: return "Antigravity \(L("Claude/GPT 周"))"
         case .antigravityClaudeGPT5h: return "Antigravity Claude/GPT 5h"
         case .antigravityArgonWeek: return "Antigravity \(L("Gemini 4 Argon 周"))"
+        case .opencodeGo5h: return "OpenCode Go 5h"
+        case .opencodeGoWeek: return "OpenCode Go \(L("周"))"
+        case .opencodeGoMonth: return "OpenCode Go \(L("月"))"
         }
     }
 
@@ -106,6 +112,9 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         case .antigravityClaudeGPTWeek: return "menuBarQuotaAntigravityClaudeGPTWeek"
         case .antigravityClaudeGPT5h: return "menuBarQuotaAntigravityClaudeGPT5h"
         case .antigravityArgonWeek: return "menuBarQuotaAntigravityArgonWeek"
+        case .opencodeGo5h: return "menuBarQuotaOpenCodeGo5h"
+        case .opencodeGoWeek: return "menuBarQuotaOpenCodeGoWeek"
+        case .opencodeGoMonth: return "menuBarQuotaOpenCodeGoMonth"
         }
     }
 
@@ -131,9 +140,23 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         }
     }
 
+    var opencodeWindowID: String? {
+        switch self {
+        case .opencodeGo5h: return "opencode-go-5h"
+        case .opencodeGoWeek: return "opencode-go-weekly"
+        case .opencodeGoMonth: return "opencode-go-monthly"
+        default: return nil
+        }
+    }
+
     private func antigravityWindow(in usage: Usage) -> ProviderQuotaWindow? {
         guard let id = antigravityWindowID, usage.antigravity.available else { return nil }
         return usage.antigravity.windows.first { $0.id == id && $0.usage_known }
+    }
+
+    private func opencodeWindow(in usage: Usage) -> ProviderQuotaWindow? {
+        guard let id = opencodeWindowID, let quota = usage.opencode.quota, quota.available else { return nil }
+        return quota.windows.first { $0.id == id && $0.usage_known }
     }
 
     var logo: MenuBarProviderLogo {
@@ -143,6 +166,8 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         case .antigravityGeminiWeek, .antigravityGemini5h, .antigravityClaudeGPTWeek,
              .antigravityClaudeGPT5h, .antigravityArgonWeek:
             return .gemini
+        case .opencodeGo5h, .opencodeGoWeek, .opencodeGoMonth:
+            return .opencode
         }
     }
 
@@ -153,6 +178,8 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         case .codex5h, .codexWeek: return Theme.codex
         case .antigravityGeminiWeek, .antigravityGemini5h, .antigravityClaudeGPTWeek, .antigravityClaudeGPT5h, .antigravityArgonWeek:
             return Theme.gemini
+        case .opencodeGo5h, .opencodeGoWeek, .opencodeGoMonth:
+            return Theme.opencode
         }
     }
 
@@ -169,6 +196,12 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
                   (0...100).contains(used) else { return (nil, nil) }
             let expired = window.reset.map { $0 <= Int(Date().timeIntervalSince1970) } ?? false
             return (used, usage.antigravity.stale || expired)
+        case .opencodeGo5h, .opencodeGoWeek, .opencodeGoMonth:
+            guard let quota = usage.opencode.quota,
+                  let window = opencodeWindow(in: usage), let used = window.used_pct,
+                  (0...100).contains(used) else { return (nil, nil) }
+            let expired = window.reset.map { $0 <= Int(Date().timeIntervalSince1970) } ?? false
+            return (used, quota.stale || expired)
         }
     }
 
@@ -182,6 +215,8 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         case .codexWeek: return usage.codex.rw
         case .antigravityGeminiWeek, .antigravityGemini5h, .antigravityClaudeGPTWeek, .antigravityClaudeGPT5h, .antigravityArgonWeek:
             return antigravityWindow(in: usage)?.reset
+        case .opencodeGo5h, .opencodeGoWeek, .opencodeGoMonth:
+            return opencodeWindow(in: usage)?.reset
         }
     }
 
@@ -192,11 +227,10 @@ enum MenuBarQuotaSource: String, CaseIterable, Identifiable {
         reading(in: usage).value != nil
     }
 
-    /// 勾选中的窗口，按 `allCases` 顺序排好。模型里存的是已用百分比，这里换成剩余。
-    /// 过期的读数照常显示（变淡）；窗口已经重置的不拿上一个窗口的数冒充，写「—」。
+    /// 选中的窗口，按槽位顺序（未配槽位时沿用旧开关的 `allCases` 顺序）排好。
+    /// 模型里存的是已用百分比，这里换成剩余；过期读数照常显示（变淡），已重置的写「—」。
     static func metrics(in usage: Usage, waitingForT3Claude: Bool = false) -> [MenuBarMetric] {
-        allCases.compactMap { source in
-            guard source.isEnabled else { return nil }
+        MenuBarQuotaSlots.selectedSources().compactMap { source in
             let reading = source.reading(in: usage)
             guard let used = reading.value else {
                 if waitingForT3Claude && (source == .claude5h || source == .claudeWeek) {
@@ -257,6 +291,75 @@ enum MenuBarCombination: Int, CaseIterable {
             case .speed: return MenuBarMetric(kind: kind, value: today.speed.map(Fmt.tps) ?? "—")
             case .quota: return nil
             }
+        }
+    }
+}
+
+/// 菜单栏最多展示 3 个额度槽位。用户未触碰槽位设置时，按原有布尔开关迁移出初始顺序；
+/// 保存槽位时同步回写布尔开关，保持旧逻辑与测试一致。
+enum MenuBarQuotaSlots {
+    static let count = 3
+    static let keys = ["menuBarQuotaSlot1", "menuBarQuotaSlot2", "menuBarQuotaSlot3"]
+
+    static func isConfigured(defaults: UserDefaults = .standard) -> Bool {
+        keys.contains { defaults.object(forKey: $0) != nil }
+    }
+
+    static func resolved(defaults: UserDefaults = .standard) -> [MenuBarQuotaSource?] {
+        if isConfigured(defaults: defaults) {
+            return keys.map { key in
+                guard let raw = defaults.string(forKey: key), !raw.isEmpty else { return nil }
+                return MenuBarQuotaSource(rawValue: raw)
+            }
+        }
+        let legacy = MenuBarQuotaSource.allCases.filter { source in
+            if defaults.object(forKey: source.defaultsKey) == nil { return source.defaultEnabled }
+            return defaults.bool(forKey: source.defaultsKey)
+        }
+        return (0..<count).map { $0 < legacy.count ? legacy[$0] : nil }
+    }
+
+    static func selectedSources(defaults: UserDefaults = .standard) -> [MenuBarQuotaSource] {
+        guard isConfigured(defaults: defaults) else {
+            return MenuBarQuotaSource.allCases.filter { source in
+                if defaults.object(forKey: source.defaultsKey) == nil { return source.defaultEnabled }
+                return defaults.bool(forKey: source.defaultsKey)
+            }
+        }
+        var seen = Set<MenuBarQuotaSource>()
+        return resolved(defaults: defaults).compactMap { source in
+            guard let source, seen.insert(source).inserted else { return nil }
+            return source
+        }
+    }
+
+    static func setSlot(_ index: Int, to value: MenuBarQuotaSource?,
+                        defaults: UserDefaults = .standard) {
+        guard (0..<count).contains(index) else { return }
+        var slots = resolved(defaults: defaults)
+        if let value {
+            // 避免同一个额度同时占两个槽位：选中已存在项时清掉原槽位。
+            for i in slots.indices where i != index && slots[i] == value {
+                slots[i] = nil
+            }
+        }
+        slots[index] = value
+        save(slots, defaults: defaults)
+    }
+
+    static func save(_ slots: [MenuBarQuotaSource?], defaults: UserDefaults = .standard) {
+        var seen = Set<MenuBarQuotaSource>()
+        let normalized: [MenuBarQuotaSource?] = (0..<count).map { index in
+            guard index < slots.count, let source = slots[index],
+                  seen.insert(source).inserted else { return nil }
+            return source
+        }
+        for (key, source) in zip(keys, normalized) {
+            defaults.set(source?.rawValue ?? "", forKey: key)
+        }
+        let active = Set(normalized.compactMap { $0 })
+        for source in MenuBarQuotaSource.allCases {
+            defaults.set(active.contains(source), forKey: source.defaultsKey)
         }
     }
 }
@@ -431,7 +534,7 @@ enum MenuBarTitleRenderer {
             if metrics.contains(where: { if case .combined = $0.kind { return true }; return false }) {
                 return metrics
             }
-            return Array(metrics.prefix(2))
+            return Array(metrics.prefix(MenuBarQuotaSlots.count))
         case .lowest, .icon:
             return focusedMetric(in: metrics).map { [$0] } ?? Array(metrics.prefix(1))
         }
