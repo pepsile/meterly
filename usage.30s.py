@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, date, timezone
 from pathlib import Path
 
 HOME = os.path.expanduser("~")
-_COLLECTOR_VERSION = "1.1.17"
+_COLLECTOR_VERSION = "1.1.18"
 APPDATA = os.environ.get("APPDATA") or os.path.join(HOME, "AppData", "Roaming")
 LOCALAPPDATA = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local")
 _IS_WINDOWS = os.name == "nt"
@@ -10763,6 +10763,23 @@ def _select_antigravity_anchors(anchors, key):
     anchors["_antigravity_key"] = key
 
 
+def _antigravity_observed_at(payload, now):
+    updated = ((payload or {}).get("antigravity") or {}).get("updated")
+    return int(updated) if type(updated) in (int, float) and math.isfinite(updated) and updated > 0 else now
+
+
+def _antigravity_quota_dropped(peak, used):
+    """Antigravity 读数允许 1~2% 左右的轻微回弹；只有明确回满或大幅回落才算换段。"""
+    if peak < _QUOTA_CYCLE_MIN_USED_PCT:
+        return False
+    drop = peak - used
+    return (
+        drop >= 10
+        or (used <= 0.05 and drop >= _QUOTA_PLAN_CHANGE_DROP_PCT)
+        or (drop >= 5 and used <= peak * 0.5)
+    )
+
+
 def _quota_antigravity_readings(payload, now, observed_only=True):
     quota = (payload or {}).get("antigravity") or {}
     if not quota.get("available") or quota.get("stale"):
@@ -10942,13 +10959,17 @@ def _quota_antigravity_cycles(payload, cache, anchors, now, peers=()):
     for key, title, _window in windows:
         pool = "argon" if "argon" in key else "3p" if "-3p-" in key else "gemini"
         stamps, totals, costs, per_device = indexes[pool]
-        for start, end, peak, current, window in _quota_anchor_cycles(anchors, key, _QUOTA_CYCLE_HISTORY, now):
+        for span in _quota_anchor_spans(anchors, key, _QUOTA_CYCLE_HISTORY, now):
+            start, end, peak, current, window = (
+                span["start"], span["end"], span["used"], span["current"], span["window"]
+            )
             through = min(end, now + 1)
             if start >= through:
                 continue
             lo, hi = bisect.bisect_left(stamps, start), bisect.bisect_left(stamps, through)
             reading = readings.get(key)
             fresh = current and reading and abs(reading[1] - end) <= _QUOTA_ANCHOR_JITTER
+            dropped = bool(fresh and _antigravity_quota_dropped(peak, reading[0]))
             used = reading[0] if fresh else None if current else peak
             complete = bisect.bisect_left(unknown, start) == bisect.bisect_left(unknown, through)
             cycles.append({
@@ -10957,7 +10978,9 @@ def _quota_antigravity_cycles(payload, cache, anchors, now, peers=()):
                 "cost": round(max(0.0, costs[hi] - costs[lo]), 4),
                 "devices": {device: sums[hi] - sums[lo] for device, sums in per_device.items()
                             if sums[hi] > sums[lo]},
-                "approx": not complete, "current": current, "projection_available": bool(fresh),
+                "approx": not complete, "current": current,
+                "projection_available": bool(fresh and not dropped),
+                "plan_change": span["plan_change"],
             })
     return cycles
 
@@ -11313,12 +11336,14 @@ def _record_local_quota_readings(payload, now=None):
             dirty |= _record_quota_anchor(anchors, tool, reading[1], reading[0], now,
                                           window=reading[3], observed_at=reading[2])
     readings = _quota_antigravity_readings(payload, now)
+    antigravity_observed = _antigravity_observed_at(payload, now)
     if readings:
         _select_antigravity_anchors(anchors, _antigravity_payload_key(payload))
     for key, _title, window in _antigravity_cycle_windows():
         reading = readings.get(key)
         if reading:
-            dirty |= _record_quota_anchor(anchors, key, reading[1], reading[0], now, window=window)
+            dirty |= _record_quota_anchor(anchors, key, reading[1], reading[0], now,
+                                          window=window, observed_at=antigravity_observed)
     if dirty:
         _save_quota_anchors(anchors)
 
@@ -11334,7 +11359,7 @@ def _quota_segment_accepts(row, observed_at, start):
 
 
 def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False, window="week",
-                         observed_at=None, start=None):
+                         observed_at=None, start=None, plan_change=False):
     """记下一次额度读数。同一个锚点只留一条,used 取见过的最大值。
 
     额度从有消耗的旧窗口回到 0%,同时 reset 前移到新窗口,已经足以确认提前重置。
@@ -11346,6 +11371,9 @@ def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False,
     """
     window = window if window in ("week", "month") else "week"
     used = float(used or 0)
+    explicit_start = (int(start)
+                      if type(start) in (int, float) and math.isfinite(start) and 0 < int(start) < reset
+                      else None)
     rows = anchors.setdefault(tool, [])
     previous = [
         row for row in rows
@@ -11361,24 +11389,50 @@ def _record_quota_anchor(anchors, tool, reset, used, now, confirmed_reset=False,
     for row in rows:
         if (row.get("window", "week") == window and
                 abs(int(row.get("reset", 0)) - reset) <= _QUOTA_ANCHOR_JITTER):
-            if not _quota_segment_accepts(row, observed_at, start):
+            if explicit_start is not None:
+                existing_start = (
+                    int(row["start"])
+                    if isinstance(row.get("start"), (int, float))
+                    else _quota_cycle_start(int(row["reset"]), window)
+                )
+                if explicit_start > existing_start + _QUOTA_ANCHOR_JITTER:
+                    row["window"] = window
+                    row["start"] = explicit_start
+                    row["first_seen"] = explicit_start
+                    row["max_used"] = used
+                    row["last_seen"] = max(explicit_start, now)
+                    if confirmed_reset:
+                        row["confirmed_reset"] = True
+                    if plan_change:
+                        row["plan_change"] = True
+                    else:
+                        row.pop("plan_change", None)
+                    return True
+            if not _quota_segment_accepts(row, observed_at, explicit_start):
                 return False
             changed = (
                 row.get("window") != window or
                 used > row.get("max_used", 0) or
                 now > row.get("last_seen", 0) or
-                (confirmed_reset and not row.get("confirmed_reset"))
+                (confirmed_reset and not row.get("confirmed_reset")) or
+                (plan_change and not row.get("plan_change"))
             )
             row["window"] = window
             row["max_used"] = max(row.get("max_used", 0), used)
             row["last_seen"] = max(row.get("last_seen", 0), now)
             if confirmed_reset:
                 row["confirmed_reset"] = True
+            if plan_change:
+                row["plan_change"] = True
             return changed
-    row = {"reset": reset, "first_seen": now, "last_seen": now, "max_used": used,
-           "window": window}
+    row = {"reset": reset, "first_seen": explicit_start if explicit_start is not None else now,
+           "last_seen": now, "max_used": used, "window": window}
+    if explicit_start is not None:
+        row["start"] = explicit_start
     if confirmed_reset:
         row["confirmed_reset"] = True
+    if plan_change:
+        row["plan_change"] = True
     rows.append(row)
     return True
 
@@ -11413,7 +11467,8 @@ def _merge_quota_anchors(anchors, incoming):
                 int(seen) if isinstance(seen, (int, float)) else 0,
                 confirmed_reset=row.get("confirmed_reset") is True,
                 window=row.get("window", "week") if row.get("window") in ("week", "month") else "week",
-                start=row.get("start"))
+                start=row.get("start"),
+                plan_change=row.get("plan_change") is True)
     return anchors
 
 
@@ -11575,11 +11630,42 @@ def _quota_span_samples(samples, spans, index, own_rows, now):
     return owned, foreign
 
 
-def _quota_plan_change_at(observed):
+def _quota_antigravity_history_samples(points, window_id, account_key):
+    """分钟快照里某个 Antigravity 周窗口的 [(时间, 已用%, None)]，按账号隔离并按时间排序。"""
+    has_identified = any(
+        isinstance(point, dict) and point.get("antigravityAccountKey") is not None
+        for point in points
+    )
+    if account_key is None and has_identified:
+        return []
+    samples = []
+    for point in points:
+        if not isinstance(point, dict) or point.get("antigravityAccountKey") != account_key:
+            continue
+        windows = point.get("antigravityRemaining")
+        if not isinstance(windows, dict):
+            continue
+        timestamp, remaining = point.get("timestamp"), windows.get(window_id)
+        if (type(timestamp) not in (int, float) or not math.isfinite(timestamp)
+                or type(remaining) not in (int, float) or not math.isfinite(remaining)
+                or not 0 <= remaining <= 100):
+            continue
+        samples.append((timestamp, 100 - remaining, None))
+    samples.sort(key=lambda sample: sample[0])
+    return samples
+
+
+def _quota_plan_change_at(observed, *, antigravity=False):
     """→ (变更时刻, 变更前峰值) 或 None。回落要连续两个读数都成立，单个毛刺不算。"""
     peak = None
     for index, (timestamp, used) in enumerate(observed):
-        if peak is not None and used <= peak - _QUOTA_PLAN_CHANGE_DROP_PCT:
+        dropped = (
+            peak is not None and (
+                _antigravity_quota_dropped(peak, used)
+                if antigravity else used <= peak - _QUOTA_PLAN_CHANGE_DROP_PCT
+            )
+        )
+        if dropped:
             following = observed[index + 1:index + 2]
             if following and following[0][1] <= peak - _QUOTA_PLAN_CHANGE_DROP_PCT:
                 return int(timestamp), peak
@@ -11587,20 +11673,28 @@ def _quota_plan_change_at(observed):
     return None
 
 
-def _split_quota_plan_changes(anchors, now, points=None):
+def _split_quota_plan_changes(anchors, now, points=None, antigravity_account_key=None):
     """同一个 reset 里用量百分比明显回落 → 在回落处把周期切成两段。
 
-    升级套餐后额度上限变大，百分比跟着变小，但 reset 不变，按 reset 记的锚点会一直
-    留着旧套餐的峰值（升级前 3%，升级后实际 2%，卡片还写 3%），按百分比外推的整周期
-    用量也会把两个分母混在一起。前一段的 reset 改成变更时刻、标 plan_change，后一段
-    沿用原 reset、从变更时刻开始，峰值只按变更之后的读数重算。
+    升级套餐后额度上限变大，或 Antigravity 在原 reset 不变的情况下提前回满，百分比都会
+    明显回落，按 reset 记的锚点会留着旧段峰值，外推整周期也会把两段用量混在一起。前一段
+    的 reset 改成变更时刻、标 plan_change，后一段沿用原 reset、从变更时刻开始，峰值只按
+    变更之后的读数重算。
     """
     points = _load_quota_history_points() if points is None else points
     if not points:
         return False
+    ag_account = (anchors.get("_antigravity_key")
+                  if "_antigravity_key" in anchors else antigravity_account_key)
+    sources = [(tool, _quota_history_samples(points, field), False)
+               for tool, field in _QUOTA_PLAN_CHANGE_TOOLS.items()]
+    sources.extend(
+        (key, _quota_antigravity_history_samples(points, key, ag_account), True)
+        for key, _title, _window in _antigravity_cycle_windows()
+        if anchors.get(key)
+    )
     dirty = False
-    for tool, field in _QUOTA_PLAN_CHANGE_TOOLS.items():
-        samples = _quota_history_samples(points, field)
+    for tool, samples, is_antigravity in sources:
         if not samples:
             continue
         # 一段里可能换过不止一次套餐；每切一刀重新排一遍区间，最多切到没得切。
@@ -11614,7 +11708,7 @@ def _split_quota_plan_changes(anchors, now, points=None):
                 start = span["start"]
                 observed, _foreign = _quota_span_samples(
                     samples, spans, index, anchors.get(tool, []), now)
-                change = _quota_plan_change_at(observed)
+                change = _quota_plan_change_at(observed, antigravity=is_antigravity)
                 if not change:
                     continue
                 changed_at, peak = change
@@ -11700,14 +11794,16 @@ def _quota_cycle_specs(payload, devices, peer_anchors, now):
                                               window=reading[3], observed_at=reading[2])
     readings = _quota_antigravity_readings(payload, now)
     account_key = _antigravity_payload_key(payload)
+    antigravity_observed = _antigravity_observed_at(payload, now)
     if readings:
         _select_antigravity_anchors(anchors, account_key)
     for key, _title, window in _antigravity_cycle_windows():
         if key in readings:
             used, reset = readings[key]
-            dirty |= _record_quota_anchor(anchors, key, reset, used, now, window=window)
+            dirty |= _record_quota_anchor(anchors, key, reset, used, now, window=window,
+                                          observed_at=antigravity_observed)
     # 先切套餐变更，再拿去当边界：否则 peer 合并和峰值回补看到的还是没切开的旧锚点。
-    dirty |= _split_quota_plan_changes(anchors, now)
+    dirty |= _split_quota_plan_changes(anchors, now, antigravity_account_key=account_key)
     supported = _quota_anchor_keys()
     boundaries = {tool: [dict(row) for row in rows if isinstance(row, dict)]
                   for tool, rows in anchors.items() if tool in supported and isinstance(rows, list)}

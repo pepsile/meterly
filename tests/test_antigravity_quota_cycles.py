@@ -257,6 +257,220 @@ class AntigravityQuotaCycleTests(unittest.TestCase):
                          [older_reset])
         self.assertNotIn("unknown-provider-weekly", saved["anchors"])
 
+    def test_mid_window_refill_splits_antigravity_cycle_and_projects_only_post_refill_usage(self):
+        # Reproduces a weekly refill (78% -> 100%) whose reset timestamp does not move:
+        # pre-refill tokens must move to a completed plan_change cycle so post-refill
+        # projections never divide pre-refill tokens by post-refill used_pct.
+        reset = self.now + 9 * 3600
+        start = reset - 7 * 86400
+        refill = self.now - 2 * 3600
+        account_key = USAGE._antigravity_account_key("user@example.com")
+        Path(USAGE._QUOTA_ANCHOR_FILE).write_text(json.dumps({
+            "anchors": {
+                "_antigravity_key": account_key,
+                "antigravity-gemini-weekly": [{
+                    "reset": reset, "first_seen": start + 60, "last_seen": refill - 60,
+                    "max_used": 23.75, "window": "week", "confirmed_reset": True,
+                }],
+            }
+        }), encoding="utf-8")
+        history_path = Path(self.tmp.name) / "quota_history.json"
+        history_path.write_text(json.dumps({
+            "version": 1,
+            "points": [
+                {"timestamp": refill - 3600, "antigravityAccountKey": account_key,
+                 "antigravityRemaining": {"antigravity-gemini-weekly": 76.25}},
+                {"timestamp": refill - 60, "antigravityAccountKey": account_key,
+                 "antigravityRemaining": {"antigravity-gemini-weekly": 78.0}},
+                {"timestamp": refill, "antigravityAccountKey": account_key,
+                 "antigravityRemaining": {"antigravity-gemini-weekly": 100.0}},
+                {"timestamp": refill + 60, "antigravityAccountKey": account_key,
+                 "antigravityRemaining": {"antigravity-gemini-weekly": 100.0}},
+                {"timestamp": self.now - 60, "antigravityAccountKey": account_key,
+                 "antigravityRemaining": {"antigravity-gemini-weekly": 98.27}},
+            ],
+        }), encoding="utf-8")
+        payload = {
+            "antigravity": {
+                "available": True, "stale": False,
+                "account": "user@example.com", "updated": self.now,
+                "windows": [{
+                    "id": "antigravity-gemini-weekly", "used_pct": 1.73,
+                    "reset": reset, "usage_known": True,
+                }],
+            }
+        }
+        cache = self.cache([
+            self.event("before-refill", 10_000, offset=-3 * 3600),
+            self.event("after-refill", 200, offset=-1800),
+        ])
+        devices = [(USAGE._QUOTA_SELF_DEVICE, {}, None, {})]
+        with mock.patch.object(USAGE, "_QUOTA_HISTORY_FILE", str(history_path)), \
+             mock.patch.object(USAGE, "_quota_detail_inputs", return_value=(payload, cache)), \
+             mock.patch.object(USAGE, "_quota_device_ledgers", return_value=(devices, [])), \
+             mock.patch.object(USAGE, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromtimestamp(self.now, timezone.utc)
+            result = USAGE.build_quota_detail()
+
+        gemini = [c for c in result["cycles"]
+                  if c["tool"] == "antigravity" and c["window_id"] == "antigravity-gemini-weekly"]
+        self.assertEqual(len(gemini), 2)
+        current, previous = gemini
+        self.assertTrue(current["current"])
+        self.assertFalse(current["plan_change"])
+        self.assertEqual((current["start"], current["end"]), (refill, reset))
+        self.assertEqual(current["tokens"], 225)
+        self.assertEqual(current["used_pct"], 1.73)
+        self.assertTrue(current["projection_available"])
+        self.assertFalse(previous["current"])
+        self.assertTrue(previous["plan_change"])
+        self.assertEqual((previous["start"], previous["end"]), (start, refill))
+        self.assertEqual(previous["tokens"], 10_025)
+        self.assertAlmostEqual(previous["used_pct"], 23.75)
+
+        # Fresh post-refill observations raise the new segment; cached pre-refill ones do not.
+        payload["antigravity"]["updated"] = refill - 30
+        payload["antigravity"]["windows"][0]["used_pct"] = 22.0
+        USAGE._record_local_quota_readings(payload, self.now + 30)
+        saved = USAGE._load_quota_anchors()["antigravity-gemini-weekly"]
+        after_row = next(row for row in saved if row["reset"] == reset)
+        self.assertAlmostEqual(after_row["max_used"], 1.73)
+
+        payload["antigravity"]["updated"] = self.now + 60
+        payload["antigravity"]["windows"][0]["used_pct"] = 3.5
+        USAGE._record_local_quota_readings(payload, self.now + 60)
+        saved = USAGE._load_quota_anchors()["antigravity-gemini-weekly"]
+        after_row = next(row for row in saved if row["reset"] == reset)
+        self.assertAlmostEqual(after_row["max_used"], 3.5)
+
+    def test_small_antigravity_rebound_and_other_account_history_do_not_split(self):
+        reset = self.now + 9 * 3600
+        start = reset - 7 * 86400
+        account_key = USAGE._antigravity_account_key("user@example.com")
+        other_key = USAGE._antigravity_account_key("other@example.com")
+        anchors = {
+            "_antigravity_key": account_key,
+            "antigravity-gemini-weekly": [{
+                "reset": reset, "first_seen": start + 60, "last_seen": self.now,
+                "max_used": 23.76, "window": "week", "confirmed_reset": True,
+            }],
+        }
+        points = [
+            {"timestamp": self.now - 7200, "antigravityAccountKey": account_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 76.24}},
+            {"timestamp": self.now - 3600, "antigravityAccountKey": account_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 78.0}},
+            {"timestamp": self.now - 1800, "antigravityAccountKey": account_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 78.1}},
+            # Another account's 100% readings must never split this account's cycle.
+            {"timestamp": self.now - 1200, "antigravityAccountKey": other_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 100.0}},
+            {"timestamp": self.now - 600, "antigravityAccountKey": other_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 100.0}},
+            # A single-sample glitch must not split either.
+            {"timestamp": self.now - 300, "antigravityAccountKey": account_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 100.0}},
+            {"timestamp": self.now - 240, "antigravityAccountKey": account_key,
+             "antigravityRemaining": {"antigravity-gemini-weekly": 78.0}},
+        ]
+        self.assertFalse(USAGE._split_quota_plan_changes(anchors, self.now, points))
+        self.assertEqual(len(anchors["antigravity-gemini-weekly"]), 1)
+
+    def test_unsplit_mid_window_refill_disables_projection_instead_of_exploding(self):
+        # Without quota_history.json (e.g. a headless collector before peer sync),
+        # a large drop below the cycle peak must not divide prior usage by the new used_pct.
+        reset = self.now + 9 * 3600
+        start = reset - 7 * 86400
+        account_key = USAGE._antigravity_account_key("user@example.com")
+        Path(USAGE._QUOTA_ANCHOR_FILE).write_text(json.dumps({
+            "anchors": {
+                "_antigravity_key": account_key,
+                "antigravity-gemini-weekly": [{
+                    "reset": reset, "first_seen": start + 60, "last_seen": self.now - 60,
+                    "max_used": 23.76, "window": "week", "confirmed_reset": True,
+                }],
+            }
+        }), encoding="utf-8")
+        payload = {
+            "antigravity": {
+                "available": True, "stale": False,
+                "account": "user@example.com", "updated": self.now,
+                "windows": [{
+                    "id": "antigravity-gemini-weekly", "used_pct": 1.73,
+                    "reset": reset, "usage_known": True,
+                }],
+            }
+        }
+        empty_history = str(Path(self.tmp.name) / "missing_history.json")
+        with mock.patch.object(USAGE, "_QUOTA_HISTORY_FILE", empty_history):
+            cycles = self.cycles(payload, self.cache([self.event("before", 10_000, offset=-3600)]))
+        weekly = cycles["antigravity-gemini-weekly"]
+        self.assertEqual(weekly["tokens"], 10_025)
+        self.assertEqual(weekly["used_pct"], 1.73)
+        self.assertFalse(weekly["projection_available"])
+
+    def test_peer_split_anchor_upgrades_unsplit_local_view_regardless_of_peer_order(self):
+        reset = self.now + 9 * 3600
+        start = reset - 7 * 86400
+        refill = self.now - 2 * 3600
+        account_key = USAGE._antigravity_account_key("user@example.com")
+        unsplit_anchor = {
+            "reset": reset, "first_seen": start + 60, "last_seen": self.now - 60,
+            "max_used": 23.76, "window": "week", "confirmed_reset": True,
+        }
+        split_peer_anchors = {
+            "antigravity-gemini-weekly": [
+                {"reset": refill, "start": start, "first_seen": start + 60,
+                 "last_seen": refill, "max_used": 23.76, "window": "week",
+                 "confirmed_reset": True, "plan_change": True},
+                {"reset": reset, "start": refill, "first_seen": refill,
+                 "last_seen": self.now - 30, "max_used": 1.73, "window": "week",
+                 "confirmed_reset": True},
+            ]
+        }
+        unsplit_peer_anchors = {"antigravity-gemini-weekly": [dict(unsplit_anchor, max_used=24.5)]}
+        for order in ([split_peer_anchors, unsplit_peer_anchors],
+                      [unsplit_peer_anchors, split_peer_anchors]):
+            with self.subTest(first_split=order[0] is split_peer_anchors):
+                Path(USAGE._QUOTA_ANCHOR_FILE).write_text(json.dumps({
+                    "anchors": {"_antigravity_key": account_key,
+                                "antigravity-gemini-weekly": [dict(unsplit_anchor)]}
+                }), encoding="utf-8")
+                payload = {
+                    "antigravity": {
+                        "available": True, "stale": False,
+                        "account": "user@example.com", "updated": self.now,
+                        "windows": [{
+                            "id": "antigravity-gemini-weekly", "used_pct": 1.73,
+                            "reset": reset, "usage_known": True,
+                        }],
+                    }
+                }
+                cache = self.cache([
+                    self.event("before-refill", 10_000, offset=-3 * 3600),
+                    self.event("after-refill", 200, offset=-1800),
+                ])
+                devices = [(USAGE._QUOTA_SELF_DEVICE, {}, None, {})]
+                empty_history = str(Path(self.tmp.name) / "missing_history.json")
+                with mock.patch.object(USAGE, "_QUOTA_HISTORY_FILE", empty_history), \
+                     mock.patch.object(USAGE, "_quota_detail_inputs", return_value=(payload, cache)), \
+                     mock.patch.object(USAGE, "_quota_device_ledgers", return_value=(devices, order)), \
+                     mock.patch.object(USAGE, "datetime", wraps=datetime) as clock:
+                    clock.now.return_value = datetime.fromtimestamp(self.now, timezone.utc)
+                    result = USAGE.build_quota_detail()
+                gemini = [c for c in result["cycles"]
+                          if c["tool"] == "antigravity" and c["window_id"] == "antigravity-gemini-weekly"]
+                self.assertEqual(len(gemini), 2)
+                current, previous = gemini
+                self.assertEqual((current["start"], current["end"], current["tokens"]), (refill, reset, 225))
+                self.assertTrue(current["projection_available"])
+                self.assertEqual((previous["start"], previous["end"], previous["tokens"]), (start, refill, 10_025))
+                self.assertTrue(previous["plan_change"])
+                # Local disk remains unmodified by peer merge.
+                saved = json.loads(Path(USAGE._QUOTA_ANCHOR_FILE).read_text())["anchors"]["antigravity-gemini-weekly"]
+                self.assertEqual(len(saved), 1)
+                self.assertNotIn("start", saved[0])
+
 
 if __name__ == "__main__":
     unittest.main()
