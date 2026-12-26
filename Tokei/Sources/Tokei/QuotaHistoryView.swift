@@ -319,7 +319,7 @@ struct QuotaHistoryView: View {
             Text(L("过往周期对比"))
                 .font(.system(size: Theme.fontSize(11), weight: .semibold))
                 .foregroundStyle(Color.primary.opacity(0.82))
-            if uneven {
+            if uneven || planChanged {
                 Text(planChanged
                      ? L("不足 7 天的是额度提前回满或中途换了套餐，长度和额度不一样，不能直接比。")
                      : L("不足 7 天的是重置时间被提前重锚，额度提前回满，长度不一样不能直接比。"))
