@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct QuotaChips: View {
+    enum Spacing { case regular, tight, dense }
+
     let tools: [QuotaHistoryTool]
+    var spacing: Spacing = .regular
     let selected: QuotaHistoryTool
     let select: (QuotaHistoryTool) -> Void
     @Environment(\.colorScheme) private var scheme
@@ -15,16 +18,18 @@ struct QuotaChips: View {
                 Button {
                     select(item)
                 } label: {
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(item.tint.opacity(selected ? 1 : 0.55))
-                            .frame(width: 7, height: 7)
+                    HStack(spacing: spacing == .regular ? 7 : 5) {
+                        if selected || spacing != .dense {
+                            Circle()
+                                .fill(item.tint.opacity(selected ? 1 : 0.55))
+                                .frame(width: 7, height: 7)
+                        }
                         Text(item.rawValue)
                             .font(.system(size: Theme.fontSize(13), weight: selected ? .semibold : .medium))
                             .foregroundStyle(selected ? palette.primary : palette.secondary)
                     }
-                    .padding(.leading, 12)
-                    .padding(.trailing, 14)
+                    .padding(.leading, spacing == .regular ? 12 : 7)
+                    .padding(.trailing, spacing == .regular ? 14 : 8)
                     .frame(height: 32)
                     .background(selected ? palette.surface : palette.sunken, in: shape)
                     .overlay {

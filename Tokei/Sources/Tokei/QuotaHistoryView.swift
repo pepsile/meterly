@@ -145,7 +145,6 @@ struct QuotaHistoryView: View {
 
     @ViewBuilder
     private var standardHistory: some View {
-        rangeControls.frame(maxWidth: .infinity, alignment: .trailing)
         if showsT3Claude {
             Text(["T3 Code", t3ClaudeInstance?.name].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: Theme.fontSize(11)))
@@ -503,22 +502,37 @@ struct QuotaHistoryView: View {
     }
 
     private var controls: some View {
-        HStack {
-            QuotaChips(tools: tabs, selected: tool) { tool = $0 }
-            Spacer(minLength: 4)
-            IconButton(icon: "slider.horizontal.3", label: L("管理标签"), iconOnly: true, action: manageQuota)
+        ViewThatFits(in: .horizontal) {
+            toolbar(.regular)
+            toolbar(.tight)
+            toolbar(.tight, menu: true)
+            toolbar(.dense, menu: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var rangeControls: some View {
+    private func toolbar(_ spacing: QuotaChips.Spacing, menu: Bool = false) -> some View {
         HStack(spacing: 6) {
-            if tool == .antigravity {
-                AntigravityWindowPicker(selection: $antigravityWindow, palette: palette)
+            QuotaChips(tools: tabs, spacing: spacing, selected: tool) { tool = $0 }
+            IconButton(icon: "slider.horizontal.3", label: L("管理标签"), iconOnly: true, action: manageQuota)
+                .fixedSize()
+            // Go has its own time range inside the chart.
+            if tool != .go {
+                Spacer(minLength: 0)
+                if tool == .antigravity {
+                    QuotaMenu(selection: $antigravityWindow, items: AntigravityHistoryWindow.allCases,
+                              label: "Antigravity", title: { L($0.title) }, palette: palette)
+                }
+                if menu {
+                    QuotaMenu(selection: $span, items: availableSpans, label: L("时间范围"),
+                              title: \.label, palette: palette)
+                } else {
+                    SegmentedTabs(selection: $span, items: availableSpans, style: .wide, title: \.label)
+                        .fixedSize()
+                        .accessibilityLabel(L("时间范围"))
+                }
             }
-            SegmentedTabs(selection: $span, items: availableSpans, style: .wide, title: \.label)
-                .accessibilityLabel(L("时间范围"))
         }
-        .fixedSize()
     }
 
     private func quotaChart(_ frame: QuotaHistoryFrame) -> some View {
@@ -1072,17 +1086,19 @@ private struct QuotaHistoryChart: View {
     }()
 }
 
-/// Compact 32pt menu button sized to the selected Antigravity window rather than
-/// NSPopUpButton's widest menu item, keeping the quota toolbar on one row.
-private struct AntigravityWindowPicker: View {
-    @Binding var selection: AntigravityHistoryWindow
+/// Size each menu to its current selection so hidden choices don't displace the time range.
+private struct QuotaMenu<Item: Equatable>: View {
+    @Binding var selection: Item
+    let items: [Item]
+    let label: String
+    let title: (Item) -> String
     let palette: PopoverPalette
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9)
-        let title = L(selection.title)
+        let current = title(selection)
         HStack(spacing: 5) {
-            Text(title)
+            Text(current)
                 .font(.system(size: Theme.fontSize(12), weight: .medium))
                 .foregroundStyle(palette.primary)
                 .lineLimit(1)
@@ -1096,18 +1112,21 @@ private struct AntigravityWindowPicker: View {
         .frame(height: 32)
         .background(palette.sunken, in: shape)
         .overlay { shape.strokeBorder(palette.rule, lineWidth: 0.75) }
-        .frame(maxWidth: 132)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityHidden(true)
         .overlay {
-            AntigravityWindowMenuButton(selection: selection) { selection = $0 }
+            QuotaMenuButton(label: label, current: current, titles: items.map(title)) { index in
+                selection = items[index]
+            }
         }
     }
 }
 
-private struct AntigravityWindowMenuButton: NSViewRepresentable {
-    let selection: AntigravityHistoryWindow
-    let select: (AntigravityHistoryWindow) -> Void
+private struct QuotaMenuButton: NSViewRepresentable {
+    let label: String
+    let current: String
+    let titles: [String]
+    let select: (Int) -> Void
 
     func makeNSView(context: Context) -> NSButton {
         let button = NSButton(title: "", target: context.coordinator, action: #selector(Coordinator.open(_:)))
@@ -1118,28 +1137,27 @@ private struct AntigravityWindowMenuButton: NSViewRepresentable {
 
     func updateNSView(_ button: NSButton, context: Context) {
         context.coordinator.button = self
-        let title = L(selection.title)
-        button.setAccessibilityLabel("Antigravity")
-        button.setAccessibilityValue(title)
-        button.toolTip = title
+        button.setAccessibilityLabel(label)
+        button.setAccessibilityValue(current)
+        button.toolTip = current
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(button: self) }
 
     @MainActor
     final class Coordinator: NSObject {
-        var button: AntigravityWindowMenuButton
+        var button: QuotaMenuButton
 
-        init(button: AntigravityWindowMenuButton) { self.button = button }
+        init(button: QuotaMenuButton) { self.button = button }
 
         @objc func open(_ anchor: NSButton) {
             let menu = NSMenu()
             menu.autoenablesItems = false
-            for window in AntigravityHistoryWindow.allCases {
-                let item = NSMenuItem(title: L(window.title), action: #selector(pick(_:)), keyEquivalent: "")
+            for (index, title) in button.titles.enumerated() {
+                let item = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
                 item.target = self
-                item.representedObject = window
-                item.state = window == button.selection ? .on : .off
+                item.tag = index
+                item.state = title == button.current ? .on : .off
                 menu.addItem(item)
             }
             let y = anchor.isFlipped ? anchor.bounds.maxY + 4 : anchor.bounds.minY - 4
@@ -1147,8 +1165,8 @@ private struct AntigravityWindowMenuButton: NSViewRepresentable {
         }
 
         @objc private func pick(_ item: NSMenuItem) {
-            guard let window = item.representedObject as? AntigravityHistoryWindow else { return }
-            button.select(window)
+            guard button.titles.indices.contains(item.tag) else { return }
+            button.select(item.tag)
         }
     }
 }

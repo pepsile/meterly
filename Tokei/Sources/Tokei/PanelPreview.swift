@@ -113,12 +113,15 @@ enum PanelPreview {
                 try renderPanel(content, size: size, scheme: scheme,
                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
             }
-            let goLayout = PanelLayoutContext(contentSize: wideSize)
-            goLayout.page = .detail
-            let go = PanelView(store: store, layout: goLayout, detailPane: .quota, historySelection: .go,
-                               dashboardFixture: dashboard, preview: true)
-                .defaultAppStorage(defaults).environment(\.colorScheme, scheme)
-            try renderPanel(go, size: wideSize, scheme: scheme, to: output, name: "detail-go-\(name)")
+            for tool in [QuotaHistoryTool.antigravity, .go] {
+                let quotaLayout = PanelLayoutContext(contentSize: wideSize)
+                quotaLayout.page = .detail
+                let quota = PanelView(store: store, layout: quotaLayout, detailPane: .quota, historySelection: tool,
+                                      dashboardFixture: dashboard, preview: true)
+                    .defaultAppStorage(defaults).environment(\.colorScheme, scheme)
+                let id = tool == .go ? "go" : "antigravity"
+                try renderPanel(quota, size: wideSize, scheme: scheme, to: output, name: "detail-\(id)-\(name)")
+            }
             for section in InsightsView.Section.allCases where section != .models {
                 let page = ScrollView {
                     InsightsView(store: store, fixture: .preview, section: section)

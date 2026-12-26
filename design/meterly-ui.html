@@ -2276,7 +2276,19 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 
 /* Quota History */
 /* Quota pace */
-#pane-quota #agWinSelect { field-sizing: content; max-width: 132px; height: 32px; padding-inline: 6px; }
+#pane-quota .mac-select { field-sizing: content; height:32px; padding-inline:8px; border-radius:9px; font-size:13px; }
+.quota-tools, .quota-filters { display:flex; align-items:center; gap:6px; flex:none; }
+.quota-toolbar .quota-tabs { flex-wrap:nowrap; }
+.quota-toolbar .tool-tab { white-space:nowrap; }
+.quota-toolbar.tight .tool-tab { padding-inline:8px 9px; gap:5px; }
+#pane-quota .quota-toolbar.tight .mac-select { padding-inline:4px; }
+.quota-toolbar #qSpanMenu, .quota-toolbar.compact #qSpanSeg { display:none; }
+.quota-toolbar.compact #qSpanMenu { display:block; }
+.quota-toolbar.dense .tool-tab { padding-inline:7px; }
+.quota-toolbar.dense .tool-tab:not(.active) .tool-dot { display:none; }
+.quota-toolbar.wrap { flex-wrap:wrap; }
+.quota-toolbar.wrap .quota-tools { flex:auto; flex-wrap:wrap; }
+.quota-toolbar.wrap .quota-tabs { display:contents; }
 #pane-quota .seg-lg .seg-btn { padding-inline: 6px; }
 .qp-card {
   --tint: color-mix(in srgb, var(--tool) 78%, var(--color-bg-surface));
@@ -5560,11 +5572,32 @@ function quotaWindowData(tool, windowLabel) {
     curve:[100,100,100,99.8,99.6,99.5,99.3,99,99,98.5,98.2,98,97.5,97] };
 }
 
+// Fit the controls to the selected window, not the longest option in its menu.
+function fitQuotaToolbar(bar) {
+  if (!bar?.clientWidth) return;
+  const modes = ['tight', 'compact', 'dense', 'wrap'];
+  bar.classList.remove(...modes);
+  for (const mode of modes) {
+    if (bar.scrollWidth <= bar.clientWidth) break;
+    bar.classList.add(mode);
+  }
+}
+let lastQuotaWidth;
+const quotaResize = new ResizeObserver(([entry]) => {
+  if (entry.contentRect.width === lastQuotaWidth) return;
+  lastQuotaWidth = entry.contentRect.width;
+  fitQuotaToolbar(entry.target.querySelector('.quota-toolbar'));
+});
+quotaResize.observe(document.getElementById('pane-quota'));
+
 function renderDashQuota() {
   const pane = document.getElementById('pane-quota');
   const q = quotaWindowData(state.quotaTool, state.antigravityQuotaWin);
   const isGo = state.quotaTool === 'go';
   const go = isGo && q.windows[state.goWindow];
+  const spans = ['1h', '6h', '24h', '1周'];
+  if (state.quotaTool !== 'antigravity') spans.push('1月', '1年');
+  if (!isGo && !spans.includes(state.quotaSpan)) state.quotaSpan = '24h';
   const span = isGo ? state.goSpan : state.quotaSpan;
   const pts = isGo ? go.curve.slice(-parseInt(span, 10) - 1) : q.curve;
   const pts5h = q.curve5h;
@@ -5626,27 +5659,32 @@ function renderDashQuota() {
 
   pane.innerHTML = `
     <div class="quota-toolbar">
-      <div class="tool-tabs quota-tabs" id="qToolSeg" role="tablist">${quotaTabsHTML(state.quotaTool)}</div>
-      <button class="icon-btn quota-action" id="manageQuota" title="管理标签" aria-label="管理标签">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-          <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
-        </svg>
-      </button>
-    </div>
-    ${isGo ? '' : `
-      <div class="filter-row">
-        ${state.quotaTool === 'antigravity' ? `
-          <select class="mac-select" id="agWinSelect">
-            ${['Gemini 5h', 'Claude / GPT 5h', 'Claude / GPT 周', 'Gemini 周', 'Gemini 4 Argon 周'].map(win =>
-              `<option value="${win}" ${state.antigravityQuotaWin === win ? 'selected' : ''}>${win}</option>`
-            ).join('')}
-          </select>
-        ` : ''}
-        <div class="seg seg-lg" id="qSpanSeg">
-          ${['1h', '6h', '24h', '1周', '1月', '1年'].map(sp => `<button class="seg-btn ${state.quotaSpan === sp ? 'active' : ''}" data-qs="${sp}">${sp}</button>`).join('')}
-        </div>
+      <div class="quota-tools">
+        <div class="tool-tabs quota-tabs" id="qToolSeg" role="tablist">${quotaTabsHTML(state.quotaTool)}</div>
+        <button class="icon-btn quota-action" id="manageQuota" title="管理标签" aria-label="管理标签">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
+          </svg>
+        </button>
       </div>
-    `}
+      ${isGo ? '' : `
+        <div class="quota-filters">
+          ${state.quotaTool === 'antigravity' ? `
+            <select class="mac-select" id="agWinSelect" aria-label="额度窗口">
+              ${['Gemini 周', 'Claude / GPT 周', 'Gemini 4 Argon 周'].map(win =>
+                `<option ${state.antigravityQuotaWin === win ? 'selected' : ''}>${win}</option>`
+              ).join('')}
+            </select>
+          ` : ''}
+          <div class="seg seg-lg" id="qSpanSeg" role="group" aria-label="时间范围">
+            ${spans.map(sp => `<button class="seg-btn ${span === sp ? 'active' : ''}" data-qs="${sp}" aria-pressed="${span === sp}">${sp}</button>`).join('')}
+          </div>
+          <select class="mac-select" id="qSpanMenu" aria-label="时间范围">
+            ${spans.map(sp => `<option ${span === sp ? 'selected' : ''}>${sp}</option>`).join('')}
+          </select>
+        </div>
+      `}
+    </div>
 
     ${isGo ? `
       <div class="section-head">
@@ -5705,6 +5743,12 @@ function renderDashQuota() {
     else state.quotaSpan = b.dataset.qs;
     renderDashQuota();
   }));
+  fitQuotaToolbar(pane.querySelector('.quota-toolbar'));
+  const spanMenu = pane.querySelector('#qSpanMenu');
+  if (spanMenu) spanMenu.onchange = () => {
+    state.quotaSpan = spanMenu.value;
+    renderDashQuota();
+  };
   pane.querySelector('#manageQuota').onclick = () => openQuotaPage(true);
   pane.querySelectorAll('[data-window]').forEach(b => b.onclick = () => {
     state.goWindow = Number(b.dataset.window);
