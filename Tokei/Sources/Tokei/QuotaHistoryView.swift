@@ -526,6 +526,7 @@ struct QuotaHistoryView: View {
                 if menu {
                     QuotaMenu(selection: $span, items: availableSpans, label: L("时间范围"),
                               title: \.label, palette: palette)
+                        .fixedSize()
                 } else {
                     SegmentedTabs(selection: $span, items: availableSpans, style: .wide, title: \.label)
                         .fixedSize()
@@ -1102,17 +1103,17 @@ private struct QuotaMenu<Item: Equatable>: View {
                 .font(.system(size: Theme.fontSize(12), weight: .medium))
                 .foregroundStyle(palette.primary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.82)
                 .truncationMode(.tail)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: Theme.fontSize(8.5), weight: .semibold))
                 .foregroundStyle(palette.secondary)
                 .fixedSize()
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 7)
         .frame(height: 32)
         .background(palette.sunken, in: shape)
         .overlay { shape.strokeBorder(palette.rule, lineWidth: 0.75) }
-        .fixedSize(horizontal: true, vertical: false)
         .accessibilityHidden(true)
         .overlay {
             QuotaMenuButton(label: label, current: current, titles: items.map(title)) { index in

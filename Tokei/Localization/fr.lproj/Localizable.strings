@@ -19,7 +19,7 @@
 "%@：%@失败，%@" = "%@ : %@ échoué, %@";
 "1 小时" = "1 heure";
 "15 分钟" = "15 min";
-"1周" = "1 semaine";
+"1周" = "1 sem.";
 "1年" = "1 an";
 "1月" = "1 mois";
 "2 小时" = "2 heures";
@@ -233,7 +233,7 @@
 "%@ 月额度" = "Quota mensuel %@";
 "上次额度重置到现在，所有设备合计，按 API 价折算" = "Depuis la dernière réinitialisation du quota, tous appareils confondus, aux tarifs API";
 "正在读取额度周期…" = "Lecture des cycles de quota…";
-"Gemini 4 Argon 周" = "Gemini 4 Argon - semaine";
+"Gemini 4 Argon 周" = "Gemini 4 Argon · sem.";
 "额度百分比" = "Pourcentage de quota";
 "Token 用量" = "Consommation de tokens";
 "本周期" = "Cycle en cours";
@@ -638,8 +638,8 @@
 "合计  %@" = "Total  %@";
 "已更新 %@ 个在线模型，保留 %@ 个历史模型 → %@" = "%@ modèles actifs mis à jour, %@ anciens modèles conservés → %@";
 "额度" = "Quota";
-"Gemini 周" = "Gemini par semaine";
-"Claude/GPT 周" = "Claude/GPT par semaine";
+"Gemini 周" = "Gemini · sem.";
+"Claude/GPT 周" = "Claude/GPT · sem.";
 "未知 (%@)" = "Inconnu (%@)";
 "价格核对已在后台进行" = "Vérification des tarifs déjà en cours en arrière-plan";
 "已核对 %@ 个 OpenAI 官方模型价格" = "Tarifs officiels de %@ modèles OpenAI vérifiés";
