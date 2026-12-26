@@ -35,7 +35,7 @@ from contextlib import ExitStack
 spec = importlib.util.spec_from_file_location('startup_usage', sys.argv[1])
 u = importlib.util.module_from_spec(spec); sys.modules[spec.name] = u; spec.loader.exec_module(u)
 names = ['fetch_codex_live_limits', 'fetch_codex_reset_cards', 'scan_claude_plan',
-         'scan_antigravity_quota']
+         'scan_antigravity_quota', 'scan_opencode_go_quota']
 with ExitStack() as stack:
     forbidden = [stack.enter_context(patch.object(u, name, side_effect=AssertionError(name))) for name in names]
     sys.argv = ['usage.30s.py', '--json', '--local-only', '--no-sync-snapshot']

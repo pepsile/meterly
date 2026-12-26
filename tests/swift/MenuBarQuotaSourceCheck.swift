@@ -47,8 +47,71 @@ struct MenuBarQuotaSourceCheck {
         try checkSlots()
         try checkLogosAndStyles()
         try checkTokenUsage()
+        try checkNotificationTargets()
 
         print("menu bar quota source checks passed")
+    }
+
+    private static func checkNotificationTargets() throws {
+        var usage = try decodeFixture(fixtureJSON)
+        usage.claude.q_updated = 1001
+        usage.codex.q_updated = 1002
+        usage.codex.plan = "pro"
+        usage.antigravity.account_key = "ag00112233445566"
+        usage.antigravity.updated = 1003
+        usage.opencode.quota?.account_key = "oc00112233445566"
+        usage.opencode.quota?.updated = 1004
+
+        try expect(
+            QuotaNotifications.alertTarget(for: .claude5h, in: usage, claude: "claude-login")
+                == .init(account: "claude-login", updated: 1001),
+            "Claude alert target should use Claude source and q_updated"
+        )
+        try expect(
+            QuotaNotifications.alertTarget(for: .codexWeek, in: usage, claude: "claude-login")
+                == .init(account: "pro", updated: 1002),
+            "Codex alert target should use Codex plan and q_updated"
+        )
+        try expect(
+            QuotaNotifications.alertTarget(for: .antigravityGeminiWeek, in: usage, claude: "claude-login")
+                == .init(account: "ag00112233445566", updated: 1003),
+            "Antigravity alert target should use Antigravity account_key and updated"
+        )
+        for source: MenuBarQuotaSource in [.opencodeGo5h, .opencodeGoWeek, .opencodeGoMonth] {
+            try expect(
+                QuotaNotifications.alertTarget(for: source, in: usage, claude: "claude-login")
+                    == .init(account: "oc00112233445566", updated: 1004),
+                "OpenCode Go alert target must use OpenCode Go account_key and updated, not Antigravity"
+            )
+        }
+
+        // OpenCode Go notifications must still resolve even when Antigravity is unconfigured.
+        usage.antigravity.account_key = nil
+        usage.antigravity.account = nil
+        usage.antigravity.updated = nil
+        try expect(
+            QuotaNotifications.alertTarget(for: .antigravityGeminiWeek, in: usage, claude: "claude-login") == nil,
+            "Antigravity alert target requires an account identity"
+        )
+        try expect(
+            QuotaNotifications.alertTarget(for: .opencodeGo5h, in: usage, claude: "claude-login")
+                == .init(account: "oc00112233445566", updated: 1004),
+            "OpenCode Go alert target must work without Antigravity"
+        )
+
+        // Legacy OpenCode Go readings without account_key fall back cleanly to plan/default.
+        usage.opencode.quota?.account_key = nil
+        try expect(
+            QuotaNotifications.alertTarget(for: .opencodeGoWeek, in: usage, claude: "claude-login")
+                == .init(account: "Go", updated: 1004),
+            "OpenCode Go alert target should fall back to plan when account_key is absent"
+        )
+
+        usage.opencode.quota?.available = false
+        try expect(
+            QuotaNotifications.alertTarget(for: .opencodeGoMonth, in: usage, claude: "claude-login") == nil,
+            "Unavailable OpenCode Go quota must not produce an alert target"
+        )
     }
 
     private static func checkTokenUsage() throws {

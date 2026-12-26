@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, date, timezone
 from pathlib import Path
 
 HOME = os.path.expanduser("~")
-_COLLECTOR_VERSION = "1.1.18"
+_COLLECTOR_VERSION = "1.1.19"
 APPDATA = os.environ.get("APPDATA") or os.path.join(HOME, "AppData", "Roaming")
 LOCALAPPDATA = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local")
 _IS_WINDOWS = os.name == "nt"
@@ -8222,7 +8222,27 @@ def _fetch_opencode_go_usage_json(api_key):
     )
 
 
-def _normalize_opencode_go_quota(payload, updated=None):
+_OPENCODE_GO_PEER_MAX_AGE = 20 * 60
+
+
+def _opencode_go_account_key(api_key):
+    """Stable, non-reversible account identity for matching synced readings."""
+    if not isinstance(api_key, str) or not api_key.strip():
+        return None
+    return hashlib.sha256(
+        f"opencode-go:account:v1:{api_key.strip()}".encode("utf-8")
+    ).hexdigest()[:16]
+
+
+def _opencode_go_reading_key(reading):
+    if isinstance(reading, dict):
+        key = reading.get("account_key")
+        if isinstance(key, str) and re.fullmatch("[0-9a-f]{16}", key):
+            return key
+    return None
+
+
+def _normalize_opencode_go_quota(payload, updated=None, account_key=None):
     usage = (payload.get("usage")
              if isinstance(payload, dict) and isinstance(payload.get("usage"), dict)
              else payload)
@@ -8248,7 +8268,7 @@ def _normalize_opencode_go_quota(payload, updated=None):
         return {}
     raw_plan = _first_present(payload, "plan", "tier") if isinstance(payload, dict) else None
     plan = raw_plan.strip() if isinstance(raw_plan, str) and raw_plan.strip() else "Go"
-    return {
+    result = {
         "available": True,
         "plan": plan,
         "account": None,
@@ -8258,6 +8278,94 @@ def _normalize_opencode_go_quota(payload, updated=None):
         "updated": int(updated if updated is not None else datetime.now().timestamp()),
         "stale": False,
     }
+    if isinstance(account_key, str) and re.fullmatch("[0-9a-f]{16}", account_key):
+        result["account_key"] = account_key
+    return result
+
+
+def _with_opencode_go_account_key(quota, account_key):
+    if not isinstance(quota, dict) or not quota.get("available"):
+        return quota or {}
+    if account_key and quota.get("account_key") != account_key:
+        return dict(quota, account_key=account_key)
+    return quota
+
+
+def _sync_opencode_go_quota(quota):
+    """The account-wide reading other devices may display: no API key, plan, or details."""
+    if (not isinstance(quota, dict) or not quota.get("available") or quota.get("stale")
+            or quota.get("source") == "peer"):
+        return None
+    updated = _provider_epoch(quota.get("updated"))
+    windows = [{key: row[key] for key in ("id", "title", "used_pct", "reset", "window_minutes")
+                if key in row}
+               for row in quota.get("windows") or []
+               if isinstance(row, dict)
+               and str(row.get("id") or "").startswith("opencode-go-")
+               and row.get("usage_known") is not False
+               and row.get("used_pct") is not None]
+    key = _opencode_go_reading_key(quota)
+    if not updated or not windows or not key:
+        return None
+    return {"updated": updated, "account_key": key, "windows": windows}
+
+
+def _opencode_go_peer_windows(reading):
+    rows = []
+    if not isinstance(reading.get("windows"), list):
+        return rows
+    for row in reading["windows"]:
+        if (not isinstance(row, dict) or row.get("usage_known") is False
+                or not str(row.get("id") or "").startswith("opencode-go-")):
+            continue
+        window = _provider_window(
+            row["id"], row.get("title") or row["id"], row.get("used_pct"),
+            row.get("reset"), row.get("window_minutes"), usage_known=True,
+        )
+        if window["used_pct"] is None:
+            continue
+        rows.append(window)
+    return rows
+
+
+def _peer_opencode_go_quota(account_key=None, now=None):
+    """Use only an exact match, or a single identifiable account when signed out."""
+    keys = set()
+    now = int(now if now is not None else time.time())
+    best = None
+    for device, snapshot in _sync_peer_snapshots():
+        reading = snapshot.get("_opencode_go_quota")
+        if not isinstance(reading, dict):
+            continue
+        updated = reading.get("updated")
+        if type(updated) is not int or not now - _OPENCODE_GO_PEER_MAX_AGE <= updated <= now + 300:
+            continue
+        peer_key = _opencode_go_reading_key(reading)
+        if not peer_key:
+            continue
+        rows = _opencode_go_peer_windows(reading)
+        if not rows:
+            continue
+        keys.add(peer_key)
+        if account_key and peer_key != account_key:
+            continue
+        if best is None or updated > best[0]:
+            best = (updated, device, reading, rows)
+    if (not account_key and len(keys) > 1) or best is None:
+        return None
+    updated, device, reading, rows = best
+    return {
+        "available": True,
+        "plan": "Go",
+        "account": None,
+        "account_key": reading["account_key"],
+        "windows": rows,
+        "details": [],
+        "source": "peer",
+        "device": device,
+        "updated": updated,
+        "stale": False,
+    }
 
 
 def scan_opencode_go_quota():
@@ -8265,26 +8373,34 @@ def scan_opencode_go_quota():
         return {}
     api_key = _opencode_go_api_key()
     if not api_key:
-        return {}
+        return _peer_opencode_go_quota(None) or {}
+    account_key = _opencode_go_account_key(api_key)
     marker = _provider_credential_marker("opencode-go", "usage-v1", api_key)
     cached = _cached_provider_quota("opencode-go", marker, _OPENCODE_GO_QUOTA_TTL)
     if cached:
-        return cached
+        return _with_opencode_go_account_key(cached, account_key)
+    quota = {}
     if _provider_quota_failure_is_recent(
             "opencode-go", marker, _OPENCODE_GO_QUOTA_FAILURE_BACKOFF):
-        return _cached_provider_quota(
+        quota = _cached_provider_quota(
             "opencode-go", marker, _OPENCODE_GO_QUOTA_FALLBACK_TTL, stale=True) or {}
-    try:
-        payload = _fetch_opencode_go_usage_json(api_key)
-        quota = _normalize_opencode_go_quota(payload)
-        if not quota.get("available"):
-            raise ValueError("empty OpenCode Go usage response")
-        _save_provider_quota_cache("opencode-go", marker, quota)
-        return quota
-    except Exception:
-        _record_provider_quota_failure("opencode-go", marker)
-        return _cached_provider_quota(
-            "opencode-go", marker, _OPENCODE_GO_QUOTA_FALLBACK_TTL, stale=True) or {}
+    else:
+        try:
+            payload = _fetch_opencode_go_usage_json(api_key)
+            quota = _normalize_opencode_go_quota(payload, account_key=account_key)
+            if not quota.get("available"):
+                raise ValueError("empty OpenCode Go usage response")
+            _save_provider_quota_cache("opencode-go", marker, quota)
+            return quota
+        except Exception:
+            _record_provider_quota_failure("opencode-go", marker)
+            quota = _cached_provider_quota(
+                "opencode-go", marker, _OPENCODE_GO_QUOTA_FALLBACK_TTL, stale=True) or {}
+    if not quota.get("available") or quota.get("stale"):
+        peer = _peer_opencode_go_quota(account_key)
+        if peer:
+            return peer
+    return _with_opencode_go_account_key(quota, account_key)
 
 
 def _opencode_message_day(message, session_id="", created_ms=0, estimate_missing_cost=False):
@@ -9323,8 +9439,10 @@ def _sync_safe_usage_payload(payload):
     opencode = snapshot.get("opencode")
     if isinstance(opencode, dict) and "quota" in opencode:
         cleaned_opencode = dict(opencode)
-        cleaned_opencode.pop("quota", None)
+        opencode_reading = _sync_opencode_go_quota(cleaned_opencode.pop("quota", None))
         snapshot["opencode"] = cleaned_opencode
+        if opencode_reading:
+            snapshot["_opencode_go_quota"] = opencode_reading
     errors = snapshot.get("_errors")
     if isinstance(errors, dict) and (
             "antigravity_quota" in errors or "opencode_quota" in errors):
