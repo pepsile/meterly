@@ -71,6 +71,9 @@ enum PanelPreview {
         store.lastUpdated = L("更新 %@", "14:28")
         store.syncSucceeded = true
         store.syncStatus = L("同步设置已保存")
+        if CommandLine.arguments.contains("--all-quota-tabs") {
+            store.quotaTabs.setVisible(true, .claude)
+        }
         seedHistory(store.quotaHistory, now: now)
         defer { store.quotaHistory.flushPendingWrites() }
 
@@ -110,6 +113,12 @@ enum PanelPreview {
                 try renderPanel(content, size: size, scheme: scheme,
                                 to: output, name: "detail-\(pane.rawValue)-\(name)")
             }
+            let goLayout = PanelLayoutContext(contentSize: wideSize)
+            goLayout.page = .detail
+            let go = PanelView(store: store, layout: goLayout, detailPane: .quota, historySelection: .go,
+                               dashboardFixture: dashboard, preview: true)
+                .defaultAppStorage(defaults).environment(\.colorScheme, scheme)
+            try renderPanel(go, size: wideSize, scheme: scheme, to: output, name: "detail-go-\(name)")
             for section in InsightsView.Section.allCases where section != .models {
                 let page = ScrollView {
                     InsightsView(store: store, fixture: .preview, section: section)
@@ -266,13 +275,22 @@ enum PanelPreview {
     }
 
     private static func seedHistory(_ history: QuotaHistoryStore, now: Int) {
-        for step in (0...24).reversed() {
-            let date = Date(timeIntervalSince1970: Double(now - step * 3_600))
-            let used = Double(24 - step)
-            history.record(QuotaCapture(claudeFiveHourRemaining: 100 - (used.truncatingRemainder(dividingBy: 12) * 4),
-                                        claudeWeekRemaining: 100 - used * 0.7,
-                                        claudeFableWeekRemaining: 100 - used * 0.9,
-                                        codexWeekRemaining: 100 - used * 1.2), at: date)
+        for step in (0...144).reversed() {
+            let sampled = now - step * 600
+            let reading = GoReading(account: "preview", updated: sampled, remaining: [
+                GoWindow.rolling.rawValue: 100 - Double((16 + 150 - step) % 30) * 2,
+                GoWindow.week.rawValue: 15 + Double(step / 2),
+                GoWindow.month.rawValue: 44 + Double(step / 4)
+            ])
+            var capture = QuotaCapture(go: reading)
+            if step.isMultiple(of: 6) {
+                let used = Double(24 - step / 6)
+                capture.claudeFiveHourRemaining = 100 - (used.truncatingRemainder(dividingBy: 12) * 4)
+                capture.claudeWeekRemaining = 100 - used * 0.7
+                capture.claudeFableWeekRemaining = 100 - used * 0.9
+                capture.codexWeekRemaining = 100 - used * 1.2
+            }
+            history.record(capture, at: Date(timeIntervalSince1970: Double(sampled)))
         }
     }
 
@@ -410,7 +428,14 @@ enum PanelPreview {
             "gemini": ["ranges": ranges(gemini, empty: geminiEmpty)],
             "antigravity": ["available": true, "plan": "Ultra", "updated": now - 231, "windows": windows] as JSON,
             "pi": ["ranges": ranges(pi, empty: [:])],
-            "opencode": ["ranges": ranges([:], empty: [:])],
+            "opencode": ["ranges": ranges([:], empty: [:]), "quota": [
+                "available": true, "account_key": "preview", "updated": now,
+                "windows": [
+                    ["id": GoWindow.rolling.rawValue, "used_pct": 32, "reset": now + 8400],
+                    ["id": GoWindow.week.rawValue, "used_pct": 85, "reset": now + 144000],
+                    ["id": GoWindow.month.rawValue, "used_pct": 56, "reset": now + 1296000]
+                ] as [JSON]
+            ] as JSON] as JSON,
         ]
         return try Usage.decode(from: JSONSerialization.data(withJSONObject: snapshot))
     }

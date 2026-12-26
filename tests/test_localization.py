@@ -32,7 +32,7 @@ DYNAMIC_KEYS = {
     # SyncManager.PeerLoadStage 的原始值，显示时 L(stage.rawValue)
     "配置", "读取", "时间戳", "用量结构", "面板数据", "时间范围",
     # 额度轨迹里的窗口标识，显示时 L(window)
-    "5 小时", "周 · 全部", "周 · Fable", "周",
+    "5 小时", "周 · 全部", "周 · Fable", "周", "周额度", "月额度",
     # UsageSummaryBuilder.formatUpdatedLine 按模板认前缀
     "更新于 %@", "更新 %@",
     # Dashboard 模型名：采集器的「合成 / 未知」拼上工具后缀

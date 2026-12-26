@@ -3,13 +3,14 @@ import SwiftUI
 
 struct SettingsView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case general, tools, menubar, sync
+        case general, tools, quota, menubar, sync
 
         var id: Self { self }
         var title: String {
             switch self {
             case .general: L("通用")
             case .tools: L("工具卡片")
+            case .quota: L("额度管理")
             case .menubar: L("菜单栏")
             case .sync: L("多设备同步")
             }
@@ -21,6 +22,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     let tab: Tab
     var preview = false
+    let onViewHistory: (QuotaHistoryTool?) -> Void
     let onViewClaude: () -> Void
     let onRunDiagnostics: () -> Void
 
@@ -81,6 +83,8 @@ struct SettingsView: View {
                         generalSettings
                     case .tools:
                         toolSettings
+                    case .quota:
+                        quotaTabSettings
                     case .menubar:
                         menuBarSettings
                     case .sync:
@@ -625,6 +629,41 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
+    private var quotaTabSettings: some View {
+        let tabs = store.quotaTabs
+        formGroup(L("额度历史")) {
+            HStack {
+                QuotaChips(tools: tabs.visible, selected: tabs.initial) { onViewHistory($0) }
+                Spacer(minLength: 4)
+                IconButton(icon: "chart.xyaxis.line", label: L("查看额度历史"), iconOnly: true) {
+                    onViewHistory(nil)
+                }
+            }
+            .padding(12)
+            rule
+            formRow(L("默认打开")) {
+                Picker(L("默认打开"), selection: $store.quotaTabs.fixed) {
+                    Text(L("记住上次选择")).tag(nil as QuotaHistoryTool?)
+                    ForEach(tabs.visible) { tool in Text(tool.rawValue).tag(Optional(tool)) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+        VStack(alignment: .leading, spacing: 7) {
+            formGroup(L("显示与排序"), note: L("已启用 %@ / %@", tabs.visible.count, tabs.order.count)) {
+                ForEach(tabs.order) { tool in
+                    if tool != tabs.order.first { rule }
+                    QuotaSourceRow(tool: tool, tabs: $store.quotaTabs)
+                }
+            }
+            Text(L("拖动左侧手柄调整顺序。隐藏标签不会停止采集或删除历史记录。"))
+                .font(.system(size: Theme.fontSize(11))).foregroundStyle(palette.secondary)
+                .padding(.horizontal, 4)
+        }
+    }
+
+    @ViewBuilder
     private var claudeQuotaSettings: some View {
         formRow(L("Claude 额度来源")) {
             segment(L("Claude 额度来源"), selection: Binding(
@@ -925,7 +964,7 @@ private struct ConnectionFieldStyle: ViewModifier {
     }
 }
 
-private struct SettingsSwitchStyle: ToggleStyle {
+struct SettingsSwitchStyle: ToggleStyle {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
 

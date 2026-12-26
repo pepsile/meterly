@@ -2,12 +2,13 @@ import AppKit
 import Charts
 import SwiftUI
 
-private extension QuotaHistoryTool {
+extension QuotaHistoryTool {
     var tint: Color {
         switch self {
         case .claude: return Theme.claude
         case .codex: return Theme.codex
         case .antigravity: return Theme.gemini
+        case .go: return Theme.opencode
         }
     }
 }
@@ -66,6 +67,11 @@ struct QuotaHistoryView: View {
     let onLoad: () -> Void
     @ObservedObject private var detail = QuotaDetailRepository.shared
     @Binding var tool: QuotaHistoryTool
+    let tabs: [QuotaHistoryTool]
+    let manageQuota: () -> Void
+    let goQuota: ProviderQuotaStat?
+    let refreshing: Bool
+    let retry: () -> Void
     var claudeQuotaSource: ClaudeQuotaSource = .claudeLogin
     var t3ClaudeInstance: T3ClaudeQuota.Instance?
     var sharedClaudeHistoryInstanceID: String?
@@ -79,6 +85,7 @@ struct QuotaHistoryView: View {
         case .claude: "claude"
         case .codex: "codex"
         case .antigravity: "antigravity"
+        case .go: "opencode-go"
         }
     }
     @State private var span: QuotaHistorySpan = .day
@@ -118,37 +125,11 @@ struct QuotaHistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             controls
-            if showsT3Claude {
-                Text(["T3 Code", t3ClaudeInstance?.name].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: Theme.fontSize(11)))
-                    .foregroundStyle(.secondary)
-            } else if let current = cycles.first(where: \.current) {
-                quotaSurface {
-                    QuotaCycleCard(cycle: current, tint: tool.tint, deviceKey: ledgerDeviceKey)
-                        .id(current.id)
-                }
-            } else if detail.payload == nil {
-                quotaSurface { cyclePlaceholder(L("正在读取额度周期…")) }
-            } else if detail.payload?.missing.contains(cycleTool) == true {
-                quotaSurface { cyclePlaceholder(missingHint(cycleTool)) }
-            } else if let ledgerDeviceKey, ledgerDeviceKey != DeviceScope.localLedgerKey {
-                quotaSurface { cyclePlaceholder(L("%@ 暂无本周期用量记录", ledgerDeviceKey)) }
-            }
-
-            if span.showsDailyTokens {
-                dailyTokensSection
-                pastCycles
+            if tool == .go {
+                GoQuotaHistory(history: history, quota: goQuota, refreshing: refreshing, retry: retry)
             } else {
-                let frame = makeFrame()
-                quotaCurveSection(frame)
-                pastCycles
-                dailyConsumptionSection(frame.daily)
-                changesSection(frame.projection)
-                if tool != .antigravity && !showsT3Claude && sharedClaudeInstanceID == nil {
-                    activitySection(frame.projection)
-                }
+                standardHistory
             }
-            footnote
         }
         .onAppear(perform: onLoad)
         .onChange(of: tool) { _ in
@@ -160,6 +141,42 @@ struct QuotaHistoryView: View {
         .onChange(of: showsT3Claude) { _ in
             if !availableSpans.contains(span) { span = .day }
         }
+    }
+
+    @ViewBuilder
+    private var standardHistory: some View {
+        rangeControls.frame(maxWidth: .infinity, alignment: .trailing)
+        if showsT3Claude {
+            Text(["T3 Code", t3ClaudeInstance?.name].compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: Theme.fontSize(11)))
+                .foregroundStyle(.secondary)
+        } else if let current = cycles.first(where: \.current) {
+            quotaSurface {
+                QuotaCycleCard(cycle: current, tint: tool.tint, deviceKey: ledgerDeviceKey)
+                    .id(current.id)
+            }
+        } else if detail.payload == nil {
+            quotaSurface { cyclePlaceholder(L("正在读取额度周期…")) }
+        } else if detail.payload?.missing.contains(cycleTool) == true {
+            quotaSurface { cyclePlaceholder(missingHint(cycleTool)) }
+        } else if let ledgerDeviceKey, ledgerDeviceKey != DeviceScope.localLedgerKey {
+            quotaSurface { cyclePlaceholder(L("%@ 暂无本周期用量记录", ledgerDeviceKey)) }
+        }
+
+        if span.showsDailyTokens {
+            dailyTokensSection
+            pastCycles
+        } else {
+            let frame = makeFrame()
+            quotaCurveSection(frame)
+            pastCycles
+            dailyConsumptionSection(frame.daily)
+            changesSection(frame.projection)
+            if tool != .antigravity && !showsT3Claude && sharedClaudeInstanceID == nil {
+                activitySection(frame.projection)
+            }
+        }
+        footnote
     }
 
     @ViewBuilder
@@ -486,54 +503,11 @@ struct QuotaHistoryView: View {
     }
 
     private var controls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                toolChips
-                Spacer(minLength: 8)
-                rangeControls
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                toolChips
-                rangeControls.frame(maxWidth: .infinity, alignment: .trailing)
-            }
+        HStack {
+            QuotaChips(tools: tabs, selected: tool) { tool = $0 }
+            Spacer(minLength: 4)
+            IconButton(icon: "slider.horizontal.3", label: L("管理标签"), iconOnly: true, action: manageQuota)
         }
-    }
-
-    private var toolChips: some View {
-        HStack(spacing: 6) {
-            ForEach(QuotaHistoryTool.allCases) { item in
-                let selected = item == tool
-                let shape = RoundedRectangle(cornerRadius: 9)
-                Button {
-                    tool = item
-                } label: {
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(item.tint.opacity(selected ? 1 : 0.55))
-                            .frame(width: 7, height: 7)
-                        Text(item.rawValue)
-                            .font(.system(size: Theme.fontSize(13), weight: selected ? .semibold : .medium))
-                            .foregroundStyle(selected ? palette.primary : palette.secondary)
-                    }
-                    .padding(.leading, 12)
-                    .padding(.trailing, 14)
-                    .frame(height: 32)
-                    .background(selected ? palette.surface : palette.sunken, in: shape)
-                    .overlay {
-                        if selected {
-                            shape.fill(item.tint.opacity(0.13))
-                            shape.strokeBorder(item.tint.opacity(0.4), lineWidth: 1)
-                        }
-                    }
-                    .contentShape(shape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .fixedSize()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L("工具"))
     }
 
     private var rangeControls: some View {
@@ -890,6 +864,13 @@ private struct QuotaDailyChart: View {
 /// Owns hover state so pointer movement redraws only the chart, not the parent
 /// page and its complete history projection.
 private struct QuotaHistoryChart: View {
+    private func recoveryAlignment(_ date: Date) -> Alignment {
+        let margin = end.timeIntervalSince(start) * 0.1
+        if date.timeIntervalSince(start) < margin { return .leading }
+        if end.timeIntervalSince(date) < margin { return .trailing }
+        return .center
+    }
+
     let projection: QuotaHistoryProjection
     let start: Date
     let end: Date
@@ -954,9 +935,10 @@ private struct QuotaHistoryChart: View {
                 RuleMark(x: .value(L("时间"), recovery.timestamp))
                     .foregroundStyle((colors[recovery.window] ?? Theme.codex).opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .annotation(position: .top, alignment: .center) {
+                    .annotation(position: .top, alignment: recoveryAlignment(recovery.timestamp)) {
                         Text(recovery.isFullRecovery ? L("回满") : L("回升"))
                             .font(.system(size: Theme.fontSize(9), weight: .semibold))
+                            .fixedSize()
                             .foregroundStyle(colors[recovery.window] ?? Theme.codex)
                     }
             }
@@ -976,7 +958,8 @@ private struct QuotaHistoryChart: View {
                 AxisValueLabel(
                     format: span.axisShowsDate
                         ? .dateTime.month(.twoDigits).day(.twoDigits)
-                        : .dateTime.hour().minute()
+                        : .dateTime.hour().minute(),
+                    anchor: value.index == value.count - 1 ? .topTrailing : .top
                 )
                     .font(.system(size: Theme.fontSize(8.5), design: .monospaced))
                     .foregroundStyle(Color.secondary)
@@ -1167,5 +1150,122 @@ private struct AntigravityWindowMenuButton: NSViewRepresentable {
             guard let window = item.representedObject as? AntigravityHistoryWindow else { return }
             button.select(window)
         }
+    }
+}
+
+private struct GoQuotaHistory: View {
+    @ObservedObject var history: QuotaHistoryStore
+    let quota: ProviderQuotaStat?
+    let refreshing: Bool
+    let retry: () -> Void
+    @State private var selected: GoWindow = .rolling
+    @State private var span: QuotaHistorySpan = .day
+    @Environment(\.colorScheme) private var scheme
+    private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
+    private var tint: Color { Theme.opencode }
+
+    var body: some View {
+        let now = Date()
+        let reading = quota?.goHistoryReading(at: now)
+        let stale = quota?.stale == true || (quota?.available == true && reading == nil)
+        HStack {
+            Text("OpenCode Go · " + L("剩余额度")).fontWeight(.semibold)
+            Spacer()
+            if let device = quota?.device { Text(device).lineLimit(1) }
+            if let updated = quota?.updated {
+                Text(L("更新于 %@", Fmt.localTime(updated)))
+                    .foregroundStyle(palette.secondary)
+            }
+            if stale { Text(L("读数已过期")).foregroundStyle(.orange) }
+        }
+        .font(.system(size: Theme.fontSize(12)))
+        if let quota, quota.available, !quota.windows.isEmpty {
+            HStack(spacing: 10) {
+                ForEach(GoWindow.allCases) { window in
+                    windowButton(window, quota: quota, now: now, stale: stale)
+                }
+            }
+        }
+        if reading == nil {
+            HStack {
+                Text(refreshing ? L("正在读取额度…") : L("暂无有效读数，请检查 OpenCode Go 登录状态或网络。"))
+                Spacer()
+                Button(L("重新读取"), action: retry)
+                    .buttonStyle(PopoverButtonStyle()).disabled(refreshing)
+            }
+            .font(.system(size: Theme.fontSize(12)))
+            .padding(14).modifier(InsetSurface())
+        }
+        if let key = quota?.account_key, !key.isEmpty {
+            curve(account: key, now: now)
+        }
+        Text(L("仅显示 OpenCode Go 订阅额度，不含 OpenCode 中使用的其他服务。"))
+            .font(.system(size: Theme.fontSize(11))).foregroundStyle(palette.secondary)
+    }
+
+    private func windowButton(_ window: GoWindow, quota: ProviderQuotaStat, now: Date, stale: Bool) -> some View {
+        let row = quota.windows.first { $0.id == window.rawValue }
+        let expired = row?.reset.map { $0 <= Int(now.timeIntervalSince1970) } ?? false
+        let value = row?.used_pct.flatMap { used -> Double? in
+            guard row?.usage_known == true, !expired, (0...100).contains(used) else { return nil }
+            return 100 - used
+        }
+        let active = selected == window
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return Button { selected = window } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text(L(window.title)).fontWeight(.semibold)
+                    Spacer()
+                    if active { Image(systemName: "checkmark").foregroundStyle(tint) }
+                }
+                Text(value.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" } ?? "—")
+                    .font(.system(size: Theme.fontSize(23), weight: .bold))
+                if let value {
+                    GeometryReader { geo in
+                        Capsule().fill(palette.sunken)
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(tint).frame(width: geo.size.width * value / 100)
+                            }
+                    }.frame(height: 4)
+                } else {
+                    Color.clear.frame(height: 4)
+                }
+                Text(expired ? L("已重置") : row?.reset.map { L("%@ 重置", Fmt.localTime($0)) } ?? "—")
+                    .font(.system(size: Theme.fontSize(11))).foregroundStyle(palette.secondary)
+            }
+            .padding(13)
+            .background(active ? tint.opacity(0.10) : Color.clear, in: shape)
+            .modifier(InsetSurface(radius: 10))
+            .overlay { if active { shape.strokeBorder(tint, lineWidth: 1.5) } }
+            .opacity(stale ? 0.65 : 1)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func curve(account: String, now: Date) -> some View {
+        let start = now.addingTimeInterval(-Double(span.rawValue) * 3600)
+        let points = history.goPoints(for: account).filter {
+            (Int(start.timeIntervalSince1970)...Int(now.timeIntervalSince1970)).contains($0.timestamp)
+        }
+        let projection = QuotaHistoryProjection(points: points, tool: .go, selectedWindow: selected.title)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(L(selected.title) + " · " + L("剩余额度")).fontWeight(.semibold)
+                Spacer()
+                SegmentedTabs(selection: $span, items: [.hour, .sixHours, .day], style: .wide, title: \.label)
+                    .fixedSize().accessibilityLabel(L("时间范围"))
+            }
+            if projection.lineData.count >= 2 {
+                QuotaHistoryChart(projection: projection, start: start, end: now, span: span,
+                                  colors: [selected.title: tint])
+            } else {
+                Text(projection.lineData.isEmpty ? L("此范围内暂无额度读数") : L("已记录首个读数，等待下一次采样。"))
+                    .foregroundStyle(palette.secondary).padding(.vertical, 8)
+            }
+        }
+        .padding(15).modifier(InsetSurface())
     }
 }

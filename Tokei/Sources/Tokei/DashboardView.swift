@@ -163,7 +163,8 @@ struct DashboardView: View {
     @Environment(\.colorScheme) private var scheme
     @Binding var pane: Pane
     @State private var range: RangeKey = .month
-    @State private var quotaTool: QuotaHistoryTool = .claude
+    @Binding var quotaTool: QuotaHistoryTool
+    let manageQuota: () -> Void
     @State private var filter: String?
     @State private var sorting: ModelSort = .cost
     @State private var expandedModels: Set<String> = []
@@ -221,6 +222,9 @@ struct DashboardView: View {
             InsightsView(store: store, fixture: insightFixture)
         case .quota:
             QuotaHistoryView(history: store.quotaHistory, onLoad: store.loadQuotaDetail, tool: $quotaTool,
+                             tabs: store.quotaTabs.visible, manageQuota: manageQuota,
+                             goQuota: store.usage?.opencode.quota, refreshing: store.isRefreshing,
+                             retry: { store.refresh() },
                              claudeQuotaSource: store.claudeQuotaSource, t3ClaudeInstance: store.t3ClaudeInstance,
                              sharedClaudeHistoryInstanceID: store.sharedClaudeHistoryInstanceID,
                              antigravityAccountKey: store.usage?.antigravity.account_key,

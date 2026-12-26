@@ -7,6 +7,7 @@ struct PanelView: View {
     @ObservedObject private var cycleDetail = QuotaDetailRepository.shared
     var scrollable = true
     @State var detailPane: DashboardView.Pane = .summary
+    @State var historySelection: QuotaHistoryTool? = nil
     @State var settingsTab: SettingsView.Tab = .general
     @State private var revealClaudeCard = false
     var insightFixture: InsightData?
@@ -113,7 +114,13 @@ struct PanelView: View {
             .onAppear {
                 if preview && previewShowsDiagnostics { diagnostics = true }
             }
-            .onChange(of: layout.page) { _ in diagnostics = false }
+            .onChange(of: layout.page) { page in
+                diagnostics = false
+                if page != .detail { historySelection = nil }
+            }
+            .onChange(of: detailPane) { pane in
+                if pane != .quota { historySelection = nil }
+            }
     }
 
     @ViewBuilder
@@ -192,9 +199,23 @@ struct PanelView: View {
                 cardsContent
             }
         case .detail:
-            DashboardView(store: store, pane: $detailPane, insightFixture: insightFixture, fixture: dashboardFixture)
+            DashboardView(store: store, pane: $detailPane, quotaTool: Binding(
+                get: { historySelection ?? store.quotaTabs.initial },
+                set: { tool in
+                    historySelection = tool
+                    store.quotaTabs.select(tool)
+                }
+            ), manageQuota: {
+                settingsTab = .quota
+                layout.page = .settings
+            }, insightFixture: insightFixture, fixture: dashboardFixture)
         case .settings:
-            SettingsView(store: store, tab: settingsTab, preview: preview, onViewClaude: {
+            SettingsView(store: store, tab: settingsTab, preview: preview, onViewHistory: { tool in
+                if let tool { store.quotaTabs.select(tool) }
+                historySelection = tool
+                detailPane = .quota
+                layout.page = .detail
+            }, onViewClaude: {
                 showClaude = true
                 revealClaudeCard = scrollable
                 layout.page = .cards

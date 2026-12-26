@@ -27,6 +27,9 @@ final class Store: ObservableObject {
 
     lazy var syncManager = SyncManager()
     let quotaHistory: QuotaHistoryStore
+    @Published var quotaTabs: QuotaTabs {
+        didSet { quotaTabs.save(to: defaults) }
+    }
     private let offline: Bool
     @Published private(set) var claudeQuotaSource: ClaudeQuotaSource
     @Published private(set) var t3ClaudeInstances: [T3ClaudeQuota.Instance] = []
@@ -58,6 +61,7 @@ final class Store: ObservableObject {
         self.offline = offline
         let preferences = defaults ?? .standard
         self.defaults = preferences
+        quotaTabs = QuotaTabs(preferences)
         claudeQuotaSource = preferences.string(forKey: ClaudeQuotaSource.defaultsKey)
             .flatMap(ClaudeQuotaSource.init(rawValue:)) ?? .claudeLogin
         t3ClaudeInstanceID = preferences.string(forKey: ClaudeQuotaSource.instanceDefaultsKey) ?? ""
@@ -390,7 +394,8 @@ final class Store: ObservableObject {
                 $0.key.hasPrefix("antigravity-") && $0.key.hasSuffix("-weekly")
             },
             antigravityAccountKey: usage.antigravity.account_key,
-            t3ClaudeInstanceID: claudeQuotaSource == .t3Code ? t3ClaudeInstance?.id : nil
+            t3ClaudeInstanceID: claudeQuotaSource == .t3Code ? t3ClaudeInstance?.id : nil,
+            go: quotaUsage.opencode.quota?.goHistoryReading()
         ))
     }
 

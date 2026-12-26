@@ -37,6 +37,8 @@ struct QuotaHistoryPoint: Codable, Equatable, Identifiable {
     var antigravityRemaining: [String: Double]?
     var antigravityAccountKey: String?
     var t3ClaudeReadings: [String: ClaudeReading]?
+    var goReadings: [String: GoReading]?
+    var goReading: GoReading? { goReadings?.count == 1 ? goReadings?.values.first : nil }
 
     var id: Int { timestamp }
 
@@ -58,6 +60,7 @@ struct QuotaCapture {
     var antigravityRemaining: [String: Double]
     var antigravityAccountKey: String?
     var t3ClaudeInstanceID: String?
+    var go: GoReading?
 
     init(
         claudeFiveHourRemaining: Double? = nil,
@@ -70,7 +73,8 @@ struct QuotaCapture {
         codexModelTotals: [String: Int] = [:],
         antigravityRemaining: [String: Double] = [:],
         antigravityAccountKey: String? = nil,
-        t3ClaudeInstanceID: String? = nil
+        t3ClaudeInstanceID: String? = nil,
+        go: GoReading? = nil
     ) {
         self.claudeFiveHourRemaining = claudeFiveHourRemaining
         self.claudeWeekRemaining = claudeWeekRemaining
@@ -83,6 +87,7 @@ struct QuotaCapture {
         self.antigravityRemaining = antigravityRemaining
         self.antigravityAccountKey = antigravityAccountKey
         self.t3ClaudeInstanceID = t3ClaudeInstanceID
+        self.go = go
     }
 }
 
@@ -122,6 +127,24 @@ final class QuotaHistoryStore: ObservableObject {
         // Preserve the old, anonymous series only while there is no identified history.
         if accountKey == nil && points.contains(where: { $0.antigravityAccountKey != nil }) { return [] }
         return points.filter { $0.antigravityRemaining != nil && $0.antigravityAccountKey == accountKey }
+    }
+
+    func goPoints(for account: String?) -> [QuotaHistoryPoint] {
+        guard let account, !account.isEmpty else { return [] }
+        return points.compactMap { point in
+            guard let reading = point.goReadings?[account] else { return nil }
+            return QuotaHistoryPoint(timestamp: reading.updated, goReadings: [account: reading])
+        }
+    }
+
+    private func newGoReading(_ sample: GoReading?, now: Int) -> [String: GoReading]? {
+        guard var sample, !sample.account.isEmpty, GoReading.isCurrent(sample.updated, at: now),
+              let valid = normalizedWindows(sample.remaining) else { return nil }
+        // The collector and peers can deliver the same cached sample for many minutes.
+        let latest = points.reversed().lazy.compactMap { $0.goReadings?[sample.account] }.first
+        if let latest, latest.updated >= sample.updated { return nil }
+        sample.remaining = valid
+        return [sample.account: sample]
     }
 
     func record(_ capture: QuotaCapture, at date: Date = Date()) {
@@ -200,7 +223,8 @@ final class QuotaHistoryStore: ObservableObject {
             codexActivity: codexActivity,
             antigravityRemaining: normalizedWindows(capture.antigravityRemaining),
             antigravityAccountKey: capture.antigravityAccountKey,
-            t3ClaudeReadings: t3Readings
+            t3ClaudeReadings: t3Readings,
+            goReadings: newGoReading(capture.go, now: Int(date.timeIntervalSince1970))
         )
 
         let hasUsefulData = incoming.claudeFiveHourRemaining != nil ||
@@ -209,6 +233,7 @@ final class QuotaHistoryStore: ObservableObject {
             incoming.codexWeekRemaining != nil ||
             incoming.antigravityRemaining != nil ||
             incoming.t3ClaudeReadings != nil ||
+            incoming.goReadings != nil ||
             !incoming.claudeActivity.isEmpty ||
             !incoming.codexActivity.isEmpty
 
@@ -373,6 +398,9 @@ final class QuotaHistoryStore: ObservableObject {
             merged.antigravityRemaining = sameAccount
                 ? (existing.antigravityRemaining ?? [:]).merging(windows) { _, latest in latest }
                 : windows
+        }
+        if let go = incoming.goReadings {
+            merged.goReadings = (existing.goReadings ?? [:]).merging(go) { _, latest in latest }
         }
         if let readings = incoming.t3ClaudeReadings {
             merged.t3ClaudeReadings = (existing.t3ClaudeReadings ?? [:])

@@ -108,6 +108,8 @@ struct QuotaHistoryStoreCheck {
         try checkDailyConsumption()
         try checkAntigravity(base: base, directory: directory)
         try checkT3Sources(base: base, directory: directory)
+        try checkQuotaTabs()
+        try checkGoHistory(directory, base)
         print("quota history store checks passed")
     }
 
@@ -458,6 +460,74 @@ struct QuotaHistoryStoreCheck {
             claudeActivity: activity,
             codexActivity: []
         )
+    }
+
+    private static func checkQuotaTabs() throws {
+        let name = "quota-tabs-test-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        var tabs = QuotaTabs(defaults)
+        try expect(tabs.visible == [.codex, .antigravity, .go] && tabs.initial == .codex, "fresh defaults")
+        tabs.select(.go)
+        tabs.fixed = .codex
+        tabs.move(.go, to: 0)
+        tabs.save(to: defaults)
+        tabs = QuotaTabs(defaults)
+        try expect(tabs.initial == .codex && tabs.visible.first == .go, "fixed start survives reordering")
+        tabs.setVisible(false, .codex)
+        try expect(tabs.fixed == nil && tabs.initial == .go, "hidden default uses last")
+        tabs.setVisible(false, .go)
+        tabs.setVisible(false, .antigravity)
+        try expect(tabs.visible == [.antigravity] && tabs.initial == .antigravity, "last tab stays visible")
+        tabs.setVisible(true, .claude)
+        tabs.select(.claude)
+        tabs.save(to: defaults)
+        try expect(QuotaTabs(defaults).initial == .claude, "remember after restart")
+        defaults.set(["bad", "Codex", "Codex"], forKey: "quotaTabs.order")
+        try expect(QuotaTabs(defaults).order.count == 4, "repair saved order")
+    }
+
+    private static func checkGoHistory(_ directory: URL, _ base: Date) throws {
+        let url = directory.appendingPathComponent("go.json")
+        let store = QuotaHistoryStore(fileURL: url)
+        let start = Int(base.timeIntervalSince1970)
+        var source = try JSONDecoder().decode(ProviderQuotaStat.self, from: Data("""
+        {"available":true, "updated":1800000000, "account_key":"a", "windows":[
+          {"id":"opencode-go-5h", "used_pct":100},
+          {"id":"opencode-go-weekly", "used_pct":24.5, "reset":1800000700},
+          {"id":"opencode-go-monthly","used_pct":12,"reset":1800000000},
+          {"id":"other", "used_pct":55}]}
+        """.utf8))
+        let actual = source.goHistoryReading(at: base)
+        try expect(actual?.remaining == ["opencode-go-5h": 0, "opencode-go-weekly": 75.5],
+                   "only known, unexpired Go windows are captured")
+        try expect(source.goHistoryReading(at: base.addingTimeInterval(1800)) == nil, "old cache is not live")
+        source.stale = true
+        try expect(source.goHistoryReading(at: base) == nil, "no stale points")
+        source.stale = false
+        source.account_key = nil
+        try expect(source.goHistoryReading(at: base) == nil, "no anonymous attribution")
+        func record(_ key: String, _ offset: Int, _ usedAt: Int, _ values: [String: Double]) {
+            var sample = QuotaCapture()
+            sample.go = GoReading(account: key, updated: start + usedAt, remaining: values)
+            store.record(sample, at: base.addingTimeInterval(Double(offset)))
+        }
+        let week = "opencode-go-weekly"
+        record("a", 0, 0, [week: 72, "opencode-go-monthly": 90])
+        record("b", 20, 20, [week: 0])
+        record("a", 60, 0, [week: 72])
+        record("a", 300, 300, [week: 62])
+        record("a", 600, 600, ["opencode-go-5h": 82])
+        record("a", 900, 900, [week: 32])
+        record("a", 3600, 3600, [week: 20])
+        store.flushPendingWrites()
+        let read = QuotaHistoryStore(fileURL: url)
+        let a = read.goPoints(for: "a")
+        try expect(a.count == 5 && read.goPoints(for: "b").count == 1, "account isolation and cache deduplication")
+        try expect(read.goPoints(for: nil).isEmpty, "no cross-account fallback")
+        let projection = QuotaHistoryProjection(points: a, tool: .go, selectedWindow: GoWindow.week.title)
+        try expect(projection.lineData.map(\.remaining) == [72, 62, 32, 20], "partial readings must not become zero")
+        try expect(Set(projection.lineData.map(\.segment)).count == 3, "missing readings and long gaps split curves")
     }
 
     private static func expect(

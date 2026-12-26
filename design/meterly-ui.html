@@ -2277,7 +2277,6 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
 /* Quota History */
 /* Quota pace */
 #pane-quota #agWinSelect { field-sizing: content; max-width: 132px; height: 32px; padding-inline: 6px; }
-#pane-quota .tool-tab { padding-inline: 5px; gap:5px; }
 #pane-quota .seg-lg .seg-btn { padding-inline: 6px; }
 .qp-card {
   --tint: color-mix(in srgb, var(--tool) 78%, var(--color-bg-surface));
@@ -3352,6 +3351,53 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   .qstrip-vdiv { display: none; }
   .qstrip-items.cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* Quota history preferences */
+.quota-tabs { display:flex; gap:6px; flex-wrap:wrap; min-width:0; }
+.quota-toolbar, .quota-preview, .quota-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.quota-heading { margin:0 3px 7px; color:var(--color-text-secondary); font-size:12px; font-weight:600; }
+.quota-action { flex:none; width:30px; height:30px; color:var(--color-text-tertiary); border-radius:8px; }
+.quota-action:is(:hover,:focus-visible) { color:var(--color-text-primary); background:var(--color-bg-sunken); }
+.quota-preview { padding:14px 10px 14px 14px; border-bottom:1px solid var(--color-separator); }
+.quota-note { margin:7px 4px 0; font-size:11.5px; color:var(--color-text-secondary); }
+.quota-source { gap:10px; min-height:56px; padding:9px 14px 9px 8px; }
+.quota-source .form-row-label { flex:1; }
+.quota-source .form-label { font-weight:550; }
+.quota-source .form-caption { color:var(--color-text-secondary); }
+.quota-source.off :is(.quota-symbol,.form-row-label) { opacity:.58; }
+.quota-symbol { width:32px; height:32px; display:grid; place-items:center; border-radius:9px; color:var(--tool);
+  background:color-mix(in srgb, var(--tool) 12%, transparent); }
+.quota-symbol svg { width:19px; height:19px; }
+.quota-grip { display:grid; place-items:center; color:var(--color-text-tertiary); width:24px; height:32px;
+  cursor:grab; touch-action:none; border-radius:5px; }
+.quota-grip:hover { color:var(--color-text-primary); background:var(--color-bg-sunken); }
+.quota-grip:active { cursor:grabbing; }
+.quota-source.moving { opacity:.55; }
+.quota-source.before { box-shadow:inset 0 2px var(--color-accent-solid); }
+.quota-source.after { box-shadow:inset 0 -2px var(--color-accent-solid); }
+.quota-source button:disabled { opacity:.42; cursor:default; }
+.quota-source button:focus-visible, #quotaStart:focus-visible, .go-window:focus-visible {
+  outline:2px solid var(--color-accent-solid); outline-offset:2px;
+}
+.qstrip-provider:disabled { cursor:default; background:none; }
+.go-windows { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.go-window { text-align:left; padding:13px; background:var(--color-bg-surface); border-radius:var(--radius-group);
+  box-shadow:var(--shadow-card); display:grid; gap:7px; }
+.go-window:hover { background:var(--color-bg-surface-hover); }
+.go-window[aria-pressed=true] { box-shadow:inset 0 0 0 1.5px var(--tool-opencode);
+  background:color-mix(in srgb, var(--tool-opencode) 7%, var(--color-bg-surface)); }
+.go-window strong { font-size:23px; letter-spacing:-.6px; line-height:1.2; }
+.go-window .meter-fill { background:var(--tool-opencode); }
+.go-window .form-caption { color:var(--color-text-secondary); }
+.go-legend { font-size:11.5px; color:var(--color-text-secondary); }
+@media(max-width:560px) {
+  .quota-tabs .tool-tab { padding-inline:9px; gap:5px; font-size:12px; }
+  .quota-source { gap:6px; padding-inline:4px 10px; }
+  .go-windows { gap:6px; }
+  .go-window { padding:9px; }
+  .go-window strong { font-size:20px; }
+}
 </style>
 </head>
 <body>
@@ -3754,6 +3800,7 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
       <div class="settings-body" id="settingsBody">
         <div id="stab-general" class="settings-pane active"></div>
         <div id="stab-tools" class="settings-pane"></div>
+        <div id="stab-quota" class="settings-pane"></div>
         <div id="stab-menubar" class="settings-pane"></div>
         <div id="stab-sync" class="settings-pane"></div>
       </div>
@@ -4060,6 +4107,17 @@ const DAILY_SERIES = (() => {
 const RHYTHM_24H = [18, 9, 4, 2, 1, 1, 3, 8, 22, 46, 68, 74, 51, 44, 79, 86, 92, 81, 63, 49, 58, 72, 64, 38];
 
 const QUOTA_HISTORY_DATA = {
+  go: {
+    name: 'OpenCode Go', color: 'var(--tool-opencode)',
+    windows: [
+      { name: '5 小时', reset: '16:46 重置',
+        curve: [86,75,66,52,48,100,94,86,72,68,100,97,93,86,79,100,89,74,67,48,35,100,92,81,68] },
+      { name: '周额度', reset: '周一 08:00 重置',
+        curve: [89,85,81,75,74,74,71,68,63,61,61,60,59,56,53,53,49,43,40,32,27,27,24,20,15] },
+      { name: '月额度', reset: '下月 12 日重置',
+        curve: [81,79,77,74,73,73,72,70,68,67,67,66,66,64,63,63,61,58,56,52,50,50,48,46,44] }
+    ]
+  },
   claude: {
     name: 'Claude Code', color: 'var(--tool-claude)', windowLabel: '周 · 全部',
     remaining: 85, used: 15, hours: 168, elapsed: 37.5, resetIn: '4d 9h 后回满', cycleTokens: 61200000, cycleCost: 78.40,
@@ -4339,6 +4397,36 @@ const WRAPPED_DATA = {
 // =========================================================
 // Application State
 // =========================================================
+const quotaSettingsKey = 'meterly.prototype.quotaTabs';
+const quotaTools = ['codex', 'antigravity', 'go', 'claude'];
+
+function loadQuotaTabs() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(quotaSettingsKey)); } catch { /* Use demo defaults. */ }
+  const valid = id => quotaTools.includes(id);
+  const order = Array.isArray(saved?.order) ? [...new Set([...saved.order.filter(valid), ...quotaTools])] : [...quotaTools];
+  const hidden = Array.isArray(saved?.hidden) ? order.filter(id => saved.hidden.includes(id)) : ['claude'];
+  if (order.every(id => hidden.includes(id))) hidden.length = 0;
+  const visible = id => valid(id) && !hidden.includes(id);
+  return { order, hidden, start: visible(saved?.start) ? saved.start : 'last',
+    last: visible(saved?.last) ? saved.last : order.find(visible) };
+}
+
+const quotaTabs = loadQuotaTabs();
+function visibleQuotaTools() {
+  return quotaTabs.order.filter(id => !quotaTabs.hidden.includes(id));
+}
+function initialQuotaTool() {
+  return quotaTabs.start === 'last' ? quotaTabs.last : quotaTabs.start;
+}
+function saveQuotaTabs() {
+  try { localStorage.setItem(quotaSettingsKey, JSON.stringify(quotaTabs)); } catch { /* Session only. */ }
+}
+function selectQuotaTool(tool) {
+  state.quotaTool = quotaTabs.last = tool;
+  saveQuotaTabs();
+}
+
 const state = {
   view: 'popover',       // menubar | popover
   popPage: 'cards',      // cards | detail | settings — pages inside the popover
@@ -4361,7 +4449,9 @@ const state = {
   modelSort: 'cost',     // cost | tokens | tps | ttft
   expandedModelKey: null,
   expandedBadgeId: null,
-  quotaTool: 'claude',
+  quotaTool: initialQuotaTool(),
+  goWindow: 0,
+  goSpan: '24h',
   quotaSpan: '24h',
   antigravityQuotaWin: 'Gemini 周',
   diagOpen: false,
@@ -5473,7 +5563,10 @@ function quotaWindowData(tool, windowLabel) {
 function renderDashQuota() {
   const pane = document.getElementById('pane-quota');
   const q = quotaWindowData(state.quotaTool, state.antigravityQuotaWin);
-  const pts = q.curve;
+  const isGo = state.quotaTool === 'go';
+  const go = isGo && q.windows[state.goWindow];
+  const span = isGo ? state.goSpan : state.quotaSpan;
+  const pts = isGo ? go.curve.slice(-parseInt(span, 10) - 1) : q.curve;
   const pts5h = q.curve5h;
   const w = 640, h = 152, padL = 32, padR = 12, padT = 12, padB = 22;
   const plotW = w - padL - padR, plotH = h - padT - padB;
@@ -5497,29 +5590,51 @@ function renderDashQuota() {
   const xLabels = {
     '1h': ['13:28', '13:48', '14:08', '14:28'],
     '6h': ['08:28', '10:28', '12:28', '14:28'],
-    '24h': ['00:00', '06:00', '12:00', '14:28'],
+    '24h': isGo ? ['昨天 14:28', '22:28', '06:28', '14:28'] : ['00:00', '06:00', '12:00', '14:28'],
     '1周': ['11-22', '11-24', '11-26', '11-28'],
     '1月': ['10-29', '11-08', '11-18', '11-28'],
     '1年': ['2025-12', '2026-04', '2026-08', '2026-11'],
-  }[state.quotaSpan];
+  }[span];
 
   const xTicks = xLabels.map((lbl, i) => {
     const x = padL + (i / (xLabels.length - 1)) * plotW;
     return `<text x="${x}" y="${h - 4}" text-anchor="${i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}" font-size="10" fill="var(--color-text-tertiary)" class="tabular">${lbl}</text>`;
   }).join('');
 
-  const peakCycle = Math.max(...q.cycles.map(c => c.tok), 1);
+  const peakCycle = isGo ? 0 : Math.max(...q.cycles.map(c => c.tok), 1);
+
+  const curveCard = `
+      <div class="section-card">
+        <div class="section-head">
+          <span class="section-title">${isGo ? go.name + ' · 剩余额度' : '剩余额度变化曲线'}</span>
+          ${isGo ? `<div class="seg" id="qSpanSeg">${['1h','6h','24h'].map(sp =>
+            `<button class="seg-btn ${span === sp ? 'active' : ''}" data-qs="${sp}">${sp}</button>`).join('')}</div>` : `
+          <div style="display:flex;gap:12px;font-size:11px;color:var(--color-text-tertiary);">
+            <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:2px;background:${q.color};display:inline-block;"></span>周额度</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:2px;background:var(--color-text-tertiary);display:inline-block;opacity:0.65;"></span>5h 额度</span>
+          </div>`}
+        </div>
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;">
+          ${yTicks}
+          ${xTicks}
+          <path d="${areaPath}" fill="${q.color}" opacity="0.10"/>
+          ${isGo ? '' : `<path d="${toPath(pts5h)}" fill="none" stroke="var(--color-text-tertiary)" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.7"/>`}
+          <path d="${toPath(pts)}" fill="none" stroke="${q.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+  `;
 
   pane.innerHTML = `
-    <div class="filter-row">
-      <div class="tool-tabs" id="qToolSeg" role="tablist">
-        ${['claude', 'codex', 'antigravity'].map(t => `
-          <button class="tool-tab pressable ${state.quotaTool === t ? 'active' : ''}" role="tab"
-                  aria-selected="${state.quotaTool === t}" data-qt="${t}" style="--tool:${QUOTA_HISTORY_DATA[t].color};">
-            <span class="tool-dot"></span>${QUOTA_HISTORY_DATA[t].name}
-          </button>`).join('')}
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
+    <div class="quota-toolbar">
+      <div class="tool-tabs quota-tabs" id="qToolSeg" role="tablist">${quotaTabsHTML(state.quotaTool)}</div>
+      <button class="icon-btn quota-action" id="manageQuota" title="管理标签" aria-label="管理标签">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
+        </svg>
+      </button>
+    </div>
+    ${isGo ? '' : `
+      <div class="filter-row">
         ${state.quotaTool === 'antigravity' ? `
           <select class="mac-select" id="agWinSelect">
             ${['Gemini 5h', 'Claude / GPT 5h', 'Claude / GPT 周', 'Gemini 周', 'Gemini 4 Argon 周'].map(win =>
@@ -5531,55 +5646,72 @@ function renderDashQuota() {
           ${['1h', '6h', '24h', '1周', '1月', '1年'].map(sp => `<button class="seg-btn ${state.quotaSpan === sp ? 'active' : ''}" data-qs="${sp}">${sp}</button>`).join('')}
         </div>
       </div>
-    </div>
+    `}
 
-    ${quotaPaceCard(q)}
-
-    <div class="section-card">
+    ${isGo ? `
       <div class="section-head">
-        <span class="section-title">剩余额度变化曲线</span>
-        <div style="display:flex;gap:12px;font-size:11px;color:var(--color-text-tertiary);">
-          <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:2px;background:${q.color};display:inline-block;"></span>周额度</span>
-          <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:2px;background:var(--color-text-tertiary);display:inline-block;opacity:0.65;"></span>5h 额度</span>
+        <span class="section-title">OpenCode Go · 剩余额度</span>
+        <span class="section-meta">示例数据 · ${{ normal:'14:28 更新', syncing:'同步中…', stale:'上次更新 10:28 · 已过期', error:'读取失败' }[state.appState]}</span>
+      </div>
+      ${state.appState === 'error' ? `
+        <div class="section-card" role="status">
+          <span class="section-title">暂时无法读取 OpenCode Go 额度</span>
+          <div class="section-head"><span>请检查网络或 Go 登录状态。</span>
+            <button id="retryGo" class="mac-btn">重新读取</button></div>
+        </div>` : `
+        <div class="go-windows">
+          ${q.windows.map((win,i) => `
+            <button class="go-window tabular" data-window="${i}" aria-pressed="${i === state.goWindow}">
+              <span class="section-title">${win.name}</span>
+              <strong>${win.curve.at(-1)}%</strong>
+              <span class="meter"><span class="meter-fill" style="display:block;width:${win.curve.at(-1)}%"></span></span>
+              <span class="form-caption">${state.appState === 'stale' ? '等待读数更新' : win.reset}</span>
+            </button>`).join('')}
+        </div>
+        ${curveCard}
+      `}
+      <div class="go-legend">仅显示 OpenCode Go 订阅额度，不含 OpenCode 中使用的其他服务。</div>
+    ` : `
+      ${quotaPaceCard(q)}
+      ${curveCard}
+
+      <div class="section-card">
+        <div class="section-head">
+          <span class="section-title">过往周期对比</span>
+          <span class="section-meta tabular">最近 ${q.cycles.length} 个周期</span>
+        </div>
+        <div class="tabular">
+          ${q.cycles.map(c => `
+            <div class="cycle-row">
+              <span class="mono" style="font-size:11.5px;color:var(--color-text-secondary);">${c.span}</span>
+              <span style="font-size:11px;color:var(--color-text-tertiary);text-align:end;">${c.days}</span>
+              <div class="meter" style="height:6px;"><div class="meter-fill" style="width:${(c.tok / peakCycle * 100).toFixed(1)}%;background:${q.color};opacity:0.75;"></div></div>
+              <span style="font-weight:600;text-align:end;">${fmtTokens(c.tok)}</span>
+              <span style="color:var(--color-text-secondary);text-align:end;">≈ $${c.cost.toFixed(0)}</span>
+              <span style="color:var(--color-text-tertiary);font-size:11.5px;text-align:end;">用至 ${c.used}%</span>
+            </div>
+          `).join('')}
         </div>
       </div>
-      <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:156px;display:block;">
-        ${yTicks}
-        ${xTicks}
-        <path d="${areaPath}" fill="${q.color}" opacity="0.10"/>
-        <path d="${toPath(pts5h)}" fill="none" stroke="var(--color-text-tertiary)" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.7"/>
-        <path d="${toPath(pts)}" fill="none" stroke="${q.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </div>
-
-    <div class="section-card">
-      <div class="section-head">
-        <span class="section-title">过往周期对比</span>
-        <span class="section-meta tabular">最近 ${q.cycles.length} 个周期</span>
-      </div>
-      <div class="tabular">
-        ${q.cycles.map(c => `
-          <div class="cycle-row">
-            <span class="mono" style="font-size:11.5px;color:var(--color-text-secondary);">${c.span}</span>
-            <span style="font-size:11px;color:var(--color-text-tertiary);text-align:end;">${c.days}</span>
-            <div class="meter" style="height:6px;"><div class="meter-fill" style="width:${(c.tok / peakCycle * 100).toFixed(1)}%;background:${q.color};opacity:0.75;"></div></div>
-            <span style="font-weight:600;text-align:end;">${fmtTokens(c.tok)}</span>
-            <span style="color:var(--color-text-secondary);text-align:end;">≈ $${c.cost.toFixed(0)}</span>
-            <span style="color:var(--color-text-tertiary);font-size:11.5px;text-align:end;">用至 ${c.used}%</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>
+    `}
   `;
 
   pane.querySelectorAll('[data-qt]').forEach(b => b.addEventListener('click', () => {
-    state.quotaTool = b.dataset.qt;
+    selectQuotaTool(b.dataset.qt);
     renderDashQuota();
   }));
   pane.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', () => {
-    state.quotaSpan = b.dataset.qs;
+    if (isGo) state.goSpan = b.dataset.qs;
+    else state.quotaSpan = b.dataset.qs;
     renderDashQuota();
   }));
+  pane.querySelector('#manageQuota').onclick = () => openQuotaPage(true);
+  pane.querySelectorAll('[data-window]').forEach(b => b.onclick = () => {
+    state.goWindow = Number(b.dataset.window);
+    renderDashQuota();
+  });
+  const retry = pane.querySelector('#retryGo');
+  if (retry) retry.onclick = () => setAppState('normal');
   const agSel = document.getElementById('agWinSelect');
   if (agSel) {
     agSel.addEventListener('change', (e) => {
@@ -5867,7 +5999,7 @@ function renderDiagSheet() {
 // VIEW 4: Settings Window
 // =========================================================
 function renderSettings() {
-  const tabTitles = { general: '通用', tools: '工具卡片', menubar: '菜单栏', sync: '多设备同步' };
+  const tabTitles = { general: '通用', tools: '工具卡片', quota: '额度管理', menubar: '菜单栏', sync: '多设备同步' };
   document.getElementById('settingsWinTitle').textContent = tabTitles[state.settingsTab];
 
   document.querySelectorAll('#settingsTabs .settings-tab').forEach(t => {
@@ -5879,6 +6011,7 @@ function renderSettings() {
 
   renderSettingsGeneral();
   renderSettingsTools();
+  renderQuotaSettings();
   renderSettingsMenuBar();
   renderSettingsSync();
 }
@@ -6019,6 +6152,137 @@ function renderSettingsGeneral() {
   document.getElementById('btnRunDiag').addEventListener('click', () => {
     state.diagOpen = true;
     renderDiagSheet();
+  });
+}
+
+function openQuotaPage(settings, tool = initialQuotaTool()) {
+  state.popPage = settings ? 'settings' : 'detail';
+  if (settings) state.settingsTab = 'quota';
+  else {
+    state.dashPane = 'quota';
+    state.quotaTool = tool;
+  }
+  renderPopPage();
+  document.getElementById(settings ? 'popSettingsPage' : 'popDetailPage').scrollTop = 0;
+}
+
+function quotaTabsHTML(active, preview = false) {
+  return visibleQuotaTools().map(id => {
+    const q = QUOTA_HISTORY_DATA[id];
+    const action = preview ? `data-preview="${id}" title="查看 ${q.name} 额度历史"` :
+      `data-qt="${id}" role="tab" aria-selected="${active === id}"`;
+    return `<button class="tool-tab pressable ${active === id ? 'active' : ''}" ${action} style="--tool:${q.color}">
+      <span class="tool-dot"></span>${q.name}</button>`;
+  }).join('');
+}
+
+function renderQuotaSettings() {
+  const el = document.getElementById('stab-quota');
+  const visible = visibleQuotaTools();
+  const icons = {
+    codex: LOGOS.openai, antigravity: LOGOS.gemini, claude: LOGOS.claude,
+    go: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h18v20H3zM7 6v12h10V6z"/><path opacity=".4" d="M7 10h10v8H7z"/></svg>'
+  };
+  const notes = { codex: '5 小时 · 周额度', antigravity: 'Gemini、Claude / GPT · 5 小时及周额度',
+    go: '5 小时 · 周额度 · 月额度', claude: '5 小时 · 周额度' };
+  el.innerHTML = `
+    <div>
+      <div class="quota-heading">额度历史</div>
+      <div class="form-group">
+        <div class="quota-preview">
+          <div class="quota-tabs" aria-label="标签预览">${quotaTabsHTML(initialQuotaTool(), true)}</div>
+          <button class="icon-btn quota-action" id="viewHistory" title="查看额度历史" aria-label="查看额度历史">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 4v14.5a2 2 0 0 0 2 2H21M7 14l4.5-5 4 3 5-6"/>
+            </svg>
+          </button>
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="quotaStart">默认打开</label>
+          <select class="mac-select" id="quotaStart">
+            <option value="last">记住上次选择</option>
+            ${visible.map(id => `<option value="${id}" ${quotaTabs.start === id ? 'selected' : ''}>${QUOTA_HISTORY_DATA[id].name}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="quota-heading">显示与排序<span class="section-meta">已显示 ${visible.length} / ${quotaTabs.order.length}</span></div>
+      <div class="form-group" id="quotaList">
+        ${quotaTabs.order.map(id => {
+          const q = QUOTA_HISTORY_DATA[id], on = visible.includes(id);
+          const locked = on && visible.length === 1;
+          return `<div class="form-row quota-source ${on ? '' : 'off'}" data-source="${id}" style="--tool:${q.color}">
+            <button class="quota-grip" title="拖动或按上下方向键排序" aria-label="调整 ${q.name} 顺序" aria-keyshortcuts="ArrowUp ArrowDown">
+              <svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true">
+                <circle cx="3" cy="4" r="1.35"/><circle cx="9" cy="4" r="1.35"/><circle cx="3" cy="9" r="1.35"/><circle cx="9" cy="9" r="1.35"/><circle cx="3" cy="14" r="1.35"/><circle cx="9" cy="14" r="1.35"/>
+              </svg>
+            </button>
+            <span class="quota-symbol">${icons[id]}</span>
+            <div class="form-row-label"><span class="form-label">${q.name}</span><span class="form-caption">${notes[id]}</span></div>
+            <button class="mac-switch ${on ? 'on' : ''}" aria-label="显示 ${q.name}" role="switch" aria-checked="${on}"
+              ${locked ? 'disabled title="至少保留一个标签"' : ''}></button>
+          </div>`;
+        }).join('')}
+      </div>
+      <p class="quota-note">拖动左侧手柄调整顺序。隐藏标签不会停止采集或删除历史记录。${visible.length === 1 ? '至少保留一个标签。' : ''}</p>
+    </div>`;
+  el.querySelector('#viewHistory').onclick = () => openQuotaPage(false);
+  el.querySelectorAll('[data-preview]').forEach(b => b.onclick = () => {
+    selectQuotaTool(b.dataset.preview);
+    openQuotaPage(false, b.dataset.preview);
+  });
+  function refresh(focus) {
+    saveQuotaTabs();
+    renderQuotaSettings();
+    if (focus) el.querySelector(focus)?.focus({ preventScroll: true });
+  }
+  el.querySelector('#quotaStart').onchange = e => {
+    quotaTabs.start = e.target.value;
+    refresh('#quotaStart');
+  };
+  const rows = [...el.querySelectorAll('[data-source]')];
+  rows.forEach((row, from) => {
+    const id = row.dataset.source;
+    row.querySelector('.mac-switch').onclick = () => {
+      if (visible.includes(id)) {
+        quotaTabs.hidden.push(id);
+        if (quotaTabs.start === id) quotaTabs.start = 'last';
+        if (quotaTabs.last === id) quotaTabs.last = visibleQuotaTools()[0];
+      } else quotaTabs.hidden = quotaTabs.hidden.filter(t => t !== id);
+      refresh(`[data-source="${id}"] .mac-switch`);
+    };
+    function move(to) {
+      if (to < 0 || to >= rows.length || to === from) return;
+      quotaTabs.order.splice(from, 1);
+      quotaTabs.order.splice(to, 0, id);
+      refresh(`[data-source="${id}"] .quota-grip`);
+    }
+    const grip = row.querySelector('.quota-grip');
+    grip.onkeydown = e => {
+      if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      move(from + (e.key === 'ArrowUp' ? -1 : 1));
+    };
+    grip.onpointerdown = e => {
+      if (e.button !== 0) return;
+      grip.setPointerCapture(e.pointerId);
+      let to = from;
+      const clear = () => rows.forEach(r => r.classList.remove('before', 'after', 'moving'));
+      grip.onpointermove = event => {
+        clear();
+        const index = rows.findIndex(r => event.clientY < r.getBoundingClientRect().bottom);
+        to = index < 0 ? rows.length - 1 : index;
+        if (to === from) return;
+        row.classList.add('moving');
+        rows[to].classList.add(to < from ? 'before' : 'after');
+      };
+      grip.onlostpointercapture = () => {
+        clear();
+        grip.onpointermove = grip.onpointerup = null;
+      };
+      grip.onpointerup = () => move(to);
+    };
   });
 }
 
@@ -6348,6 +6612,7 @@ function setAppState(st) {
   });
   renderTopMenuBar();
   renderPopover();
+  if (state.popPage === 'detail' && state.dashPane === 'quota') renderDashQuota();
   if (state.view === 'dashboard') {
     renderDashboard();
     if (state.diagOpen) renderDiagSheet();
@@ -6598,7 +6863,7 @@ renderDeviceControl();
 })();
 const POP_PAGES = {
   detail: { key: 'dashPane', items: [['summary', '汇总'], ['models', '按模型'], ['insights', '分析'], ['quota', '额度历史'], ['wrapped', '回顾']] },
-  settings: { key: 'settingsTab', items: [['general', '通用'], ['tools', '工具卡片'], ['menubar', '菜单栏'], ['sync', '多设备同步']] },
+  settings: { key: 'settingsTab', items: [['general', '通用'], ['tools', '工具卡片'], ['quota', '额度管理'], ['menubar', '菜单栏'], ['sync', '多设备同步']] },
 };
 
 function renderPopPage() {
@@ -6619,6 +6884,9 @@ function renderPopPage() {
   seg.innerHTML = cfg.items.map(([id, label]) =>
     `<button class="seg-btn ${state[cfg.key] === id ? 'active' : ''}" data-page-item="${id}">${label}</button>`).join('');
   seg.querySelectorAll('[data-page-item]').forEach(b => b.addEventListener('click', () => {
+    if (page === 'detail' && b.dataset.pageItem === 'quota' && state.dashPane !== 'quota') {
+      state.quotaTool = initialQuotaTool();
+    }
     state[cfg.key] = b.dataset.pageItem;
     renderPopPage();
   }));
@@ -6628,6 +6896,7 @@ function renderPopPage() {
 // Clicking the active page's button again, or the brand, returns to the cards.
 function setPopPage(page) {
   state.popPage = state.popPage === page ? 'cards' : page;
+  if (state.popPage === 'detail') state.quotaTool = initialQuotaTool();
   renderPopPage();
 }
 document.getElementById('popOpenDash').addEventListener('click', () => setPopPage('detail'));
@@ -6693,9 +6962,17 @@ document.querySelectorAll('#settingsTabs .settings-tab').forEach(t => {
   });
 });
 
+function applyQuotaHash() {
+  if (['#quota-management', '#quota-history'].includes(window.location.hash)) {
+    setView('popover');
+    openQuotaPage(window.location.hash === '#quota-management');
+  }
+}
+window.addEventListener('hashchange', applyQuotaHash);
 // Initial render
 renderTopMenuBar();
 setView('popover');
+applyQuotaHash();
 </script>
 </body>
 </html>

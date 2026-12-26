@@ -19,6 +19,7 @@ enum QuotaHistoryTool: String, CaseIterable, Identifiable {
     case claude = "Claude Code"
     case codex = "Codex"
     case antigravity = "Antigravity"
+    case go = "OpenCode Go"
 
     var id: String { rawValue }
 
@@ -31,6 +32,8 @@ enum QuotaHistoryTool: String, CaseIterable, Identifiable {
             return ["周"] // l10n-ignore
         case .antigravity:
             return AntigravityHistoryWindow.allCases.map(\.title)
+        case .go:
+            return GoWindow.allCases.map(\.title)
         }
     }
 }
@@ -152,6 +155,18 @@ struct QuotaHistoryProjection {
 
         for point in points {
             let date = Date(timeIntervalSince1970: TimeInterval(point.timestamp))
+            if tool == .go {
+                // A missing window or a collection outage must not turn into a continuous line.
+                if !windows.contains(where: { Self.value(for: $0, point: point, tool: tool) != nil }) {
+                    segment += 1
+                    previousByWindow.removeAll()
+                    continue
+                }
+                if let lastReadingDate, date.timeIntervalSince(lastReadingDate) > 10 * 60 {
+                    segment += 1
+                    previousByWindow.removeAll()
+                }
+            }
             if breakOnMissingClaudeReadings && !point.claudeReading.hasValue {
                 segment += 1
                 previousByWindow.removeAll()
@@ -463,7 +478,7 @@ struct QuotaHistoryProjection {
         switch tool {
         case .claude: return point.claudeActivity
         case .codex: return point.codexActivity
-        case .antigravity: return []
+        case .antigravity, .go: return []
         }
     }
 
@@ -491,6 +506,9 @@ struct QuotaHistoryProjection {
             return point.claudeFableWeekRemaining
         case (.codex, "周"): // l10n-ignore
             return point.codexWeekRemaining
+        case (.go, _):
+            guard let id = GoWindow.allCases.first(where: { $0.title == window })?.rawValue else { return nil }
+            return point.goReading?.remaining[id]
         case (.antigravity, _):
             guard let id = AntigravityHistoryWindow.allCases.first(where: { $0.title == window })?.rawValue,
                   let value = point.antigravityRemaining?[id], value.isFinite,
