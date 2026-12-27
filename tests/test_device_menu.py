@@ -10,7 +10,7 @@ class DeviceMenuTests(unittest.TestCase):
     def test_device_snapshots_and_combined_metrics(self):
         root = Path(__file__).resolve().parents[1]
         src = root / "Tokei/Sources/Tokei"
-        files = ("Model L10n SubscriptionQuotaState DeviceScope QuotaDetail MenuBarTokens MenuBarStyle "
+        files = ("Model DisplayMoney L10n SubscriptionQuotaState DeviceScope QuotaDetail MenuBarTokens MenuBarStyle "
                  "BrandMarkGeometry MenuBarProviderLogo SyncManager DeviceOverview").split()
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "DeviceMenuCheck"

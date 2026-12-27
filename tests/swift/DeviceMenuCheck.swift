@@ -68,6 +68,10 @@ enum DeviceMenuCheck {
         precondition(MenuBarTitleRenderer.metricsForDisplay(metrics, density: .full).count == 4)
         precondition(MenuBarCombination.metrics(quotas: [], today: today, selection: 0).isEmpty)
         precondition(MenuBarCombination.metrics(quotas: [quota], today: today, selection: 4).first?.value == "$2.00")
+        precondition(MenuBarCombination.metrics(quotas: [], today: today, selection: 4,
+                                                money: .init(currency: .cny, rate: 7.2)).first?.value == "¥14.40")
+        precondition(MenuBarCombination.metrics(quotas: [], today: today, selection: 4,
+                                                money: .init(currency: .cny)).first?.value == "—")
         precondition(MenuBarContent(rawValue: "combined") == .combined)
         precondition(MenuBarContent.current == .quota)
         for style in MenuBarStyle.allCases {
