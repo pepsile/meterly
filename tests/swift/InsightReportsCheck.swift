@@ -32,8 +32,10 @@ enum InsightReportsCheck {
         precondition(report.previousChange == 0.5 && report.yearChange == nil)
         let month = ReportSummary(rows, dates.month)
         precondition(month.usd == 11 && month.cny == 3)
-        precondition(month.ratio(fee: "2", yuan: true) == 1.5)
-        precondition(month.ratio(fee: "2", yuan: false) == 5.5)
+        precondition(month.ratio(fee: "2", yuan: true) == nil)
+        precondition(month.ratio(fee: "2", yuan: false) == nil)
+        precondition(month.ratio(fee: "2", yuan: true, rate: 6) == 34.5)
+        precondition(month.ratio(fee: "2", yuan: false, rate: 6) == 5.75)
         for fee in ["", "0", "-1", "nan", "inf", "2x"] {
             precondition(month.ratio(fee: fee, yuan: false) == nil)
         }

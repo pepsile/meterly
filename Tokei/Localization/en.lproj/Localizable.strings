@@ -608,7 +608,6 @@
 "已同步设备 · 今日 Token" = "Synced devices · Today’s tokens";
 "已导出 %@" = "Exported %@";
 "已跳过损坏的日账本记录" = "Skipped damaged daily usage records";
-"币种" = "Currency";
 "所选范围暂无本机会话" = "No local sessions in this date range";
 "所选范围没有模型记录" = "No model data in this date range";
 "按已过天数比较上期和去年同期，缺少数据或基期为零时显示 —。" = "Compares the same number of days in the previous period and a year ago. A dash (—) means data is missing or the baseline is zero.";
@@ -718,3 +717,9 @@
 "%@ 重置" = "Resets %@";
 "此范围内暂无额度读数" = "No quota readings in this range";
 "已记录首个读数，等待下一次采样。" = "First reading recorded. Waiting for the next sample.";
+"显示币种" = "Display currency";
+"美元 ($)" = "US dollar ($)";
+"人民币 (¥)" = "Chinese yuan (¥)";
+"正在获取汇率…" = "Fetching exchange rate…";
+"暂无汇率，跨币种金额暂不可用" = "No rate available for currency conversion";
+"暂无汇率" = "Rate unavailable";

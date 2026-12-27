@@ -43,8 +43,18 @@ enum PanelPreview {
                                      "localLastSync": Date(timeIntervalSince1970: Double(now - 30)), "sitReminderOn": true])
         defaults.register(defaults: ["insights.monthlyFee.claude.USD": "100", "insights.monthlyFee.codex.USD": "20",
                                      "insights.monthlyFee.gemini.USD": "20"])
+        if CommandLine.arguments.contains("--cny") {
+            defaults.set("CNY", forKey: DisplayCurrency.key)
+        }
+        if !CommandLine.arguments.contains("--no-rate") {
+            ExchangeRate(value: 7.2, date: "2026-01-02", fetched: Date()).save(defaults)
+        }
         let store = Store(offline: true, defaults: defaults, quotaHistoryURL: fixtures.appendingPathComponent("quota-history.json"))
         var usage = try fixture(now: now)
+        if CommandLine.arguments.contains("--long-cost") {
+            usage.opencode.ranges.month.cost = 101698.01
+            usage.opencode.ranges.month.cost_cny = 5.02
+        }
         usage.collectorVersion = String(AppVersion.releaseTag.dropFirst())
         let dashboard = dashboardFixture(now: now)
         store.localUsage = usage
@@ -127,6 +137,7 @@ enum PanelPreview {
                     InsightsView(store: store, fixture: .preview, section: section)
                         .font(.system(size: Theme.fontSize(13))).monospacedDigit().padding(14)
                 }.defaultAppStorage(defaults).environment(\.colorScheme, scheme)
+                    .environment(\.displayMoney, store.money)
                 try renderPanel(page, size: wideSize, scheme: scheme, to: output,
                                 name: "insights-\(section.rawValue)-\(name)")
             }

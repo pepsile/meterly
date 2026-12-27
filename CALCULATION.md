@@ -147,7 +147,9 @@ DeepSeek Harness 的 `provider=deepseek-official`，以及 OpenCode 明确记录
 - 高峰为北京时间周一至周五 09:00–12:00、14:00–18:00，其余时段为非高峰。
 - Flash 兼容 `deepseek-flash`、`deepseek-v4.1-flash`、旧 V4 Flash 和 vision-exp 名称；Pro 不在 9 月 14 日切换为 Flash。
 - 价格来自[官方人民币表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)，新切点依据[9 月 10 日公告](https://www.deepseek.com/en/news/deepseek-v4-1-flash/)。历史表独立保留，不用新价反算旧调用。
-- `cost` 始终表示美元，`cost_cny` 表示人民币。官方人民币费用不再重复计入美元字段；汇总、明细、分享图和同步按币种分别累计，没有汇率换算。
+- `cost` 始终表示美元，`cost_cny` 表示人民币。官方人民币费用不重复计入美元字段。采集、同步和原始导出保留原币。应用从 v1.1.21 起默认显示美元，可在「设置 → 通用 → 显示币种」切换人民币。
+- 显示时先按币种汇总，再使用[欧洲央行同日参考汇率](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml)折算。每美元人民币数为 CNY/EUR 报价除以 USD/EUR 报价。美元合计为 `cost + cost_cny / 汇率`，人民币合计为 `cost × 汇率 + cost_cny`。各历史区间按当前缓存的同一汇率估算，不回写历史。订阅月费保留录入币种，切换显示币种不会更改月费或里程碑门槛。
+- 每天刷新一次，设置显示报价日。失败保留最近一次有效报价，30 分钟后再试。需要换算却没有可用报价时显示「—」，同币种金额照常显示。
 - Harness 与 OpenCode 的计费缓存版本升级，仍有原始日志的记录重新核算。仅剩旧账本且无法确认渠道和请求时间的历史费用保留原美元记录，不猜测兑换或重新定价。
 - 聚合行可能包含同模型的官方与第三方调用，保留两币种金额，不以聚合 token 重算。此类行不展示可能误导的渠道单价。
 - 其他工具仍保留各自日志/渠道计价路径；缺乏官方渠道身份的记录不会强制改为人民币。

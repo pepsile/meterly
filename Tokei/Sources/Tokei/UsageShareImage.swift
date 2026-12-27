@@ -14,7 +14,8 @@ enum UsageShareImage {
         usage: Usage,
         range: RangeKey,
         visibility: UsageToolVisibility,
-        updated: String? = nil
+        updated: String? = nil,
+        money: DisplayMoney = .init()
     ) -> NSImage? {
         let lines = UsageSummaryBuilder.toolLines(
             usage: usage, range: range, visibility: visibility
@@ -24,7 +25,7 @@ enum UsageShareImage {
                 range: range,
                 lines: lines,
                 totals: UsageSummaryBuilder.totals(for: lines),
-                updatedLine: UsageSummaryBuilder.formatUpdatedLine(updated)
+                updatedLine: UsageSummaryBuilder.formatUpdatedLine(updated), money: money
             )
         )
     }
@@ -34,9 +35,10 @@ enum UsageShareImage {
         usage: Usage,
         range: RangeKey,
         visibility: UsageToolVisibility,
-        updated: String? = nil
+        updated: String? = nil,
+        money: DisplayMoney = .init()
     ) -> Data? {
-        png(from: render(usage: usage, range: range, visibility: visibility, updated: updated))
+        png(from: render(usage: usage, range: range, visibility: visibility, updated: updated, money: money))
     }
 
     @MainActor
@@ -45,10 +47,11 @@ enum UsageShareImage {
         usage: Usage,
         range: RangeKey,
         visibility: UsageToolVisibility,
-        updated: String? = nil
+        updated: String? = nil,
+        money: DisplayMoney = .init()
     ) -> Bool {
         writeToPasteboard(
-            render(usage: usage, range: range, visibility: visibility, updated: updated)
+            render(usage: usage, range: range, visibility: visibility, updated: updated, money: money)
         )
     }
 
@@ -58,13 +61,14 @@ enum UsageShareImage {
     static func render(
         line: UsageSummaryBuilder.Line,
         range: RangeKey,
-        updated: String? = nil
+        updated: String? = nil,
+        money: DisplayMoney = .init()
     ) -> NSImage? {
         renderView(
             UsageShareToolView(
                 range: range,
                 line: line,
-                updatedLine: UsageSummaryBuilder.formatUpdatedLine(updated)
+                updatedLine: UsageSummaryBuilder.formatUpdatedLine(updated), money: money
             )
         )
     }
@@ -73,9 +77,10 @@ enum UsageShareImage {
     static func pngData(
         line: UsageSummaryBuilder.Line,
         range: RangeKey,
-        updated: String? = nil
+        updated: String? = nil,
+        money: DisplayMoney = .init()
     ) -> Data? {
-        png(from: render(line: line, range: range, updated: updated))
+        png(from: render(line: line, range: range, updated: updated, money: money))
     }
 
     @MainActor
@@ -83,9 +88,10 @@ enum UsageShareImage {
     static func copyToPasteboard(
         line: UsageSummaryBuilder.Line,
         range: RangeKey,
-        updated: String? = nil
+        updated: String? = nil,
+        money: DisplayMoney = .init()
     ) -> Bool {
-        writeToPasteboard(render(line: line, range: range, updated: updated))
+        writeToPasteboard(render(line: line, range: range, updated: updated, money: money))
     }
 
     // MARK: - Helpers
@@ -140,6 +146,7 @@ struct UsageShareOverviewView: View {
     var lines: [UsageSummaryBuilder.Line]
     var totals: UsageSummaryBuilder.Totals
     var updatedLine: String?
+    var money = DisplayMoney()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
@@ -153,7 +160,7 @@ struct UsageShareOverviewView: View {
             } else {
                 VStack(spacing: 10) {
                     ForEach(lines) { line in
-                        nativeToolCard(line, rangeLabel: range.label, compact: true)
+                        nativeToolCard(line, money: money, rangeLabel: range.label, compact: true)
                     }
                 }
 
@@ -194,7 +201,7 @@ struct UsageShareOverviewView: View {
             ) {
                 if totals.cost > 0 || totals.cost_cny > 0 {
                     MetricCell(icon: "dollarsign.circle", label: L("≈成本"),
-                               value: nativeMoney(totals.cost, totals.cost_cny), tint: Theme.claude)
+                               value: money.text(totals.cost, totals.cost_cny), tint: Theme.claude)
                 }
                 MetricCell(icon: "square.grid.2x2", label: L("工具"),
                            value: "\(totals.tools)", tint: Theme.codex)
@@ -246,12 +253,13 @@ struct UsageShareToolView: View {
     var range: RangeKey
     var line: UsageSummaryBuilder.Line
     var updatedLine: String?
+    var money = DisplayMoney()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             shareHeader(title: line.name, subtitle: "Tokei · \(range.label)",
                         tint: UsageShareImage.tint(for: line.name), sessions: line.sessions)
-            nativeToolCard(line, rangeLabel: range.label, compact: false)
+            nativeToolCard(line, money: money, rangeLabel: range.label, compact: false)
             footerBrand(updatedLine)
         }
         .padding(16)
@@ -310,6 +318,7 @@ private func shareHeader(
 
 private func nativeToolCard(
     _ line: UsageSummaryBuilder.Line,
+    money: DisplayMoney,
     rangeLabel: String,
     compact: Bool
 ) -> some View {
@@ -346,7 +355,7 @@ private func nativeToolCard(
         ) {
             if let cost = line.cost, cost > 0 || (line.cost_cny ?? 0) > 0 {
                 MetricCell(icon: "dollarsign.circle", label: L("≈成本"),
-                           value: nativeMoney(cost, line.cost_cny), tint: tint)
+                           value: money.text(cost, line.cost_cny), tint: tint)
             }
             if let hit = line.hit, hit > 0 {
                 RingMetricCell(value: hit, label: "Cache Hit", tint: tint)

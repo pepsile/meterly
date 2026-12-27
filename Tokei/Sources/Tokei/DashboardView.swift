@@ -295,7 +295,9 @@ struct DashboardView: View {
         return VStack(alignment: .leading, spacing: 12) {
             if scopedUsage != nil {
                 EqualHeightGrid(columns: 4, hSpacing: 8) {
-                    statTile(L("估算总花费"), nativeMoney(total.cost, total.cost_cny))
+                    let amount = store.money.amount(total.cost, total.cost_cny)
+                    statTile(L("估算总花费"), store.money.format(amount),
+                             caption: amount == nil ? L("暂无汇率") : nil)
                     statTile(L("Token 总量"), Fmt.human(total.tokens),
                              caption: L("%@ 会话", total.sessions))
                     statTile(L("输出速度 · TTFT"), speed(overallPerf?.tps),
@@ -355,7 +357,9 @@ struct DashboardView: View {
     private var trendCard: some View {
         let recent = recentDays(14)
         let byDate = Dictionary(uniqueKeysWithValues: daily.map { ($0.date, $0) })
-        let largest = max(1, recent.compactMap { byDate[$0]?.total }.max() ?? 0)
+        let money = store.money
+        let values = byDate.compactMapValues { money.amount($0.total, $0.cost_cny) }
+        let largest = max(1, recent.compactMap { values[$0] }.max() ?? 0)
         return VStack(alignment: .leading, spacing: 13) {
             HStack {
                 sectionTitle(L("近 14 日花费趋势"))
@@ -373,16 +377,21 @@ struct DashboardView: View {
                 HStack(alignment: .bottom, spacing: 3) {
                     ForEach(Array(recent.enumerated()), id: \.offset) { index, key in
                         let day = byDate[key]
-                        let codex = day?.codexCost ?? 0
-                        let claude = day?.claude ?? 0
-                        let gemini = day?.gemini ?? 0
-                        let other = max(0, (day?.total ?? 0) - codex - claude - gemini)
+                        let value = values[key]
+                        let codex = money.amount(day?.codexCost) ?? 0
+                        let claude = money.amount(day?.claude) ?? 0
+                        let gemini = money.amount(day?.gemini) ?? 0
+                        let other = max(0, (value ?? 0) - codex - claude - gemini)
                         VStack(spacing: 6) {
                             VStack(spacing: 0.5) {
-                                Rectangle().fill(Theme.pi).frame(height: 118 * other / largest)
-                                Rectangle().fill(toolTint("gemini")).frame(height: 118 * gemini / largest)
-                                Rectangle().fill(toolTint("claude")).frame(height: 118 * claude / largest)
-                                Rectangle().fill(toolTint("codex")).frame(height: 118 * codex / largest)
+                                if value == nil {
+                                    Text("—").foregroundStyle(palette.tertiary)
+                                } else {
+                                    Rectangle().fill(Theme.pi).frame(height: 118 * other / largest)
+                                    Rectangle().fill(toolTint("gemini")).frame(height: 118 * gemini / largest)
+                                    Rectangle().fill(toolTint("claude")).frame(height: 118 * claude / largest)
+                                    Rectangle().fill(toolTint("codex")).frame(height: 118 * codex / largest)
+                                }
                             }
                             .frame(maxWidth: 26)
                             .clipShape(RoundedRectangle(cornerRadius: 3))
@@ -394,7 +403,7 @@ struct DashboardView: View {
                                 .fixedSize()
                         }
                         .frame(maxWidth: .infinity)
-                        .help(key + " · " + (day.map { nativeMoney($0.total, $0.cost_cny) } ?? "—"))
+                        .help(key + " · " + money.format(value))
                     }
                 }
                 .background {
@@ -436,7 +445,7 @@ struct DashboardView: View {
                     numberCell(latency(perf?.ttft), width: 46)
                     numberCell(speed(perf?.tps), width: 66)
                     numberCell(percent(line.hit), width: 46)
-                    numberCell(nativeMoney(line.cost ?? 0, line.cost_cny), width: 99, bold: true)
+                    numberCell(store.money.text(line.cost ?? 0, line.cost_cny), width: 99, bold: true)
                 }
                 .frame(minHeight: 34)
             }
@@ -456,12 +465,6 @@ struct DashboardView: View {
             (model: model, perf: performance(for: model.tool)?.model(named: model.name))
         }
         let sorted = rows.sorted { lhs, rhs in
-            // Costs are denominated in native currencies. Compare within each currency.
-            if sorting == .cost {
-                let leftCNY = (lhs.model.cost_cny ?? 0) > 0 && lhs.model.cost == 0
-                let rightCNY = (rhs.model.cost_cny ?? 0) > 0 && rhs.model.cost == 0
-                if leftCNY != rightCNY { return !leftCNY }
-            }
             let l = sortValue(lhs.model, lhs.perf)
             let r = sortValue(rhs.model, rhs.perf)
             if l == r { return lhs.model.id < rhs.model.id }
@@ -508,7 +511,7 @@ struct DashboardView: View {
 
     private func sortValue(_ model: ModelCost, _ performance: PerfModelStat?) -> Double {
         switch sorting {
-        case .cost: model.cost > 0 ? model.cost : (model.cost_cny ?? 0)
+        case .cost: store.money.amount(model.cost, model.cost_cny) ?? -.infinity
         case .tokens: Double(model.tokens ?? 0)
         case .speed: performance?.tps ?? -.infinity
         case .latency: performance?.ttft.map { -$0 } ?? -.infinity
@@ -554,7 +557,7 @@ struct DashboardView: View {
                     numberCell(latency(performance?.ttft), width: 46)
                     numberCell(speed(performance?.tps), width: 66)
                     numberCell(percent(cacheHit), width: 46)
-                    numberCell(nativeMoney(model.cost, model.cost_cny), width: 99, bold: true)
+                    numberCell(store.money.text(model.cost, model.cost_cny), width: 99, bold: true)
                 }
                 .frame(minHeight: 34)
                 .contentShape(Rectangle())
@@ -792,7 +795,7 @@ struct DashboardView: View {
                                   to out: inout [ModelCost]) {
         for model in models {
             let tokens = tokenModelTotal(model, reasonIncludedInOutput: reasonIncludedInOutput)
-            if tokens > 0 || model.cost > 0 {
+            if tokens > 0 || model.cost > 0 || (model.cost_cny ?? 0) > 0 {
                 out.append(modelCost(name: "\(model.name)", cost: model.cost, tool: tool,
                                      input: model.in, out: model.out, cr: model.cr, cw: model.cw,
                                      reason: model.reason, tokens: tokens, cost_cny: model.cost_cny))

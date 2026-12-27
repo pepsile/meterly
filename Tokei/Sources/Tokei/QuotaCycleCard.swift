@@ -31,16 +31,9 @@ struct QuotaCycleCard: View {
             : L("匀速参考按本周期已过时间计算。金额为 API 估价，不代表订阅实付。")
     }
 
-    private func dollars(_ value: Double, digits: Int = 2) -> String {
-        if value > 0 && value < 0.005 { return "<$0.01" }
-        let format = FloatingPointFormatStyle<Double>.Currency(code: "USD", locale: Locale(identifier: "en_US"))
-        return value.formatted(format.precision(.fractionLength(digits)))
-    }
+    @Environment(\.displayMoney) private var money
 
-    private var usedCost: String? {
-        guard let cost = cycle.cost, cost.isFinite, cost >= 0 else { return nil }
-        return dollars(cost)
-    }
+    private var usedCost: String? { cycle.costLabel(in: money) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -132,8 +125,8 @@ struct QuotaCycleCard: View {
                 .accessibilityLabel(L("匀速参考"))
                 .accessibilityValue(QuotaPace.percentage(pace.elapsed))
                 .help(referenceHelp)
-            if let full = cycle.projectedCost {
-                let amount = dollars(full, digits: full < 1 ? 2 : 0)
+            if let full = cycle.projectedCost, let converted = money.amount(full) {
+                let amount = money.format(converted, digits: 0)
                 Text(L("满额 API 估价 ≈ %@", amount))
                     .font(.system(size: Theme.fontSize(12)))
                     .foregroundStyle(palette.secondary)

@@ -846,8 +846,8 @@ func nativeMoney(_ usd: Double, _ cny: Double? = nil) -> String {
 /// Today's device totals, including Codex reserve and both native currencies.
 struct TodayUsage {
     private(set) var tokens = 0
-    private var usd = 0.0
-    private var cny = 0.0
+    private(set) var usd = 0.0
+    private(set) var cny = 0.0
     private var performance: PerfModelStat?
     private(set) var invalid = false
 

@@ -94,7 +94,7 @@ struct SettingsView: View {
                 .padding(.bottom, 2)
             }
             .onAppear {
-                if preview && tab == .general {
+                if preview && tab == .general && !CommandLine.arguments.contains("--currency-top") {
                     reader.scrollTo("maintenance", anchor: .bottom)
                 }
             }
@@ -108,6 +108,14 @@ struct SettingsView: View {
         .onChange(of: appearance) { _ in
             (NSApp.delegate as? AppDelegate)?.applyInterfaceAppearance()
         }
+    }
+
+    private var rateCaption: String {
+        guard let rate = store.exchangeRate else {
+            return store.rateLoading ? L("正在获取汇率…") : L("暂无汇率，跨币种金额暂不可用")
+        }
+        let quote = String(format: "%.4f", rate.value)
+        return "ECB · \(rate.date) · 1 USD = \(quote) CNY"
     }
 
     private var generalSettings: some View {
@@ -147,6 +155,17 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .frame(width: 150)
+                }
+                rule
+                formRow(L("显示币种"), caption: rateCaption) {
+                    if !store.rateLoading && store.exchangeRate == nil {
+                        settingsActionButton(title: L("重试")) { store.refreshRate(retry: true) }
+                    }
+                    segment(L("显示币种"), selection: $store.displayCurrency) {
+                        Text(L("美元 ($)")).tag(DisplayCurrency.usd)
+                        Text(L("人民币 (¥)")).tag(DisplayCurrency.cny)
+                    }
+                    .frame(width: 215)
                 }
                 rule
                 formRow(L("字体大小")) {
@@ -260,7 +279,7 @@ struct SettingsView: View {
         guard store.usage != nil else { return nil }
         guard !lines.isEmpty else { return L("本月暂无用量") }
         let total = UsageSummaryBuilder.totals(for: lines)
-        return L("本月 %@ · %@", Fmt.human(total.tokens), nativeMoney(total.cost, total.cost_cny))
+        return L("本月 %@ · %@", Fmt.human(total.tokens), store.money.text(total.cost, total.cost_cny))
     }
 
     private var menuBarSettings: some View {
@@ -567,7 +586,7 @@ struct SettingsView: View {
                 if let today = row.today, !today.invalid {
                     Text(Fmt.human(today.tokens) + String(format: " · %.1f%%", row.share * 100))
                         .foregroundStyle(palette.primary)
-                    Text(today.cost).foregroundStyle(palette.secondary)
+                    Text(store.money.text(today.usd, today.cny)).foregroundStyle(palette.secondary)
                 } else {
                     Text("—")
                 }

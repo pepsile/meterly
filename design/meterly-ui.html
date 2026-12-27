@@ -2027,6 +2027,16 @@ button.rc-mrow { width: 100%; padding: 0; border: 0; background: none; color: in
   line-height: 1.15;
 }
 
+.kpi-cost {
+  container-type: inline-size;
+  min-width: 0;
+}
+.kpi-cost .amount {
+  font-size: min(20px, calc(162cqi / var(--digits)));
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .kpi-unit {
   font-size: 12px;
   font-weight: 500;
@@ -4242,14 +4252,15 @@ const WRAPPED_DATA = {
     },
     {
       id: 'cost', series: '花费里程碑', color: 'green', icon: 'cost', isNew: true,
-      value: 12480, currentLabel: '累计 $12,480',
-      descUnlocked: '累计花费 ≈ $12,480', descLocked: '累计花费达 $100',
-      formatRemain: r => '$' + Math.round(r).toLocaleString('en-US'),
+      value: 12480, get currentLabel() { return '累计 ' + fmtMoney(this.value, 0, 0); },
+      get descUnlocked() { return '累计花费 ≈ ' + fmtMoney(this.value, 0, 0); },
+      get descLocked() { return '累计花费达 ' + fmtMoney(100, 0, 0); },
+      formatRemain: r => fmtMoney(r, 0, 0),
       tiers: [
-        { name: '破百刀', req: 100, reqLabel: '$100' },
-        { name: '破千刀', req: 1000, reqLabel: '$1,000' },
-        { name: '破万刀', req: 10000, reqLabel: '$10,000' },
-        { name: '十万刀', req: 100000, reqLabel: '$100,000' }
+        { name: '破百刀', req: 100, get reqLabel() { return fmtMoney(this.req, 0, 0); } },
+        { name: '破千刀', req: 1000, get reqLabel() { return fmtMoney(this.req, 0, 0); } },
+        { name: '破万刀', req: 10000, get reqLabel() { return fmtMoney(this.req, 0, 0); } },
+        { name: '十万刀', req: 100000, get reqLabel() { return fmtMoney(this.req, 0, 0); } }
       ]
     },
     {
@@ -4439,7 +4450,16 @@ function selectQuotaTool(tool) {
   saveQuotaTabs();
 }
 
+// Demo data only. The native app will use a dated, cached rate.
+const demoCnyPerUsd = 7.20;
+const currencyKey = 'meterly.prototype.currency';
+function savedCurrency() {
+  try { if (localStorage.getItem(currencyKey) === 'CNY') return 'CNY'; } catch {}
+  return 'USD';
+}
+
 const state = {
+  currency: savedCurrency(),
   view: 'popover',       // menubar | popover
   popPage: 'cards',      // cards | detail | settings — pages inside the popover
   theme: 'dark',         // light | dark
@@ -4511,11 +4531,16 @@ function fmtTokens(n) {
   return String(Math.round(n));
 }
 
-function fmtMoney(usd, cny) {
-  const parts = [];
-  if (usd > 0 || !cny) parts.push('$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  if (cny > 0) parts.push('¥' + cny.toFixed(2));
-  return parts.join(' + ');
+function displayCost(usd, cny = 0) {
+  return state.currency === 'CNY' ? usd * demoCnyPerUsd + cny : usd + cny / demoCnyPerUsd;
+}
+
+function fmtMoney(usd, cny = 0, decimals = 2) {
+  const value = displayCost(usd, cny);
+  if (!Number.isFinite(value)) return '—';
+  const symbol = state.currency === 'CNY' ? '¥' : '$';
+  if (value > 0 && value < 0.005) return '<' + symbol + '0.01';
+  return symbol + value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 // Synced devices. `share` scales the mock totals when a single device is selected.
@@ -4643,7 +4668,7 @@ function renderMenuBarStripHTML({ style, density, content, items, keepAwake }) {
 function getLiveMenuBarConfig() {
   const isStale = state.appState === 'stale';
   if (state.mbContent === 'combined') {
-    const items = ['28%', '39.6M', '$82.60', '108 tok/s']
+    const items = ['28%', '39.6M', fmtMoney(82.60), '108 tok/s']
       .map((text, i) => ({ text, color: i ? 'currentColor' : 'var(--tool-gemini)' }))
       .filter((_, i) => state.combination[i]);
     return { style:state.mbStyle, density:'full', content:'combined', items, keepAwake:state.keepAwake };
@@ -5004,7 +5029,7 @@ function renderPopover() {
                       .map(([label, n, price]) => `
                         <div class="rc-mrow rc-msub">
                           <span>${label}</span>
-                          <span class="rc-mprice">${price != null ? `$${price}/M` : ''}</span>
+                          <span class="rc-mprice">${price != null ? `${fmtMoney(price, 0, 3)}/M` : ''}</span>
                           <span class="rc-mv">${fmtTokens(n)}</span>
                           <span class="rc-mcost">${price != null ? fmtMoney(n * price / 1e6, 0) : '—'}</span>
                         </div>`).join('')}
@@ -5178,6 +5203,11 @@ function renderSummaryQuotaStripHTML() {
   `;
 }
 
+function summaryAmount(usd, cny) {
+  const text = fmtMoney(usd, cny);
+  return `<span class="kpi-val tabular amount" style="--digits:${text.length}">${escHTML(text)}</span>`;
+}
+
 function renderDashSummary() {
   const pane = document.getElementById('pane-summary');
   const rows = TOOLS.map(t => ({ tool: t, r: getToolRange(t, state.dashRange, state.dashDevice) }))
@@ -5241,10 +5271,9 @@ function renderDashSummary() {
 
   pane.innerHTML = `
     <div class="kpi-grid">
-      <div class="kpi-card">
+      <div class="kpi-card kpi-cost">
         <span class="kpi-label">估算总花费</span>
-        <span class="kpi-val tabular">$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-        <span class="kpi-sub tabular">${totalCny > 0 ? `+ ¥${totalCny.toFixed(2)}（DeepSeek）` : '按 API 公开价估算'}</span>
+        ${summaryAmount(totalUsd, totalCny)}
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Token 总量</span>
@@ -5346,7 +5375,7 @@ function renderDashSummary() {
               </div>
               <div class="tabular" style="display:flex;gap:12px;">
                 <span style="color:var(--color-text-tertiary);">${fmtTokens(d.tokens)}</span>
-                <span style="font-weight:600;min-width:58px;text-align:end;">$${d.total.toFixed(2)}</span>
+                <span style="font-weight:600;min-width:58px;text-align:end;">${fmtMoney(d.total)}</span>
               </div>
             </div>
           `).join('')}
@@ -5371,8 +5400,8 @@ function renderDashSummary() {
     el.addEventListener('mouseenter', (e) => {
       const d = recent14[Number(el.dataset.dayIdx)];
       tip.innerHTML = `
-        <div style="font-weight:600;margin-bottom:3px;">${d.date} · $${d.total.toFixed(2)}</div>
-        <div style="color:var(--color-text-secondary);">Codex $${d.codex.toFixed(2)} · Claude $${d.claude.toFixed(2)} · Gemini $${d.gemini.toFixed(2)}</div>
+        <div style="font-weight:600;margin-bottom:3px;">${d.date} · ${fmtMoney(d.total)}</div>
+        <div style="color:var(--color-text-secondary);">Codex ${fmtMoney(d.codex)} · Claude ${fmtMoney(d.claude)} · Gemini ${fmtMoney(d.gemini)}</div>
       `;
       const rect = wrap.getBoundingClientRect();
       const bx = e.clientX - rect.left;
@@ -5394,7 +5423,7 @@ function renderDashModels() {
         key: `${t.id}:${m.name}`,
         toolId: t.id, toolName: t.short, toolColor: t.color,
         ...m,
-        usdEq: m.cost + (m.cny ? m.cny / 7.2 : 0)
+        displayedCost: displayCost(m.cost, m.cny)
       });
     });
   });
@@ -5406,7 +5435,7 @@ function renderDashModels() {
     if (state.modelSort === 'tokens') return b.tokens - a.tokens;
     if (state.modelSort === 'tps') return b.tps - a.tps;
     if (state.modelSort === 'ttft') return a.ttft - b.ttft;
-    return b.usdEq - a.usdEq;
+    return b.displayedCost - a.displayedCost;
   });
 
   const maxTok = Math.max(...allModels.map(m => m.tokens), 1);
@@ -5478,7 +5507,7 @@ function renderDashModels() {
                         ${m.cw ? `<span>缓存写 <strong style="color:var(--color-text-primary);">${fmtTokens(m.cw)}</strong></span>` : ''}
                         ${m.reason ? `<span>推理 <strong style="color:var(--color-text-primary);">${fmtTokens(m.reason)}</strong></span>` : ''}
                       </div>
-                      <span class="mono" style="font-size:11px;color:var(--color-text-tertiary);">单价 $/M · 入 ${m.pin} / 出 ${m.pout} / 读 ${m.pcr}</span>
+                      <span class="mono" style="font-size:11px;color:var(--color-text-tertiary);">每百万 Token · 入 ${fmtMoney(m.pin, 0, 3)} / 出 ${fmtMoney(m.pout, 0, 3)} / 读 ${fmtMoney(m.pcr, 0, 3)}</span>
                     </div>
                   </td>
                 </tr>
@@ -5526,7 +5555,7 @@ function quotaPaceCard(q) {
   const signal = icon(exhausted || (ahead && gap >= .5) ? '<path d="M9 3q1-1.5 2 0l7 13q.4 1-1 1H3q-1.4 0-1-1Z M10 7v4m0 3v.1"/>'
     : '<circle cx="10" cy="10" r="7.6"/><path d="m6.6 10 2.3 2.4 4.7-5"/>');
   const tokens = n => n == null ? '—' : n >= 1e8 ? (n / 1e8).toFixed(1)+' 亿' : fmtTokens(n);
-  const money = n => n == null ? '' : '≈ $' + n.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+  const money = n => n == null ? '' : '≈ ' + fmtMoney(n);
   const devices = q.devices.map(d => `<div class="qp-dev"><span>${d.name}</span><i style="--part:${100*d.tok/(q.cycleTokens || 1)}%"></i><b>${tokens(d.tok)}</b></div>`).join('');
   return `<section class="section-card qp-card" aria-label="周期额度" style="--tool:${q.color};--used:${used}%;--remaining:${100-used}%;--target:${target}%;--gap:${gap}%">
     <div class="qp-header"><div class="qp-key">${q.name} · ${q.windowLabel}</div><div class="qp-reset">${clock} ${q.resetIn}</div></div>
@@ -5541,7 +5570,7 @@ function quotaPaceCard(q) {
           <div class="qp-track"><div class="qp-fill"></div><div class="qp-gap ${ahead?'fast':''}"></div></div>
           <div class="qp-needle"></div>
         </div>
-        ${full == null ? '' : `<div class="qp-caption qp-full-cost">满额 API 估价 ≈ $${Math.round(full).toLocaleString('en-US')}</div>`}
+        ${full == null ? '' : `<div class="qp-caption qp-full-cost">满额 API 估价 ≈ ${fmtMoney(full, 0, 0)}</div>`}
       </div>
     </div>
     <details class="qp-bottom">
@@ -5725,7 +5754,7 @@ function renderDashQuota() {
               <span style="font-size:11px;color:var(--color-text-tertiary);text-align:end;">${c.days}</span>
               <div class="meter" style="height:6px;"><div class="meter-fill" style="width:${(c.tok / peakCycle * 100).toFixed(1)}%;background:${q.color};opacity:0.75;"></div></div>
               <span style="font-weight:600;text-align:end;">${fmtTokens(c.tok)}</span>
-              <span style="color:var(--color-text-secondary);text-align:end;">≈ $${c.cost.toFixed(0)}</span>
+              <span style="color:var(--color-text-secondary);text-align:end;">≈ ${fmtMoney(c.cost, 0, 0)}</span>
               <span style="color:var(--color-text-tertiary);font-size:11.5px;text-align:end;">用至 ${c.used}%</span>
             </div>
           `).join('')}
@@ -5906,10 +5935,9 @@ function renderDashWrapped() {
         <span class="kpi-val tabular">${fmtTokens(d.totalTokens)}</span>
         <span class="kpi-sub tabular">${d.totalSessions.toLocaleString('en-US')} 次会话</span>
       </div>
-      <div class="kpi-card">
-        <span class="kpi-label">≈累计花费</span>
-        <span class="kpi-val tabular">$${d.totalCost.toLocaleString('en-US')}</span>
-        <span class="kpi-sub tabular">+ ¥${d.totalCostCny}（DeepSeek）</span>
+      <div class="kpi-card kpi-cost">
+        <span class="kpi-label">累计估算花费</span>
+        ${summaryAmount(d.totalCost, d.totalCostCny)}
       </div>
       <div class="kpi-card">
         <span class="kpi-label">活跃天数</span>
@@ -6089,6 +6117,16 @@ function renderSettingsGeneral() {
             <option value="en" ${state.language === 'en' ? 'selected' : ''}>English</option>
           </select>
         </div>
+        <div class="form-row" id="currencyRow">
+          <div class="form-row-label">
+            <span class="form-label">显示币种</span>
+            <span class="form-caption tabular">示例汇率　1 USD = ${demoCnyPerUsd.toFixed(2)} CNY</span>
+          </div>
+          <div class="seg seg-sm" role="group" aria-label="显示币种" style="width:210px">
+            ${[['USD', '美元 ($)'], ['CNY', '人民币 (¥)']].map(([code, label]) =>
+              `<button class="seg-btn ${state.currency === code ? 'active' : ''}" data-currency="${code}" aria-pressed="${state.currency === code}">${label}</button>`).join('')}
+          </div>
+        </div>
         <div class="form-row">
           <div class="form-row-label"><span class="form-label">字号</span></div>
           <div class="seg seg-sm" style="width:120px;">
@@ -6171,6 +6209,15 @@ function renderSettingsGeneral() {
     if (state.appearance !== 'system') setTheme(state.appearance);
     renderSettingsGeneral();
   }));
+  el.querySelectorAll('[data-currency]').forEach(button => button.onclick = () => {
+    if (state.currency === button.dataset.currency) return;
+    state.currency = button.dataset.currency;
+    try { localStorage.setItem(currencyKey, state.currency); } catch {}
+    renderTopMenuBar();
+    renderSettings();
+    document.querySelector('[data-currency="' + state.currency + '"]').focus({preventScroll:true});
+    document.getElementById('mi-demo').dispatchEvent(new Event('currencychange'));
+  });
   el.querySelectorAll('[data-set-fs]').forEach(b => b.addEventListener('click', () => {
     state.fontSize = b.dataset.setFs;
     renderSettingsGeneral();
@@ -6577,7 +6624,7 @@ function renderSettingsSync() {
                   <span class="form-caption">${d.isLocal ? `本机 · ${d.os}` : d.os} · ${d.id==='windows'?'1.1.9 · 建议升级':'1.1.13'} · ${d.lastSync}</span>
                 </div>
               </div>
-              <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);flex-shrink:0;">${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · $${(d.share*83).toFixed(2)}</span>
+              <span class="tabular" style="font-size:12px;color:var(--color-text-tertiary);flex-shrink:0;">${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · ${fmtMoney(d.share*83)}</span>
             </div>
           `).join('')}
         </div>
@@ -6711,7 +6758,7 @@ function renderDeviceControl() {
             <span class="dev-menu-name">${escHTML(deviceName(d))}</span>
             ${d.isLocal ? '<span class="dev-tag">本机</span>' : ''}
           </span>
-          <span class="dev-menu-sub tabular">${d.os} · ${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · $${(d.share*83).toFixed(2)}</span>
+          <span class="dev-menu-sub tabular">${d.os} · ${fmtTokens(d.share*48600000)} · ${(d.share*100).toFixed(1)}% · ${fmtMoney(d.share*83)}</span>
         </span>`)).join('')}
     </div>
   `;
@@ -6814,7 +6861,7 @@ renderDeviceControl();
     return '<span class="mi-track" aria-hidden="true"><i style="--size:'+length+'%"></i></span>';
   }
   function value(m) {
-    return {speed:m.speed.toFixed(1)+' <small>tok/s</small>',delay:m.delay.toFixed(2)+' <small>s</small>',hit:m.hit.toFixed(1)+'%',cost:'$'+m.cost.toFixed(2)}[metric];
+    return {speed:m.speed.toFixed(1)+' <small>tok/s</small>',delay:m.delay.toFixed(2)+' <small>s</small>',hit:m.hit.toFixed(1)+'%',cost:fmtMoney(m.cost)}[metric];
   }
   function profile(i,scale) {
     const m=models[i];
@@ -6822,7 +6869,7 @@ renderDeviceControl();
     const body = !m.p95 ? '<div class="mi-grid"><span>首字延迟<strong>'+m.delay+' s</strong></span><span>缓存命中<strong>'+m.hit+'%</strong></span></div><small>'+m.tool+' · 暂无分位数和思考量明细</small>' :
       '<div class="mi-profile-body"><div class="mi-ring" style="--portion:'+m.think+'%"><div>'+m.think+'%<small>思考占比</small></div></div><div class="mi-times" aria-label="首字延迟"><small>首字延迟</small>'+
       [m.delay,m.p90,m.p95].map((v,k)=>'<div><small>'+['P50','P90','P95'][k]+'</small>'+track(100*v/scale)+'<span>'+v.toFixed(2)+' s</span></div>').join('')+
-      '</div></div><footer><span>'+m.tool+' · '+m.volume+' Token</span><span>未命中输入 '+m.miss+' · $'+m.price+'</span></footer>';
+      '</div></div><footer><span>'+m.tool+' · '+m.volume+' Token</span><span>未命中输入 '+m.miss+' · '+fmtMoney(Number(m.price))+'</span></footer>';
     return '<div class="mi-profile" style="--shade:'+m.color+'">'+title+body+'</div>';
   }
   function inspect(i) {
@@ -6896,13 +6943,22 @@ renderDeviceControl();
   model.onchange=()=>{chosen=scope().slice(0,2);render()};
   const tones=['#4786fa','#9066e9','#12b49a','#f7a247'];
   const columns=(list,last=[])=>'<div class="mi-columns '+(last.length?'':'mi-month')+'">'+list.map((n,i)=>'<div>'+(last.length?'<i style="height:'+last[i]+'%"></i><small>周'+'一二三四五六日'[i]+'</small>':'')+'<i style="height:'+n+'%"></i></div>').join('')+'</div>';
-  other[0].innerHTML='<div class="mi-card mi-report" style="--shade:'+tones[0]+'"><div class="mi-top"><b>12.14 – 12.20</b><small>本周　 /　上周</small></div><div class="mi-top"><strong>38.2M Token</strong><span>↗ 12%　 ·　 API 估价 $185.95</span></div>'+columns([55,76,43,98,86,32,56],[32,48,78,62,81,60,32])+'<div class="mi-top" style="margin-top:26px"><small>● 本周　 ○ 上期</small><span>GPT-6.1 Sol　 ·　 112 tok/s</span></div></div><div class="mi-card mi-report">'+[['用量','Token','环比','同比'],['今日','4.8M','↗ 4%','—'],['本周','38.2M','↗ 12%','—'],['本月','95.6M','↘ 8%','↗ 36%']].map(r=>'<div class="mi-period">'+r.map(x=>'<span>'+x+'</span>').join('')+'</div>').join('')+'</div>';
-  other[1].innerHTML='<div class="mi-card mi-report"><div class="mi-top"><strong>5.0M Token</strong><small>3 个会话 · 仅本机</small></div><div class="mi-split">'+[48,34,18].map((v,i)=>'<i style="flex:'+v+';background:'+tones[i]+'"></i>').join('')+'</div><div class="mi-top"><span>Codex 48%</span><span>Claude 34%</span><span>Gemini 18%</span></div></div><div class="mi-card mi-report"><div class="mi-top"><b>会话排行</b><small>Token　 费用　 时长</small></div>'+['GPT-6.1 Sol','Opus','Gemini 4 Neon'].map((n,i)=>'<div class="mi-report" style="--shade:'+tones[i]+'"><div class="mi-top"><span>'+(i+1)+'　Meterly · '+n+'</span><b>'+[2.4,1.7,0.9][i]+'M</b></div>'+track([100,71,38][i])+'<div class="mi-top"><small>'+['Codex','Claude','Gemini'][i]+' · sample-'+i+'</small><small>$'+[26,19,12][i]+'　00:15:00</small></div></div>').join('')+'</div>';
-  other[2].innerHTML=['Codex','Claude','Gemini','OpenCode'].map((name,i)=>'<div class="mi-card mi-report" style="--shade:'+tones[i]+'"><div class="mi-top"><b>'+name+'</b><small>USD ⌄</small></div><div class="mi-top"><strong>$'+[86,237,36,28][i]+'</strong><small>本月 API 估价</small></div>'+columns(Array.from({length:20},(_,k)=>20+(k*31+i*17)%81))+'<div class="mi-top"><label>月费 <input value="'+[20,100,20,20][i]+'"></label><b></b></div></div>').join('');
-  other[2].querySelectorAll('input').forEach((field,i)=>{
-    field.oninput=()=>field.parentNode.nextSibling.textContent=+field.value>0?([86,237,36,28][i]/field.value).toFixed(2)+'×':'—';
-    field.oninput();
-  });
+  const monthlyUSD = [20,100,20,20];
+  function renderReports() {
+    other[0].innerHTML='<div class="mi-card mi-report" style="--shade:'+tones[0]+'"><div class="mi-top"><b>12.14 – 12.20</b><small>本周　 /　上周</small></div><div class="mi-top"><strong>38.2M Token</strong><span>↗ 12%　 ·　 API 估价 '+fmtMoney(185.95)+'</span></div>'+columns([55,76,43,98,86,32,56],[32,48,78,62,81,60,32])+'<div class="mi-top" style="margin-top:26px"><small>● 本周　 ○ 上期</small><span>GPT-6.1 Sol　 ·　 112 tok/s</span></div></div><div class="mi-card mi-report">'+[['用量','Token','环比','同比'],['今日','4.8M','↗ 4%','—'],['本周','38.2M','↗ 12%','—'],['本月','95.6M','↘ 8%','↗ 36%']].map(r=>'<div class="mi-period">'+r.map(x=>'<span>'+x+'</span>').join('')+'</div>').join('')+'</div>';
+    other[1].innerHTML='<div class="mi-card mi-report"><div class="mi-top"><strong>5.0M Token</strong><small>3 个会话 · 仅本机</small></div><div class="mi-split">'+[48,34,18].map((v,i)=>'<i style="flex:'+v+';background:'+tones[i]+'"></i>').join('')+'</div><div class="mi-top"><span>Codex 48%</span><span>Claude 34%</span><span>Gemini 18%</span></div></div><div class="mi-card mi-report"><div class="mi-top"><b>会话排行</b><small>Token　 费用　 时长</small></div>'+['GPT-6.1 Sol','Opus','Gemini 4 Neon'].map((n,i)=>'<div class="mi-report" style="--shade:'+tones[i]+'"><div class="mi-top"><span>'+(i+1)+'　Meterly · '+n+'</span><b>'+[2.4,1.7,0.9][i]+'M</b></div>'+track([100,71,38][i])+'<div class="mi-top"><small>'+['Codex','Claude','Gemini'][i]+' · sample-'+i+'</small><small>'+fmtMoney([26,19,12][i])+'　00:15:00</small></div></div>').join('')+'</div>';
+    other[2].innerHTML=['Codex','Claude','Gemini','OpenCode'].map((name,i)=>'<div class="mi-card mi-report" style="--shade:'+tones[i]+'"><div class="mi-top"><b>'+name+'</b><small>'+state.currency+'</small></div><div class="mi-top"><strong>'+fmtMoney([86,237,36,28][i])+'</strong><small>本月 API 估价</small></div>'+columns(Array.from({length:20},(_,k)=>20+(k*31+i*17)%81))+'<div class="mi-top"><label>月费 <input value="'+Number(displayCost(monthlyUSD[i]).toFixed(2))+'"></label><b></b></div></div>').join('');
+    other[2].querySelectorAll('input').forEach((field,i)=>{
+      const updateRatio = () => field.parentNode.nextSibling.textContent = monthlyUSD[i] > 0 ? ([86,237,36,28][i]/monthlyUSD[i]).toFixed(2)+'×' : '—';
+      field.oninput = () => {
+        monthlyUSD[i] = (Number(field.value) || 0) / displayCost(1);
+        updateRatio();
+      };
+      updateRatio();
+    });
+  }
+  root.addEventListener('currencychange', () => { renderReports(); render(); });
+  renderReports();
   resetOptions();render();
 })();
 const POP_PAGES = {

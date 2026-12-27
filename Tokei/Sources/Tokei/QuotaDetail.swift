@@ -58,9 +58,9 @@ struct QuotaCycle: Codable, Identifiable {
         return projected.isFinite ? projected : nil
     }
 
-    var costLabel: String? {
-        guard let cost, cost.isFinite, cost >= 0 else { return nil }
-        return String(format: "$%.2f", cost)
+    func costLabel(in money: DisplayMoney) -> String? {
+        guard let cost, cost.isFinite, cost >= 0, let amount = money.amount(cost) else { return nil }
+        return money.format(amount)
     }
 
     func tokens(for deviceKey: String?, availableDevices: [String]) -> Int? {

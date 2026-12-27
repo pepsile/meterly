@@ -29,16 +29,13 @@ struct InsightModels: View {
     @State private var expanded = false
     @State private var showDetails = true
     @State private var showTrend = false
-    @State private var preferYuan = false
+    @Environment(\.displayMoney) private var money
     @State private var hovered: String?
     @Environment(\.colorScheme) private var scheme
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
 
     var body: some View {
-        let usd = all.contains { $0.stats.dollars != nil }
-        let cny = all.contains { $0.stats.yuan != nil }
-        let yuan = cny && (!usd || preferYuan)
-        let groups = sorting == .speed ? all : sorting.rank(all, yuan: yuan)
+        let groups = sorting == .speed ? all : sorting.rank(all, money: money)
         let colors = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($1.id, Self.color($0)) })
         let chosen = selection?.compactMap { id in all.first { $0.id == id } } ?? Array(all.prefix(2))
         let ids = chosen.map(\.id)
@@ -47,7 +44,7 @@ struct InsightModels: View {
             i < 5 || ids.contains(item.id) || hovered == item.id ? item : nil
         }
         let nameCounts = Dictionary(grouping: groups, by: \.name).mapValues(\.count)
-        let maximum = sorting == .cache ? 100 : groups.compactMap { sorting.value($0.stats, yuan: yuan) }.max() ?? 0
+        let maximum = sorting == .cache ? 100 : groups.compactMap { sorting.value($0.stats, money: money) }.max() ?? 0
         VStack(alignment: .leading, spacing: 10) {
             if points.count == 1, let item = points.first, let perf = item.stats.perf, let delay = perf.ttft {
                 Button { toggle(item.id, ids) } label: {
@@ -71,12 +68,6 @@ struct InsightModels: View {
                     Text(L("模型排行")).fontWeight(.semibold)
                     Text("· \(groups.count)").foregroundStyle(palette.secondary)
                     Spacer()
-                    if sorting == .cost && usd && cny {
-                        Picker(L("币种"), selection: $preferYuan) {
-                            Text("USD").tag(false)
-                            Text("CNY").tag(true)
-                        }.labelsHidden().fixedSize().controlSize(.small)
-                    }
                     SegmentedTabs(selection: $sorting, items: InsightMetric.allCases, title: \.title)
                         .frame(maxWidth: 365)
                 }
@@ -84,7 +75,7 @@ struct InsightModels: View {
                     ForEach(groups.prefix(expanded ? groups.count : 5)) { item in
                         let checked = ids.contains(item.id)
                         let color = colors[item.id] ?? palette.accent
-                        let value = sorting.value(item.stats, yuan: yuan)
+                        let value = sorting.value(item.stats, money: money)
                         let duplicate = nameCounts[item.name, default: 0] > 1
                         Button { toggle(item.id, ids) } label: {
                             HStack(spacing: 10) {
@@ -94,7 +85,7 @@ struct InsightModels: View {
                                     .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                                     .frame(width: 225, alignment: .leading)
                                 InsightBar(value: value, maximum: maximum, color: color)
-                                Text(formatted(value, yuan: yuan)).fontWeight(.semibold).lineLimit(1)
+                                Text(formatted(value)).fontWeight(.semibold).lineLimit(1)
                                     .minimumScaleFactor(0.7).frame(width: 100, alignment: .trailing)
                             }
                             .frame(minHeight: 37).padding(.horizontal, 4)
@@ -138,7 +129,7 @@ struct InsightModels: View {
                     }
                 }
                 DisclosureGroup(isExpanded: $showTrend) {
-                    if showTrend { trend(chosen, colors: colors, yuan: yuan) }
+                    if showTrend { trend(chosen, colors: colors) }
                 } label: {
                     Label(L("每日趋势") + " · " + sorting.title, systemImage: "chart.xyaxis.line").fontWeight(.medium)
                 }.padding(12).modifier(InsetSurface())
@@ -165,13 +156,13 @@ struct InsightModels: View {
         else if ids.count < 4 { selection = ids + [id]; showDetails = true }
     }
 
-    private func formatted(_ value: Double?, yuan: Bool) -> String {
+    private func formatted(_ value: Double?) -> String {
         guard let value else { return "—" }
         switch sorting {
         case .speed: return String(format: "%.1f tok/s", value)
         case .latency: return String(format: "%.2f s", value)
         case .cache: return String(format: "%.1f%%", value)
-        case .cost: return insightPrice(value, yuan: yuan)
+        case .cost: return money.format(value)
         }
     }
 
@@ -179,7 +170,7 @@ struct InsightModels: View {
         let stats = group.stats
         let share = stats.thinkingShare
         let missed = stats.uncached.map(Fmt.human) ?? "—"
-        let price = stats.uncachedCost.map { nativeMoney($0) } ?? "—"
+        let price = stats.uncachedCost.map { money.text($0) } ?? "—"
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 9, height: 9)
@@ -230,7 +221,7 @@ struct InsightModels: View {
         let color: Color
     }
 
-    private func samples(_ groups: [InsightModel], colors: [String: Color], yuan: Bool) -> [Sample] {
+    private func samples(_ groups: [InsightModel], colors: [String: Color]) -> [Sample] {
         var points: [Sample] = []
         for item in groups {
             let daily = Dictionary(grouping: item.rows, by: \.date)
@@ -238,7 +229,7 @@ struct InsightModels: View {
             var segment = 0
             for day in daily.keys.sorted() {
                 guard let date = InsightDates.parse(day), let entries = daily[day],
-                      let value = sorting.value(InsightSummary(entries), yuan: yuan) else { continue }
+                      let value = sorting.value(InsightSummary(entries), money: money) else { continue }
                 if let last, InsightDates.calendar.dateComponents([.day], from: last, to: date).day != 1 { segment += 1 }
                 points.append(Sample(series: "\(item.id)-\(segment)", day: day, date: date, value: value,
                                      color: colors[item.id] ?? palette.accent))
@@ -248,13 +239,13 @@ struct InsightModels: View {
         return points
     }
 
-    private func trend(_ items: [InsightModel], colors: [String: Color], yuan: Bool) -> some View {
-        let points = samples(items, colors: colors, yuan: yuan)
+    private func trend(_ items: [InsightModel], colors: [String: Color]) -> some View {
+        let points = samples(items, colors: colors)
         let first = InsightDates.parse(interval.lowerBound) ?? Date()
         let last = InsightDates.parse(interval.upperBound) ?? first
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(sorting == .speed ? "tok/s" : sorting == .latency ? "s" : sorting == .cache ? "%" : yuan ? "CNY" : "USD").foregroundStyle(palette.tertiary)
+                Text(sorting == .speed ? "tok/s" : sorting == .latency ? "s" : sorting == .cache ? "%" : money.currency.rawValue).foregroundStyle(palette.tertiary)
                 Spacer()
                 Text(interval.lowerBound + " – " + interval.upperBound)
                     .font(.system(size: Theme.fontSize(11))).foregroundStyle(palette.secondary)

@@ -589,7 +589,6 @@
 "已同步设备 · 今日 Token" = "Appareils synchronisés · Tokens du jour";
 "已导出 %@" = "Exportation réussie : %@";
 "已跳过损坏的日账本记录" = "Les entrées endommagées du journal quotidien ont été ignorées";
-"币种" = "Devise";
 "所选范围暂无本机会话" = "Aucune session locale sur cette période";
 "所选范围没有模型记录" = "Aucune donnée de modèle sur cette période";
 "按已过天数比较上期和去年同期，缺少数据或基期为零时显示 —。" = "La comparaison porte sur le même nombre de jours de la période précédente et de l’an dernier. Un tiret (—) indique des données manquantes ou une valeur de référence nulle.";
@@ -716,3 +715,9 @@
 "%@ 重置" = "Réinitialisation le %@";
 "此范围内暂无额度读数" = "Aucun relevé sur cette période";
 "已记录首个读数，等待下一次采样。" = "Premier relevé enregistré. En attente du suivant.";
+"显示币种" = "Devise d’affichage";
+"美元 ($)" = "Dollar US ($)";
+"人民币 (¥)" = "Yuan (¥)";
+"正在获取汇率…" = "Récupération du taux de change…";
+"暂无汇率，跨币种金额暂不可用" = "Taux indisponible pour la conversion";
+"暂无汇率" = "Taux indisponible";

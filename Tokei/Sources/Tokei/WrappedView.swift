@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WrappedView: View {
+    @Environment(\.displayMoney) private var money
     let review: WrappedReview
     let sessionCount: Int?
     let preview: Bool
@@ -55,10 +56,9 @@ struct WrappedView: View {
 
     private var overview: some View {
         let tiles: [(String, String, String?)] = [
-            (L("累计 Token"), WrappedBadge.tokens.amount(Double(review.totalTokens)),
+            (L("累计 Token"), BadgeLabels(badge: .tokens, money: money).amount(Double(review.totalTokens)),
              sessionCount.map { L("%@ 次会话", Fmt.grouped($0)) }),
-            (L("≈累计花费"), WrappedBadge.cost.amount(review.totalCost),
-             review.nativeCost > 0 ? "+ ¥" + Fmt.credits(review.nativeCost) : nil),
+            (L("≈累计花费"), money.text(review.totalCost, review.nativeCost), nil),
             (L("活跃天数"), L("%@ 天", Fmt.grouped(review.activeDays)),
              review.firstDay.map { L("自 %@ 起", $0) }),
             (L("连续天数"), L("%@ 天", Fmt.grouped(review.currentStreak)),
@@ -219,7 +219,7 @@ struct WrappedView: View {
                                 }
                                 WrappedMeter(fraction: WrappedReview.share(peak.tokens, of: maximum),
                                              tint: index == 0 ? gold : palette.accentFill.opacity(0.72), height: 6)
-                                Text(WrappedBadge.tokens.amount(Double(peak.tokens))).font(reviewFont(12, .semibold))
+                                Text(BadgeLabels(badge: .tokens, money: money).amount(Double(peak.tokens))).font(reviewFont(12, .semibold))
                                     .frame(minWidth: 52, alignment: .trailing)
                                     .help(Fmt.grouped(peak.tokens))
                                 if width > 548 {
@@ -328,7 +328,9 @@ private struct WrappedBadgeCard: View {
 
     private var palette: PopoverPalette { PopoverPalette(scheme: scheme) }
     private var tint: Color { progress.unlocked ? badge.tint(scheme) : palette.tertiary }
-    private var names: [String] { badge.names }
+    @Environment(\.displayMoney) private var money
+    private var labels: BadgeLabels { BadgeLabels(badge: badge, money: money) }
+    private var names: [String] { labels.names }
     private var isMax: Bool { progress.unlocked && progress.next == nil }
     private var isSingle: Bool { names.count == 1 }
 
@@ -343,7 +345,7 @@ private struct WrappedBadgeCard: View {
                         metricRow
                             .padding(.top, 9)
                     } else {
-                        let condition = badge.condition(0)
+                        let condition = labels.condition(0)
                         Text(condition)
                             .font(reviewFont(10.5))
                             .foregroundStyle(palette.tertiary)
@@ -418,8 +420,8 @@ private struct WrappedBadgeCard: View {
     }
 
     private var metricRow: some View {
-        let valueText = badge.metricValue(progress.value)
-        let unitText = badge.metricUnit(project: topProject)
+        let valueText = labels.metricValue(progress.value)
+        let unitText = labels.metricUnit(project: topProject)
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(valueText)
                 .font(.system(size: Theme.fontSize(16.5), weight: .bold, design: .rounded))
@@ -427,7 +429,7 @@ private struct WrappedBadgeCard: View {
                 .foregroundStyle(palette.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
-                .help(badge.description(progress.value, project: topProject))
+                .help(labels.description(progress.value, project: topProject))
             Text(unitText)
                 .font(reviewFont(10.5, .medium))
                 .foregroundStyle(palette.secondary)
@@ -443,7 +445,7 @@ private struct WrappedBadgeCard: View {
                 WrappedMeter(fraction: progress.fraction, tint: fillTint,
                              gradient: progress.unlocked, height: 3)
                 HStack(spacing: 6) {
-                    let hint = badge.compactHint(progress, next: next)
+                    let hint = labels.compactHint(progress, next: next)
                     Text(hint)
                         .font(reviewFont(10))
                         .monospacedDigit()
@@ -518,7 +520,7 @@ private struct WrappedBadgeCard: View {
             HStack {
                 Text(badge.series)
                 Spacer()
-                Text(progress.unlocked ? badge.currentValue(progress.value) : badge.hint(progress, next: progress.next ?? 0))
+                Text(progress.unlocked ? labels.currentValue(progress.value) : labels.hint(progress, next: progress.next ?? 0))
                     .monospacedDigit()
             }
             .font(reviewFont(10.5))
@@ -527,7 +529,7 @@ private struct WrappedBadgeCard: View {
                 ForEach(names.indices, id: \.self) { index in
                     let isCurrent = index == progress.current
                     let achieved = index <= (progress.current ?? -1)
-                    let requirement = badge.tierRequirement(index)
+                    let requirement = labels.tierRequirement(index)
                     let nodeShape = RoundedRectangle(cornerRadius: 9, style: .continuous)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 4) {
@@ -707,11 +709,21 @@ private extension WrappedBadge {
         return Color(red: Double((rgb >> 16) & 255) / 255,
                      green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
+}
+
+/// Cost milestones retain their USD thresholds regardless of display currency.
+private struct BadgeLabels {
+    let badge: WrappedBadge
+    let money: DisplayMoney
+    var names: [String] {
+        guard badge == .cost, money.currency == .cny, money.rate != nil else { return badge.names }
+        return badge.thresholds.map { money.format(money.amount($0), digits: 0) }
+    }
 
     func metricValue(_ value: Double) -> String {
-        switch self {
+        switch badge {
         case .cost where value >= 1_000:
-            return "$" + Fmt.grouped(Int(value.rounded()))
+            return money.format(money.amount(value), digits: 0)
         case .projects, .tools, .models, .devices:
             return Fmt.grouped(Int(value.rounded(.up)))
         case .perpetual:
@@ -724,7 +736,7 @@ private extension WrappedBadge {
     }
 
     func metricUnit(project: String?) -> String {
-        switch self {
+        switch badge {
         case .tokens: return "Token"
         case .cost: return L("累计花费")
         case .streak: return L("最长连续")
@@ -749,7 +761,7 @@ private extension WrappedBadge {
     func amount(_ value: Double) -> String {
         let integer = Int(value.rounded(.up))
         let count = Fmt.grouped(integer)
-        switch self {
+        switch badge {
         case .tokens, .burst:
             if L10n.isChinese {
                 if value >= 1_000_000_000_000 {
@@ -761,8 +773,7 @@ private extension WrappedBadge {
             }
             return Fmt.human(integer)
         case .cost:
-            if value.rounded() == value { return "$" + count }
-            return value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")))
+            return money.format(money.amount(value), digits: value.rounded() == value ? 0 : 2)
         case .streak, .tenure, .loop: return L("%@ 天", count)
         case .record: return L("%@ 次", count)
         case .projects, .multitask: return L("%@ 个项目", count)
@@ -776,7 +787,7 @@ private extension WrappedBadge {
     }
 
     func currentValue(_ value: Double) -> String {
-        switch self {
+        switch badge {
         case .tokens, .cost, .tenure, .projects: L("累计 %@", amount(value))
         case .streak, .loop: L("最长 %@", amount(value))
         case .burst: L("单日最高 %@", amount(value))
@@ -790,19 +801,19 @@ private extension WrappedBadge {
     }
 
     func tierRequirement(_ index: Int) -> String {
-        let target = amount(thresholds[index])
-        switch self {
+        let target = amount(badge.thresholds[index])
+        switch badge {
         case .burst, .multitask: return L("单日 %@", target)
         case .record: return L("刷新 %@", target)
         case .devices: return L("同步 %@", target)
         case .loop: return L("连续 %@ · 24h", target)
-        default: return thresholds.count == 1 ? condition(index) : target
+        default: return badge.thresholds.count == 1 ? condition(index) : target
         }
     }
 
     func condition(_ index: Int) -> String {
-        let amount = amount(thresholds[index])
-        return switch self {
+        let amount = amount(badge.thresholds[index])
+        return switch badge {
         case .tokens: L("累计消耗 %@ Token", amount)
         case .cost: L("累计花费达 %@", amount)
         case .streak: L("连续使用 %@", amount)
@@ -826,7 +837,7 @@ private extension WrappedBadge {
 
     func description(_ value: Double, project: String?) -> String {
         let amount = amount(value)
-        return switch self {
+        return switch badge {
         case .tokens: L("累计消耗 %@ Token", amount)
         case .cost: L("累计花费 ≈ %@", amount)
         case .streak: L("最长连续打卡 %@", amount)
@@ -848,8 +859,8 @@ private extension WrappedBadge {
         }
     }
 
-    func compactHint(_ progress: Progress, next: Int) -> String {
-        switch self {
+    func compactHint(_ progress: WrappedBadge.Progress, next: Int) -> String {
+        switch badge {
         case .nightowl, .earlybird, .weekend, .focused, .perpetual, .newyear:
             return hint(progress, next: next)
         default:
@@ -860,8 +871,8 @@ private extension WrappedBadge {
         }
     }
 
-    func hint(_ progress: Progress, next: Int) -> String {
-        switch self {
+    func hint(_ progress: WrappedBadge.Progress, next: Int) -> String {
+        switch badge {
         case .nightowl, .earlybird, .weekend, .focused:
             L("当前 %@ · 还差 %@", amount(progress.value), amount(progress.remaining))
         case .perpetual: L("已点亮 %@", amount(progress.value))

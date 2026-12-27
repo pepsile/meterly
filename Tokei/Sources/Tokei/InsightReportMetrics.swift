@@ -78,8 +78,9 @@ struct ReportSummary {
         return value
     }
 
-    func ratio(fee: String, yuan: Bool) -> Double? {
-        guard let price = Self.price(fee), let estimate = yuan ? cny : usd else { return nil }
+    func ratio(fee: String, yuan: Bool, rate: Double? = nil) -> Double? {
+        let billing = DisplayMoney(currency: yuan ? .cny : .usd, rate: rate)
+        guard let price = Self.price(fee), let estimate = billing.amount(usd, cny) else { return nil }
         let result = estimate / price
         return result.isFinite ? result : nil
     }

@@ -18,23 +18,25 @@ struct QuotaDetailCheck {
         let legacy = try JSONDecoder().decode(QuotaCycle.self, from: Data(json.utf8))
         expect(legacy.window == nil && !legacy.isMonthly, "legacy weekly cycle without window")
         let monthly = try JSONDecoder().decode(QuotaCycle.self, from: Data(String(json.dropLast()).appending(#","window":"month","cost":12.5}"#).utf8))
-        expect(monthly.isMonthly && monthly.costLabel == "$12.50", "monthly window preserves cost")
+        expect(monthly.isMonthly && monthly.costLabel(in: .init()) == "$12.50", "monthly window preserves cost")
+        expect(monthly.costLabel(in: .init(currency: .cny, rate: 7.2)) == "¥90.00", "converted cycle cost")
+        expect(monthly.costLabel(in: .init(currency: .cny)) == nil, "missing rate")
         let monthlyRoundTrip = try JSONDecoder().decode(QuotaCycle.self, from: JSONEncoder().encode(monthly))
         expect(monthlyRoundTrip.window == "month", "monthly window survives cache round trip")
-        expect(legacy.cost == nil && legacy.costLabel == nil && legacy.projectedCost == nil, "legacy missing cost")
+        expect(legacy.cost == nil && legacy.costLabel(in: .init()) == nil && legacy.projectedCost == nil, "legacy missing cost")
         let null = try JSONDecoder().decode(QuotaCycle.self, from: Data(String(json.dropLast()).appending(#","cost":null}"#).utf8))
         expect(null.cost == nil, "null cost compatibility")
         var numeric = try JSONDecoder().decode(QuotaCycle.self, from: Data(String(json.dropLast()).appending(#","cost":12.5}"#).utf8))
-        expect(numeric.costLabel == "$12.50" && numeric.projectedCost == 50, "scalar cost and projection")
+        expect(numeric.costLabel(in: .init()) == "$12.50" && numeric.projectedCost == 50, "scalar cost and projection")
         for invalid in ["true", #""12.5""#, "1e400", "NaN", "Infinity"] {
             let data = Data(String(json.dropLast()).appending(#","cost":"# + invalid + "}").utf8)
             expect((try? JSONDecoder().decode(QuotaCycle.self, from: data)) == nil, "reject invalid cost \(invalid)")
         }
         numeric.cost = 0
-        expect(numeric.costLabel == "$0.00" && numeric.projectedCost == nil, "zero remains visible without projection")
+        expect(numeric.costLabel(in: .init()) == "$0.00" && numeric.projectedCost == nil, "zero remains visible without projection")
         for invalid in [-1.0, Double.nan, Double.infinity] {
             numeric.cost = invalid
-            expect(numeric.costLabel == nil && numeric.projectedCost == nil, "no invalid cost display")
+            expect(numeric.costLabel(in: .init()) == nil && numeric.projectedCost == nil, "no invalid cost display")
         }
         numeric.cost = Double.greatestFiniteMagnitude
         numeric.used_pct = 3

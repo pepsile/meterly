@@ -22,6 +22,7 @@ class MenuBarQuotaSourceTests(unittest.TestCase):
                     "-module-name",
                     "MenuBarQuotaCheck",
                     str(TOKEI_SRC / "Model.swift"),
+                    str(TOKEI_SRC / "DisplayMoney.swift"),
                     str(TOKEI_SRC / "L10n.swift"),
                     str(TOKEI_SRC / "SubscriptionQuotaState.swift"),
                     str(TOKEI_SRC / "DeviceScope.swift"),

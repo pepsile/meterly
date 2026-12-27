@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct InsightsView: View {
+    @Environment(\.displayMoney) private var money
     enum Section: String, CaseIterable, Identifiable {
         case models, week, sessions, subscriptions
         var id: Self { self }
@@ -124,7 +125,7 @@ struct InsightsView: View {
             if visible.isEmpty {
                 Text(L("所选范围没有模型记录")).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding()
             } else {
-                let groups = InsightMetric.speed.rank(InsightModel.groups(visible), yuan: false)
+                let groups = InsightMetric.speed.rank(InsightModel.groups(visible), money: money)
                 InsightModels(all: groups, interval: interval)
             }
         case .week:

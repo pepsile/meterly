@@ -14,6 +14,7 @@ class InsightDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp) / 'insights'
             subprocess.run(['swiftc', '-parse-as-library', SRC / 'Model.swift', SRC / 'L10n.swift',
+                            SRC / "DisplayMoney.swift",
                             SRC / 'InsightData.swift', ROOT / 'tests/swift/InsightDataCheck.swift',
                             '-o', exe], check=True)
             subprocess.run([exe], check=True)

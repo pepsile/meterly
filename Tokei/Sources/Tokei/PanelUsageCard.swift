@@ -162,6 +162,7 @@ struct PanelUsageHeadline: View {
 }
 
 struct PanelModelTable: View {
+    @Environment(\.displayMoney) private var money
     let models: [PanelModelRow]
     let reserveModels: [PanelModelRow]
     let tint: Color
@@ -285,9 +286,10 @@ struct PanelModelTable: View {
 
     private func detailRow(_ line: ModelUsageBreakdown.Line) -> some View {
         let price = line.includedInOutput ? L("计入输出") : line.price.map {
-            "$\($0.formatted(.number.grouping(.never).precision(.fractionLength(0...6))))/M"
+            guard let amount = money.amount($0) else { return "—" }
+            return "\(money.currency.symbol)\(amount.formatted(.number.grouping(.never).precision(.fractionLength(0...6))))/M"
         } ?? ""
-        let cost = line.includedInOutput ? "" : line.cost.map { nativeMoney($0) } ?? "—"
+        let cost = line.includedInOutput ? "" : line.cost.map { money.text($0) } ?? "—"
         return HStack(spacing: 6) {
             Text(line.id.label)
                 .foregroundStyle(Theme.panelSecondary)

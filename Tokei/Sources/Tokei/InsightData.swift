@@ -144,18 +144,18 @@ enum InsightMetric: CaseIterable, Identifiable {
         }
     }
 
-    func value(_ stats: InsightSummary, yuan: Bool) -> Double? {
+    func value(_ stats: InsightSummary, money: DisplayMoney) -> Double? {
         switch self {
         case .speed: stats.perf?.tps
         case .latency: stats.perf?.ttft
         case .cache: stats.hit
-        case .cost: yuan ? stats.yuan : stats.dollars
+        case .cost: money.amount(stats.dollars, stats.yuan)
         }
     }
 
-    func rank(_ groups: [InsightModel], yuan: Bool) -> [InsightModel] {
+    func rank(_ groups: [InsightModel], money: DisplayMoney) -> [InsightModel] {
         groups.sorted {
-            let a = value($0.stats, yuan: yuan), b = value($1.stats, yuan: yuan)
+            let a = value($0.stats, money: money), b = value($1.stats, money: money)
             if a == b { return $0.id < $1.id }
             guard let a else { return false }
             guard let b else { return true }

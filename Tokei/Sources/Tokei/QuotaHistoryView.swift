@@ -61,6 +61,7 @@ private struct QuotaHistoryFrame {
 }
 
 struct QuotaHistoryView: View {
+    @Environment(\.displayMoney) private var money
     private static let collapsedCycleLimit = 8
 
     @ObservedObject var history: QuotaHistoryStore
@@ -366,13 +367,13 @@ struct QuotaHistoryView: View {
                         .font(.system(size: Theme.fontSize(11), weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.primary.opacity(0.82))
                         .frame(width: 52, alignment: .trailing)
-                    Text(cycle.costLabel.map { "≈ \($0)" } ?? "—")
+                    Text(cycle.costLabel(in: money).map { "≈ " + $0 } ?? "—")
                         .font(.system(size: Theme.fontSize(9.5), design: .monospaced))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .frame(width: 66, alignment: .trailing)
                         .minimumScaleFactor(0.7)
-                        .help(cycle.costLabel.map { L("这个周期约花了 %@", $0) } ?? "")
+                        .help(cycle.costLabel(in: money).map { L("这个周期约花了 %@", $0) } ?? "")
                     // 按最宽的「用到100%」留列宽：译文（使用率 100%）更长，写死 52 会截成「…」
                     ZStack(alignment: .trailing) {
                         Text(L("用到%@%%", "100")).hidden()

@@ -27,6 +27,17 @@ final class Store: ObservableObject {
 
     lazy var syncManager = SyncManager()
     let quotaHistory: QuotaHistoryStore
+    @Published private(set) var exchangeRate: ExchangeRate?
+    @Published private(set) var rateLoading = false
+    private var nextRateAttempt = Date.distantPast
+    @Published var displayCurrency: DisplayCurrency {
+        didSet {
+            defaults.set(displayCurrency.rawValue, forKey: DisplayCurrency.key)
+            if !offline { (NSApp.delegate as? AppDelegate)?.updateStatusTitle() }
+        }
+    }
+    var money: DisplayMoney { DisplayMoney(currency: displayCurrency, rate: exchangeRate?.value) }
+
     @Published var quotaTabs: QuotaTabs {
         didSet { quotaTabs.save(to: defaults) }
     }
@@ -61,6 +72,8 @@ final class Store: ObservableObject {
         self.offline = offline
         let preferences = defaults ?? .standard
         self.defaults = preferences
+        displayCurrency = DisplayCurrency.load(preferences)
+        exchangeRate = ExchangeRate.load(preferences)
         quotaTabs = QuotaTabs(preferences)
         claudeQuotaSource = preferences.string(forKey: ClaudeQuotaSource.defaultsKey)
             .flatMap(ClaudeQuotaSource.init(rawValue:)) ?? .claudeLogin
@@ -240,8 +253,28 @@ final class Store: ObservableObject {
         lastUpdated = L("缓存数据 · 后台更新中")
     }
 
+    func refreshRate(retry: Bool = false) {
+        let now = Date()
+        guard !offline, !rateLoading,
+              retry || (now >= nextRateAttempt && exchangeRate?.needsRefresh(at: now) != false) else { return }
+        rateLoading = true
+        Task { @MainActor [weak self] in
+            let rate = await ExchangeRate.fetch()
+            guard let self else { return }
+            self.rateLoading = false
+            guard let rate, self.exchangeRate?.accepts(rate) != false else {
+                self.nextRateAttempt = Date().addingTimeInterval(1800)
+                return
+            }
+            rate.save(self.defaults)
+            self.exchangeRate = rate
+            (NSApp.delegate as? AppDelegate)?.updateStatusTitle()
+        }
+    }
+
     func refresh(prewarmQuotaDetail: Bool = false) {
         guard !offline else { return }
+        refreshRate()
         refreshT3ClaudeQuota()
         quotaDetailPrewarmPending = quotaDetailPrewarmPending || prewarmQuotaDetail
         if refreshInFlight {
@@ -661,7 +694,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let defaults = UserDefaults.standard
             let selection = defaults.object(forKey: MenuBarCombination.defaultsKey) == nil
                 ? MenuBarCombination.initial : defaults.integer(forKey: MenuBarCombination.defaultsKey)
-            return MenuBarCombination.metrics(quotas: quotas, today: TodayUsage(u), selection: selection)
+            return MenuBarCombination.metrics(quotas: quotas, today: TodayUsage(u), selection: selection, money: store.money)
         }
         guard quotas.isEmpty else { return quotas }
         // Only fall back to tokens when at least one quota source is enabled.

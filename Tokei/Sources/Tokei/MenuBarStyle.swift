@@ -277,7 +277,7 @@ enum MenuBarCombination: Int, CaseIterable {
         }
     }
 
-    static func metrics(quotas: [MenuBarMetric], today: TodayUsage, selection: Int) -> [MenuBarMetric] {
+    static func metrics(quotas: [MenuBarMetric], today: TodayUsage, selection: Int, money: DisplayMoney = .init()) -> [MenuBarMetric] {
         allCases.compactMap { item in
             guard selection & item.rawValue != 0 else { return nil }
             if item == .quota {
@@ -287,7 +287,7 @@ enum MenuBarCombination: Int, CaseIterable {
             guard !today.invalid else { return MenuBarMetric(kind: kind, value: "—") }
             switch item {
             case .tokens: return MenuBarMetric(kind: kind, value: Fmt.human(today.tokens), tokens: today.tokens)
-            case .cost: return MenuBarMetric(kind: kind, value: today.cost)
+            case .cost: return MenuBarMetric(kind: kind, value: money.text(today.usd, today.cny))
             case .speed: return MenuBarMetric(kind: kind, value: today.speed.map(Fmt.tps) ?? "—")
             case .quota: return nil
             }

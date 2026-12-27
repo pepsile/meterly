@@ -10,10 +10,6 @@ func reportTool(_ tool: String) -> String {
     }
 }
 
-func insightPrice(_ value: Double, yuan: Bool) -> String {
-    yuan ? (value == 0 ? "¥0.00" : nativeMoney(0, value)) : nativeMoney(value)
-}
-
 private func reportTint(_ tool: String) -> Color {
     switch tool {
     case "claude": Theme.claude
@@ -78,6 +74,7 @@ private struct DailyBars: View {
 }
 
 struct InsightWeeklyReport: View {
+    @Environment(\.displayMoney) private var money
     let rows: [InsightData.Row]
     @State private var selection = RangeKey.week
     @Environment(\.colorScheme) private var scheme
@@ -106,7 +103,7 @@ struct InsightWeeklyReport: View {
                             change(summary.previousChange).help(L("环比"))
                             Spacer()
                             Text(L("API 估价")).foregroundStyle(palette.secondary)
-                            Text(nativeMoney(summary.usd ?? 0, summary.cny)).fontWeight(.semibold)
+                            Text(money.text(summary.usd, summary.cny)).fontWeight(.semibold)
                         }
                         chart(period)
                         HStack(spacing: 5) {
@@ -175,6 +172,7 @@ struct InsightWeeklyReport: View {
 }
 
 struct InsightSessions: View {
+    @Environment(\.displayMoney) private var money
     let sessions: [InsightData.Session]
     @State private var order = SessionOrder.tokens
     @Environment(\.colorScheme) private var scheme
@@ -247,7 +245,7 @@ struct InsightSessions: View {
     private func amount(_ item: InsightData.Session, _ metric: SessionOrder) -> Double? {
         switch metric {
         case .tokens: Double(item.tokens)
-        case .cost: item.cost
+        case .cost: money.amount(item.cost)
         case .duration: item.seconds
         }
     }
@@ -255,7 +253,7 @@ struct InsightSessions: View {
     private func display(_ item: InsightData.Session, _ metric: SessionOrder) -> String {
         switch metric {
         case .tokens: Fmt.human(item.tokens) + " Token"
-        case .cost: nativeMoney(item.cost)
+        case .cost: money.text(item.cost)
         case .duration: item.seconds.map { Duration.seconds($0).formatted(.time(pattern: .hourMinuteSecond)) } ?? L("未知")
         }
     }
@@ -304,6 +302,7 @@ struct InsightSubscriptions: View {
 }
 
 private struct SubscriptionReportCard: View {
+    @Environment(\.displayMoney) private var money
     let tool: String
     let summary: ReportSummary
     let days: [String]
@@ -323,39 +322,46 @@ private struct SubscriptionReportCard: View {
         _yuanFee = AppStorage(wrappedValue: "", key + ".CNY")
     }
 
-    private func price(_ value: Double) -> String { insightPrice(value, yuan: yuan) }
+    // A display change never overwrites a saved subscription price.
+    private var fee: Binding<String> {
+        Binding(get: {
+            let source = yuan ? yuanFee : dollarsFee
+            guard yuan != (money.currency == .cny), let raw = ReportSummary.price(source) else { return source }
+            guard let converted = money.amount(yuan ? nil : raw, yuan ? raw : nil) else { return "" }
+            return String(format: "%.2f", converted)
+        }, set: { value in
+            yuan = money.currency == .cny
+            if money.currency == .cny { yuanFee = value } else { dollarsFee = value }
+        })
+    }
 
     var body: some View {
-        let fee = yuan ? yuanFee : dollarsFee
-        let estimate = yuan ? summary.cny : summary.usd
-        let ratio = summary.ratio(fee: fee, yuan: yuan)
+        let estimate = money.amount(summary.usd, summary.cny)
+        let ratio = summary.ratio(fee: yuan ? yuanFee : dollarsFee, yuan: yuan, rate: money.rate)
         let color = reportTint(tool)
         VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Circle().fill(color).frame(width: 9, height: 9)
                 Text(reportTool(tool)).fontWeight(.semibold).lineLimit(1)
                 Spacer()
-                Picker(L("币种"), selection: $yuan) {
-                    Text("USD").tag(false)
-                    Text("CNY").tag(true)
-                }.labelsHidden().frame(width: 78).controlSize(.small)
+                Text(money.currency.rawValue).foregroundStyle(.secondary)
             }
             HStack {
-                Text(estimate.map(price) ?? "—")
+                Text(money.format(estimate))
                     .font(.system(size: Theme.fontSize(21), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 Text(L("本月 API 估价")).font(.system(size: Theme.fontSize(12))).foregroundStyle(.secondary)
             }
             if estimate != nil {
-                DailyBars(days: days, values: days.map { yuan ? daily[$0]?.yuan : daily[$0]?.dollars },
-                          color: color, format: price)
+                DailyBars(days: days, values: days.map { money.amount(daily[$0]?.dollars, daily[$0]?.yuan) },
+                          color: color, format: { money.format($0) })
             } else {
-                Text(L("本月暂无同币种估价")).foregroundStyle(.secondary)
+                Text(summary.usd == nil && summary.cny == nil ? L("本月暂无同币种估价") : L("暂无汇率")).foregroundStyle(.secondary)
                     .font(.system(size: Theme.fontSize(12))).frame(height: 54)
             }
             HStack {
                 Text(L("月费")).foregroundStyle(.secondary)
-                TextField("—", text: yuan ? $yuanFee : $dollarsFee)
+                TextField("—", text: fee)
                     .textFieldStyle(.roundedBorder).frame(width: 80)
                     .accessibilityLabel(reportTool(tool) + " · " + L("月费"))
                 Spacer()
@@ -363,7 +369,7 @@ private struct SubscriptionReportCard: View {
                     .fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.65)
                     .help(L("估价 / 月费")).accessibilityLabel(L("估价 / 月费"))
             }
-            if !fee.isEmpty && ReportSummary.price(fee) == nil {
+            if !fee.wrappedValue.isEmpty && ReportSummary.price(fee.wrappedValue) == nil {
                 Text(L("请输入大于零的月费")).foregroundStyle(.orange)
             }
         }.padding(15).modifier(InsetSurface())

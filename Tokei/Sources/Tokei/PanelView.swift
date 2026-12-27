@@ -1,6 +1,17 @@
 import SwiftUI
 import AppKit
 
+private struct DisplayMoneyKey: EnvironmentKey {
+    static let defaultValue = DisplayMoney()
+}
+
+extension EnvironmentValues {
+    var displayMoney: DisplayMoney {
+        get { self[DisplayMoneyKey.self] }
+        set { self[DisplayMoneyKey.self] = newValue }
+    }
+}
+
 struct PanelView: View {
     @ObservedObject var store: Store
     @ObservedObject var layout: PanelLayoutContext = PanelLayoutContext()
@@ -73,6 +84,7 @@ struct PanelView: View {
 
     var body: some View {
         panel
+            .environment(\.displayMoney, store.money)
             .frame(width: layout.page.width(cardWidth: cardLayout.width))
             .id(appLanguage)
             .id(fontSize)
@@ -378,9 +390,9 @@ struct PanelView: View {
             cards.append(ToolCardItem(id: "claude", name: "Claude Code", tint: Theme.claude,
                 usage: PanelUsageNumbers(tokens: claude.tokens, sessions: claude.sessions,
                     hit: claude.hit, input: claude.in, output: claude.out, cacheRead: claude.cr, cacheWrite: claude.cw,
-                    cost: nativeMoney(claude.cost), perf: claude.perf),
+                    cost: store.money.text(claude.cost), perf: claude.perf),
                 models: claude.models.filter { $0.name != "合成" }.map { model in // l10n-ignore
-                    PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
+                    PanelModelRow(id: model.id, name: model.name, cost: store.money.text(model.cost),
                                   perf: claude.perf, usage: ModelUsageBreakdown(model))
                 },
                 hasQuota: showsAccountQuotas && (store.claudeQuotaSource == .t3Code || u.claude.q5 != nil || u.claude.q7 != nil || u.claude.qf != nil),
@@ -390,7 +402,7 @@ struct PanelView: View {
             cards.append(ToolCardItem(id: "codex", name: "Codex", tint: Theme.codex,
                 usage: PanelUsageNumbers(tokens: codexTokens, sessions: codex.sessions + reserve.sessions,
                     hit: codexHit, input: input, output: codex.out + reserve.out, cacheRead: cached,
-                    reasoning: codex.reason + reserve.reason, cost: nativeMoney(codex.cost + reserve.cost),
+                    reasoning: codex.reason + reserve.reason, cost: store.money.text(codex.cost + reserve.cost),
                     perf: PerfStat.merged(codex.perf, reserve.perf)),
                 models: tokenModelRows(codex.models, perf: codex.perf, reasoningIncluded: true),
                 hasQuota: codexHasQuota, logo: .openAI, plan: u.codex.plan ?? u.codex.reserveQuota?.plan))
@@ -401,9 +413,9 @@ struct PanelView: View {
                 usage: PanelUsageNumbers(tokens: geminiRange.totalTokens, sessions: geminiRange.sessions,
                     hit: geminiRange.hit, input: geminiRange.in, output: geminiRange.out,
                     cacheRead: geminiRange.cached, reasoning: geminiRange.thoughts,
-                    cost: nativeMoney(geminiRange.cost), perf: geminiRange.perf),
+                    cost: store.money.text(geminiRange.cost), perf: geminiRange.perf),
                 models: geminiRange.models.map { model in
-                    PanelModelRow(id: model.id, name: model.name, cost: nativeMoney(model.cost),
+                    PanelModelRow(id: model.id, name: model.name, cost: store.money.text(model.cost),
                                   perf: geminiRange.perf, usage: ModelUsageBreakdown(model))
                 },
                 hasQuota: showsAccountQuotas && u.antigravity.available && !u.antigravity.windows.isEmpty,
@@ -451,7 +463,7 @@ struct PanelView: View {
             if model.credits > 0 && model.cost == 0 && (model.cost_cny ?? 0) == 0 {
                 cost = "\(Fmt.credits(model.credits)) C"
             } else {
-                cost = unpriced.contains(model.id) ? "—" : nativeMoney(model.cost, model.cost_cny)
+                cost = unpriced.contains(model.id) ? "—" : store.money.text(model.cost, model.cost_cny)
             }
             return PanelModelRow(id: model.id, name: model.name, cost: cost, perf: perf,
                                  usage: ModelUsageBreakdown(model, reasoningIncluded: reasoningIncluded))
@@ -885,7 +897,7 @@ struct PanelView: View {
             && unpricedModels(used).count == used.count {
             return "—"
         }
-        return nativeMoney(r.cost, r.cost_cny)
+        return store.money.text(r.cost, r.cost_cny)
     }
 
     /// 写明哪些模型没算进「≈成本」，免得把部分成本当成全部花费。
@@ -1104,7 +1116,7 @@ struct PanelView: View {
     @ViewBuilder
     func cycleSpendRow(_ tool: String, reset: Int?) -> some View {
         if let cycle = cycleDetail.payload?.currentCycle(for: tool, endingAt: reset),
-           let cost = cycle.costLabel {
+           let cost = cycle.costLabel(in: store.money) {
             HStack(spacing: 5) {
                 Text(L("本周期已花"))
                     .font(.system(size: Theme.fontSize(11)))
@@ -1253,7 +1265,7 @@ struct PanelView: View {
             usage: usage,
             range: sel,
             visibility: toolVisibility,
-            updated: store.lastUpdated
+            updated: store.lastUpdated, money: store.money
         )
         guard ok else { return }
         copiedToolID = nil
@@ -1270,7 +1282,7 @@ struct PanelView: View {
                 forToolID: id, usage: usage, range: sel, visibility: toolVisibility
               ) else { return }
         let ok = UsageShareImage.copyToPasteboard(
-            line: line, range: sel, updated: store.lastUpdated
+            line: line, range: sel, updated: store.lastUpdated, money: store.money
         )
         guard ok else { return }
         copyFeedback = false
